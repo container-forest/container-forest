@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.12.1](https://github.com/container-forest/container-forest/compare/v0.12.0...v0.12.1) (2026-11-28)
+
+
+### Bug Fixes
+
+* **web:** keep stderr labels inside the log box so the page doesn't scroll past the layout ([ef0e498](https://github.com/container-forest/container-forest/commit/ef0e498627cda951ce6ca6762aeca53a18fb0172))
+* **web:** keep stderr labels inside the log box so the page doesn't scroll past the layout ([f341a29](https://github.com/container-forest/container-forest/commit/f341a290f7faaecd7e07a41812be47ff3ddeefc1))
+
 ## [0.12.0](https://github.com/container-forest/container-forest/compare/v0.11.1...v0.12.0) (2026-11-24)
 
 

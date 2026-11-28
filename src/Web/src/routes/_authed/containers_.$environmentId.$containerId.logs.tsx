@@ -297,7 +297,8 @@ function ContainerLog({
             role="log"
             aria-label={t("containerLogs.logLabel")}
             tabIndex={0}
-            className="bg-muted/40 max-h-[65vh] overflow-auto rounded-lg border py-2 font-mono text-xs"
+            // Relative: the sr-only stderr labels are absolutely positioned and would otherwise stretch the page below the log.
+            className="bg-muted/40 relative max-h-[65vh] overflow-auto rounded-lg border py-2 font-mono text-xs"
             onScroll={(event) => {
               const element = event.currentTarget;
               stickToEnd.current = element.scrollHeight - element.scrollTop - element.clientHeight < STICK_THRESHOLD_PX;

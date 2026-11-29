@@ -6472,6 +6472,428 @@
         }
       }
     },
+    "/api/stacks/{id}/secrets": {
+      "get": {
+        "tags": [
+          "Secrets"
+        ],
+        "operationId": "ListStackSecrets",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "commit",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StackSecretListResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Secrets"
+        ],
+        "operationId": "EditStackSecret",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EditSecretRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SecretEditResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/stacks/{id}/secrets/history": {
+      "get": {
+        "tags": [
+          "Secrets"
+        ],
+        "operationId": "ListStackSecretHistory",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "path",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FileCommitResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/stacks/{id}/secrets/reveal": {
+      "post": {
+        "tags": [
+          "Secrets"
+        ],
+        "operationId": "RevealStackSecret",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RevealSecretRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RevealedSecretResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/git-connections": {
       "get": {
         "tags": [
@@ -11744,6 +12166,9 @@
           "ContainerRestarted",
           "ContainerRemoved",
           "SecretsDecrypted",
+          "SecretRevealed",
+          "SecretRevealedUnverified",
+          "SecretEdited",
           "IdentityConfirmed",
           "SettingsChanged",
           "BackupRequested",
@@ -12295,6 +12720,7 @@
           "Signed",
           "ApprovedUnsigned",
           "ImageUpdate",
+          "SecretEdit",
           "AlreadyDeployed",
           "Rejected"
         ]
@@ -13613,7 +14039,8 @@
           "Rehydrate",
           "DeployHook",
           "ImageUpdate",
-          "Rollback"
+          "Rollback",
+          "SecretEdit"
         ]
       },
       "DeployOnPushRequest": {
@@ -13743,6 +14170,50 @@
           }
         }
       },
+      "EditSecretRequest": {
+        "required": [
+          "path",
+          "baseCommit",
+          "content"
+        ],
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "baseCommit": {
+            "type": "string"
+          },
+          "content": {
+            "type": "string",
+            "format": "byte"
+          },
+          "message": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "allowPlainValues": {
+            "type": "boolean",
+            "default": false
+          },
+          "ignoreMac": {
+            "type": "boolean",
+            "default": false
+          },
+          "dryRun": {
+            "type": "boolean",
+            "default": false
+          },
+          "confirmation": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "EnableTwoFactorRequest": {
         "required": [
           "code"
@@ -13765,6 +14236,7 @@
           "NotDescendant",
           "ApprovalOutdated",
           "ImageUpdateMismatch",
+          "SecretEditMismatch",
           null
         ]
       },
@@ -13810,6 +14282,13 @@
             ]
           },
           "imageUpdateId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "secretEditId": {
             "type": [
               "null",
               "string"
@@ -14034,6 +14513,30 @@
           "grantedAt": {
             "type": "string",
             "format": "date-time"
+          }
+        }
+      },
+      "FileCommitResponse": {
+        "required": [
+          "commit",
+          "authorName",
+          "when",
+          "subject"
+        ],
+        "type": "object",
+        "properties": {
+          "commit": {
+            "type": "string"
+          },
+          "authorName": {
+            "type": "string"
+          },
+          "when": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "subject": {
+            "type": "string"
           }
         }
       },
@@ -15512,6 +16015,64 @@
           }
         }
       },
+      "RevealedSecretResponse": {
+        "required": [
+          "path",
+          "commit",
+          "content",
+          "encryptedValues",
+          "unverified"
+        ],
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "commit": {
+            "type": "string"
+          },
+          "content": {
+            "type": "string",
+            "format": "byte"
+          },
+          "encryptedValues": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SecretValueRangeResponse"
+            }
+          },
+          "unverified": {
+            "type": "boolean"
+          }
+        }
+      },
+      "RevealSecretRequest": {
+        "required": [
+          "path"
+        ],
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "commit": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "ignoreMac": {
+            "type": "boolean",
+            "default": false
+          },
+          "confirmation": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "Role": {
         "enum": [
           "Viewer",
@@ -15587,6 +16148,118 @@
           "approve": {
             "type": "boolean",
             "default": false
+          }
+        }
+      },
+      "SecretEditResponse": {
+        "required": [
+          "committed",
+          "commit",
+          "deploymentId",
+          "recipientsBefore",
+          "recipientsAfter",
+          "becomingPlain",
+          "newPlain"
+        ],
+        "type": "object",
+        "properties": {
+          "committed": {
+            "type": "boolean"
+          },
+          "commit": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "deploymentId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "recipientsBefore": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "recipientsAfter": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "becomingPlain": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "newPlain": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "SecretKeyKind": {
+        "enum": [
+          "Environment",
+          "Stack",
+          "Unknown"
+        ]
+      },
+      "SecretRecipientResponse": {
+        "required": [
+          "recipient",
+          "kind",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "recipient": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/SecretKeyKind"
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "SecretValueRangeResponse": {
+        "required": [
+          "path",
+          "start",
+          "length"
+        ],
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "start": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "length": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
           }
         }
       },
@@ -16106,6 +16779,102 @@
               "string"
             ],
             "format": "date-time"
+          }
+        }
+      },
+      "StackSecretFileResponse": {
+        "required": [
+          "path",
+          "format",
+          "recipients",
+          "decryptable",
+          "partiallyEncrypted",
+          "selectors",
+          "macOnlyEncrypted",
+          "lastCommit"
+        ],
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "format": {
+            "type": "string"
+          },
+          "recipients": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SecretRecipientResponse"
+            }
+          },
+          "decryptable": {
+            "type": "boolean"
+          },
+          "partiallyEncrypted": {
+            "type": "boolean"
+          },
+          "selectors": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "macOnlyEncrypted": {
+            "type": "boolean"
+          },
+          "lastCommit": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/FileCommitResponse"
+              }
+            ]
+          }
+        }
+      },
+      "StackSecretListResponse": {
+        "required": [
+          "commit",
+          "head",
+          "deployedCommit",
+          "files",
+          "canReveal",
+          "canEdit",
+          "editUnavailable"
+        ],
+        "type": "object",
+        "properties": {
+          "commit": {
+            "type": "string"
+          },
+          "head": {
+            "type": "string"
+          },
+          "deployedCommit": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StackSecretFileResponse"
+            }
+          },
+          "canReveal": {
+            "type": "boolean"
+          },
+          "canEdit": {
+            "type": "boolean"
+          },
+          "editUnavailable": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -16767,6 +17536,9 @@
     },
     {
       "name": "SOPS"
+    },
+    {
+      "name": "Secrets"
     },
     {
       "name": "Git connections"

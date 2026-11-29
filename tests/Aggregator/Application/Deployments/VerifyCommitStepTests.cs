@@ -33,6 +33,7 @@ public class VerifyCommitStepTests
     private readonly InMemoryUsers users = new();
     private readonly InMemoryRoleAssignments roles = new();
     private readonly InMemoryImageUpdateRecords updates = new();
+    private readonly InMemorySecretEditRecords secretEdits = new();
     private readonly InMemoryDeployments deployments = new();
     private readonly User alice = User.Create("alice", Now);
 
@@ -325,6 +326,77 @@ public class VerifyCommitStepTests
         Assert.Null(context.Deployment.SignedBy);
     }
 
+    private const string SecretPath = "l1/app.env";
+
+    [Fact]
+    public async Task Secret_edit_on_a_signed_commit_is_endorsed_by_its_record_and_its_editor()
+    {
+        var context = Running();
+        AddKey(context, Role.Editor);
+        var record = SecretEdit(context, Commit, Root, alice);
+
+        await Step().ExecuteAsync(context, Ct);
+
+        Assert.Equal(CommitEndorsement.SecretEdit, context.Deployment.Endorsement);
+        Assert.Equal(record.Id, context.Deployment.SecretEditId);
+        Assert.Equal("alice", context.Deployment.SignerName);
+        Assert.Contains(Lines(context, DeploymentLogLevel.Info), l => l.Contains($"secret edit of {SecretPath} by alice on 2222222", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Image_update_on_a_secret_edit_is_endorsed_through_both_records()
+    {
+        var context = Running();
+        AddKey(context, Role.Editor);
+        SecretEdit(context, Middle, Root, alice);
+        Update(context, Commit, Middle, Before, After);
+
+        await Step().ExecuteAsync(context, Ct);
+
+        Assert.Equal(CommitEndorsement.ImageUpdate, context.Deployment.Endorsement);
+        Assert.Equal("alice", context.Deployment.SignerName);
+    }
+
+    [Fact]
+    public async Task Secret_edit_with_another_blob_than_recorded_is_rejected()
+    {
+        var context = Running();
+        AddKey(context, Role.Editor);
+        SecretEdit(context, Commit, Root, alice, blob: "TOKEN=ENC[someone else's]\n");
+
+        var error = await Assert.ThrowsAsync<DeploymentFailedException>(() => Step().ExecuteAsync(context, Ct));
+
+        Assert.Equal(EndorsementProblem.SecretEditMismatch, context.Deployment.EndorsementProblem);
+        Assert.Contains("changes more than the recorded content", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Secret_edit_by_someone_who_may_no_longer_deploy_is_rejected()
+    {
+        var context = Running();
+        AddKey(context, Role.Editor);
+        var bob = User.Create("bob", Now);
+        users.Add(bob);
+        SecretEdit(context, Commit, Root, bob);
+
+        var error = await Assert.ThrowsAsync<DeploymentFailedException>(() => Step().ExecuteAsync(context, Ct));
+
+        Assert.Equal(EndorsementProblem.SecretEditMismatch, context.Deployment.EndorsementProblem);
+        Assert.Contains("bob, who may no longer deploy the stack", error.Message, StringComparison.Ordinal);
+    }
+
+    private Domain.Secrets.SecretEditRecord SecretEdit(DeployContext context, CommitSha commit, CommitSha parent, User editor, string? blob = null)
+    {
+        inspector.Signatures[commit] = null;
+        var after = Encoding.UTF8.GetBytes("TOKEN=ENC[new]\nsops_version=3.13.3\n");
+        inspector.Diffs[commit] = new CommitDiff(parent, [SecretPath], "TOKEN=ENC[old]\n"u8.ToArray(), blob is null ? after : Encoding.UTF8.GetBytes(blob));
+        var record = Domain.Secrets.SecretEditRecord.Create(
+            SecretEditRecordId.New(), context.Stack.Id, commit, parent, StackFilePath.Parse(SecretPath), GitObjects.BlobSha(after),
+            editor.Id, editor.UserName, [], [], Now);
+        secretEdits.Add(record);
+        return record;
+    }
+
     private Domain.Images.ImageUpdateRecord Update(
         DeployContext context, CommitSha commit, CommitSha parent, string before, string after,
         string from = "app:a1", string to = "app:b2", string? extraPath = null)
@@ -341,7 +413,7 @@ public class VerifyCommitStepTests
     }
 
     private VerifyCommitStep Step() =>
-        new(new CommitEndorsementService(inspector, verifier, keys, users, roles, updates, deployments, new TextImageRewriter()));
+        new(new CommitEndorsementService(inspector, verifier, keys, users, roles, updates, secretEdits, deployments, new TextImageRewriter()));
 
     private SigningKey AddKey(DeployContext context, Role role, IReadOnlyCollection<EnvironmentId>? environments = null)
     {
@@ -407,6 +479,12 @@ public class VerifyCommitStepTests
 
         public Task<CommitDiff?> DiffAsync(GitRepository repository, CommitSha commit, string path, CancellationToken cancellationToken) =>
             Task.FromResult(Diffs.GetValueOrDefault(commit));
+
+        public Task<byte[]?> ReadFileAsync(GitRepository repository, CommitSha commit, string path, long maxBytes, CancellationToken cancellationToken) =>
+            Task.FromResult<byte[]?>(null);
+
+        public Task<IReadOnlyList<FileCommit>> HistoryAsync(GitRepository repository, CommitSha head, string path, int limit, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<FileCommit>>([]);
     }
 
     private sealed class FakeSignatureVerifier : ICommitSignatureVerifier

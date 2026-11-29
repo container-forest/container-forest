@@ -24,6 +24,10 @@ namespace ContainerForest.Cli.Api.Generated.Models
         #pragma warning disable CS1591
         ImageUpdate,
         #pragma warning restore CS1591
+        [EnumMember(Value = "SecretEdit")]
+        #pragma warning disable CS1591
+        SecretEdit,
+        #pragma warning restore CS1591
         [EnumMember(Value = "AlreadyDeployed")]
         #pragma warning disable CS1591
         AlreadyDeployed,

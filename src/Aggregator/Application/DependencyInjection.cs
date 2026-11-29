@@ -59,6 +59,7 @@ public static class DependencyInjection
         services.AddScoped<RegistryCredentialService>();
         services.AddScoped<AgeKeyService>();
         services.AddScoped<SopsSecretsService>();
+        services.AddScoped<StackSecretsService>();
         services.AddScoped<StackService>();
         services.AddScoped<StackCommandService>();
         services.AddScoped<UnmanagedStackService>();

@@ -29,6 +29,7 @@ public class ComposePolicyStepTests
     private readonly InMemoryRoleAssignments roleAssignments = new();
     private readonly InMemoryImageUpdateRecords updates = new();
     private readonly InMemoryImagePolicies imagePolicies = new();
+    private readonly InMemorySecretEditRecords secretEdits = new();
     private readonly InMemoryStacks stacks = new();
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -234,7 +235,40 @@ public class ComposePolicyStepTests
         }
     }
 
-    private ComposePolicyStep Step() => new(agent, users, roleAssignments, stacks, updates, imagePolicies, new DeploymentOptions());
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Secret_edit_keeps_the_exemption_only_when_an_administrator_made_it(bool byAdministrator)
+    {
+        agent.Rendered = Rendered(PrivilegedModel);
+        var owner = User.Create("owner", Now);
+        var editor = User.Create("editor", Now);
+        users.Add(owner);
+        users.Add(editor);
+        var context = Bundled(ComposePolicyMode.Enforce);
+        roleAssignments.Add(RoleAssignment.ForEnvironment(owner.Id, context.Environment.Id, Role.EnvironmentAdmin, Now));
+        roleAssignments.Add(RoleAssignment.ForEnvironment(
+            editor.Id, context.Environment.Id, byAdministrator ? Role.EnvironmentAdmin : Role.Editor, Now));
+        var record = Domain.Secrets.SecretEditRecord.Create(
+            SecretEditRecordId.New(), context.Stack.Id, Commit, CommitSha.Parse(new string('2', 40)), StackFilePath.Parse(".env"),
+            new string('a', 40), editor.Id, editor.UserName, [], [], Now);
+        secretEdits.Add(record);
+        context.Deployment.RecordSecretEdit(record.Id, (owner.Id, owner.UserName, "SHA256:x"));
+
+        var run = Step().ExecuteAsync(context, Ct);
+
+        if (byAdministrator)
+        {
+            await run;
+            Assert.Contains(Lines(context, DeploymentLogLevel.Info), l => l.Contains("endorsed by owner", StringComparison.Ordinal));
+        }
+        else
+        {
+            await Assert.ThrowsAsync<DeploymentFailedException>(() => run);
+        }
+    }
+
+    private ComposePolicyStep Step() => new(agent, users, roleAssignments, stacks, updates, imagePolicies, secretEdits, new DeploymentOptions());
 
     private static RenderedCompose Rendered(string model) =>
         new(model, StackDirectory, ["/opt/container-forest", "/run/container-forest"], []);

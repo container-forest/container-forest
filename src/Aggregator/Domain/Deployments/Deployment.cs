@@ -31,6 +31,9 @@ public enum DeploymentTrigger
     /// pushes, the deploy hook and image updates leave it alone until someone deploys the branch again.
     /// </summary>
     Rollback,
+
+    /// <summary>The aggregator committed a secret a user edited in the panel (ADR-0020) and deploys exactly that commit.</summary>
+    SecretEdit,
 }
 
 /// <summary>Whether someone who may deploy the stack endorsed the deployed content (ADR-0011).</summary>
@@ -50,6 +53,13 @@ public enum CommitEndorsement
     /// the recorded images. <see cref="Deployment.SignedBy"/> is the signer of the content under the updates, if signed.
     /// </summary>
     ImageUpdate,
+
+    /// <summary>
+    /// A secret edit commit of the aggregator (ADR-0020) on top of endorsed content, possibly under image updates: its
+    /// record matches and the editor may deploy the stack. <see cref="Deployment.SignedBy"/> is the signer of the content
+    /// under the aggregator's commits, if signed.
+    /// </summary>
+    SecretEdit,
 
     /// <summary>Rehydration of the commit already running: nothing new is deployed, so it is not checked again.</summary>
     AlreadyDeployed,
@@ -86,6 +96,9 @@ public enum EndorsementProblem
 
     /// <summary>An update commit whose record does not match: other files or values changed, or its parent is not endorsed.</summary>
     ImageUpdateMismatch,
+
+    /// <summary>A secret edit commit whose record does not match, or whose editor may no longer deploy the stack.</summary>
+    SecretEditMismatch,
 }
 
 public enum DeploymentLogLevel
@@ -181,6 +194,9 @@ public sealed class Deployment : Entity<DeploymentId>
     /// <summary>The image update that endorsed the commit, or that queued an <see cref="DeploymentTrigger.ImageUpdate"/>.</summary>
     public ImageUpdateRecordId? ImageUpdateId { get; private set; }
 
+    /// <summary>The secret edit that endorsed the commit, or that queued a <see cref="DeploymentTrigger.SecretEdit"/>.</summary>
+    public SecretEditRecordId? SecretEditId { get; private set; }
+
     public DateTimeOffset? StartedAt { get; private set; }
 
     public DateTimeOffset? FinishedAt { get; private set; }
@@ -236,6 +252,18 @@ public sealed class Deployment : Entity<DeploymentId>
         };
 
     /// <summary>
+    /// Deploys the secret edit commit the aggregator has just pushed (ADR-0020) for <paramref name="editedBy"/>, pinned
+    /// to it as for an image update. Images are pulled only when missing: the edit changed a secret, not an image.
+    /// </summary>
+    public static Deployment QueueFromSecretEdit(
+        StackId stackId, CommitSha commit, SecretEditRecordId recordId, UserId editedBy, DateTimeOffset now) =>
+        new(DeploymentId.New(), stackId, DeploymentTrigger.SecretEdit, editedBy, ImagePullPolicy.Missing, now)
+        {
+            Commit = commit,
+            SecretEditId = recordId,
+        };
+
+    /// <summary>
     /// Deploys <paramref name="commit"/>, one the stack ran before, instead of the branch head. Images are pulled only
     /// when missing: the commit names the images it ran with.
     /// </summary>
@@ -257,7 +285,8 @@ public sealed class Deployment : Entity<DeploymentId>
     }
 
     /// <summary>True when the deployment must use <see cref="Commit"/> instead of the branch head.</summary>
-    public bool IsPinned => Trigger is DeploymentTrigger.Rehydrate or DeploymentTrigger.ImageUpdate or DeploymentTrigger.Rollback;
+    public bool IsPinned => Trigger is DeploymentTrigger.Rehydrate or DeploymentTrigger.ImageUpdate or DeploymentTrigger.Rollback
+        or DeploymentTrigger.SecretEdit;
 
     /// <summary>True for deployments a user started by hand.</summary>
     public bool IsByHand => Trigger is DeploymentTrigger.Manual or DeploymentTrigger.Rollback;
@@ -300,6 +329,19 @@ public sealed class Deployment : Entity<DeploymentId>
         Endorsement = CommitEndorsement.ImageUpdate;
         EndorsementProblem = null;
         ImageUpdateId = recordId;
+        SignedBy = signer?.Id;
+        SignerName = signer?.Name;
+        SigningKeyFingerprint = signer?.Fingerprint;
+    }
+
+    /// <summary>The commit is a secret edit commit of the aggregator on endorsed content (ADR-0020).</summary>
+    /// <param name="signer">Who signed the content under the aggregator's commits; null when it was approved by its SHA instead.</param>
+    public void RecordSecretEdit(SecretEditRecordId recordId, (UserId Id, string Name, string Fingerprint)? signer)
+    {
+        EnsureStatus(DeploymentStatus.Running);
+        Endorsement = CommitEndorsement.SecretEdit;
+        EndorsementProblem = null;
+        SecretEditId = recordId;
         SignedBy = signer?.Id;
         SignerName = signer?.Name;
         SigningKeyFingerprint = signer?.Fingerprint;

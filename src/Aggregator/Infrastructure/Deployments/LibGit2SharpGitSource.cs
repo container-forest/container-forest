@@ -45,7 +45,10 @@ internal sealed partial class LibGit2SharpGitSource(
 {
     private const string RemoteName = "origin";
 
-    /// <summary>Where an update commit waits for its push: libgit2 pushes references, not bare commits.</summary>
+    /// <summary>Commits a file's history looks through.</summary>
+    private const int MaxHistoryWalk = 5000;
+
+    /// <summary>Where an aggregator's commit waits for its push: libgit2 pushes references, not bare commits.</summary>
     private const string PushRef = "refs/forest/image-update";
 
     // LibGit2Sharp must not write to one repository from two threads.
@@ -81,6 +84,55 @@ internal sealed partial class LibGit2SharpGitSource(
     public Task<CommitSha> CreateCommitAsync(
         GitRepository repository, GitFileCommit commit, Func<byte[], Task<string>> sign, CancellationToken cancellationToken) =>
         CreateCommitAsync(repository.Id.ToString(), commit, sign, cancellationToken);
+
+    public Task<byte[]?> ReadFileAsync(
+        GitRepository repository, CommitSha commit, string path, long maxBytes, CancellationToken cancellationToken) =>
+        ReadFileAsync(repository.Id.ToString(), commit, path, maxBytes, cancellationToken);
+
+    public Task<IReadOnlyList<FileCommit>> HistoryAsync(
+        GitRepository repository, CommitSha head, string path, int limit, CancellationToken cancellationToken) =>
+        HistoryAsync(repository.Id.ToString(), head, path, limit, cancellationToken);
+
+    /// <param name="cacheKey">Name of the bare clone's directory, as for <see cref="FetchAsync(string, string, GitCredentials?, BranchName, CancellationToken, bool)"/>.</param>
+    internal Task<byte[]?> ReadFileAsync(string cacheKey, CommitSha sha, string path, long maxBytes, CancellationToken cancellationToken) =>
+        WithLockAsync(cacheKey, () =>
+        {
+            using var repository = OpenFetched(cacheKey, sha, out var commit);
+            if (commit.Tree[path] is not { TargetType: TreeEntryTargetType.Blob } entry || entry.Mode == Mode.SymbolicLink)
+            {
+                return null;
+            }
+
+            var blob = (Blob)entry.Target;
+            if (blob.Size > maxBytes)
+            {
+                throw new DeploymentFailedException($"'{path}' is larger than {maxBytes / 1024} KiB.");
+            }
+
+            return Content(entry);
+        }, cancellationToken);
+
+    /// <param name="cacheKey">Name of the bare clone's directory, as for <see cref="FetchAsync(string, string, GitCredentials?, BranchName, CancellationToken, bool)"/>.</param>
+    internal Task<IReadOnlyList<FileCommit>> HistoryAsync(string cacheKey, CommitSha head, string path, int limit, CancellationToken cancellationToken) =>
+        WithLockAsync(cacheKey, () =>
+        {
+            using var repository = OpenFetched(cacheKey, head, out var commit);
+
+            // A commit changed the file when its blob differs from the first parent's. Renames are not followed, and
+            // the walk stops after MaxHistoryWalk commits: an old secret is found through the panel's commit picker.
+            var walk = repository.Commits.QueryBy(new CommitFilter
+            {
+                IncludeReachableFrom = commit,
+                SortBy = CommitSortStrategies.Topological | CommitSortStrategies.Time,
+                FirstParentOnly = true,
+            });
+            return (IReadOnlyList<FileCommit>)walk
+                .Take(MaxHistoryWalk)
+                .Where(c => c[path]?.Target.Id != c.Parents.FirstOrDefault()?[path]?.Target.Id)
+                .Take(limit)
+                .Select(c => new FileCommit(CommitSha.Parse(c.Sha), c.Author.Name, c.Author.When, c.MessageShort))
+                .ToList();
+        }, cancellationToken);
 
     public Task PushAsync(GitRepository repository, GitAccess access, CommitSha commit, BranchName branch, CancellationToken cancellationToken) =>
         PushAsync(repository.Id.ToString(), access.Credentials, commit, branch, cancellationToken);
@@ -148,8 +200,11 @@ internal sealed partial class LibGit2SharpGitSource(
             var definition = TreeDefinition.From(parent.Tree);
             definition.Add(file.Path, blob, existing.Mode);
             var tree = repository.ObjectDatabase.CreateTree(definition);
-            var who = new Signature(file.AuthorName, file.AuthorEmail, file.When);
-            return Commit.CreateBuffer(who, who, file.Message, tree, [parent], prettifyMessage: false, commentChar: null);
+            var author = new Signature(file.AuthorName, file.AuthorEmail, file.When);
+            var committer = file.CommitterName is { } name
+                ? new Signature(name, file.CommitterEmail ?? file.AuthorEmail, file.When)
+                : author;
+            return Commit.CreateBuffer(author, committer, file.Message, tree, [parent], prettifyMessage: false, commentChar: null);
         }, cancellationToken);
 
         var signature = await sign(Encoding.UTF8.GetBytes(buffer));

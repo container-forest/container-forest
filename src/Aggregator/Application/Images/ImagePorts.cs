@@ -135,6 +135,7 @@ public sealed record GeneratedSshKey(string PrivateKey, string PublicKey)
 
 /// <summary>A commit for the git writer: one file replaced on top of a parent.</summary>
 /// <param name="Path">The file in the repository, '/'-separated.</param>
+/// <param name="CommitterName">The committer when it is not the author: the aggregator, for a person's secret edit (ADR-0020).</param>
 public sealed record GitFileCommit(
     CommitSha Parent,
     string Path,
@@ -142,7 +143,13 @@ public sealed record GitFileCommit(
     string Message,
     string AuthorName,
     string AuthorEmail,
-    DateTimeOffset When);
+    DateTimeOffset When,
+    string? CommitterName = null,
+    string? CommitterEmail = null)
+{
+    // Records print every property; the content of a secret edit is ciphertext, but it does not belong in a log.
+    public override string ToString() => $"{nameof(GitFileCommit)} {{ Parent = {Parent}, Path = {Path} }}";
+}
 
 /// <summary>The git server refused the push because the branch moved: fetch, check and try again.</summary>
 public sealed class GitPushRejectedException(string message) : Exception(message);

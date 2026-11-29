@@ -1,12 +1,14 @@
 using System.Text;
 using ContainerForest.Aggregator.Application.Access;
 using ContainerForest.Aggregator.Application.Images;
+using ContainerForest.Aggregator.Application.Secrets;
 using ContainerForest.Aggregator.Domain.Access;
 using ContainerForest.Aggregator.Domain.Common;
 using ContainerForest.Aggregator.Domain.Deployments;
 using ContainerForest.Aggregator.Domain.Environments;
 using ContainerForest.Aggregator.Domain.Images;
 using ContainerForest.Aggregator.Domain.Repositories;
+using ContainerForest.Aggregator.Domain.Secrets;
 using ContainerForest.Aggregator.Domain.Stacks;
 
 namespace ContainerForest.Aggregator.Application.Deployments;
@@ -17,23 +19,26 @@ public sealed record CommitSigner(UserId UserId, string UserName, string Fingerp
 /// <summary>What endorses a commit, or why nothing does.</summary>
 /// <param name="Problem">Null when the commit is endorsed.</param>
 /// <param name="Detail">Why not, for the deployment log; what endorses it otherwise.</param>
-/// <param name="Signer">Who signed the commit or, for an update commit, the content under the updates.</param>
-/// <param name="Update">The record of an update commit; null for any other.</param>
-/// <param name="ApprovedRoot">The content under the updates was approved by its SHA rather than signed.</param>
+/// <param name="Signer">Who signed the commit or, for an aggregator's commit, the content under the aggregator's commits.</param>
+/// <param name="Update">The record of an image update commit; null for any other.</param>
+/// <param name="ApprovedRoot">The content under the aggregator's commits was approved by its SHA rather than signed.</param>
+/// <param name="SecretEdit">The record of a secret edit commit (ADR-0020); null for any other.</param>
 public sealed record CommitEndorsementResult(
     EndorsementProblem? Problem,
     string Detail,
     CommitSigner? Signer = null,
     ImageUpdateRecord? Update = null,
-    bool ApprovedRoot = false)
+    bool ApprovedRoot = false,
+    SecretEditRecord? SecretEdit = null)
 {
     public bool IsEndorsed => Problem is null;
 }
 
 /// <summary>
 /// Decides whether someone who may deploy the stack endorsed a commit (ADR-0011): a signature with their key within its
-/// environments or, for an update commit of the aggregator (ADR-0015), a matching record on top of endorsed content.
-/// Used by <see cref="Steps.VerifyCommitStep"/> before decrypting secrets, and by image updates before committing on a head.
+/// environments or, for a commit of the aggregator, a matching record on top of endorsed content: an image update
+/// (ADR-0015) or a secret edit (ADR-0020), in any order, up to <see cref="MaxUpdateChain"/> in a row.
+/// Used by <see cref="Steps.VerifyCommitStep"/> before decrypting secrets, and by the aggregator before committing on a head.
 /// </summary>
 public sealed class CommitEndorsementService(
     ICommitInspector inspector,
@@ -42,11 +47,41 @@ public sealed class CommitEndorsementService(
     IUserRepository users,
     IRoleAssignmentRepository roleAssignments,
     IImageUpdateRecordRepository updates,
+    ISecretEditRecordRepository secretEdits,
     IDeploymentRepository deployments,
     IComposeImageRewriter rewriter)
 {
-    /// <summary>Update commits in a row before the content under them must be endorsed by a person again.</summary>
+    /// <summary>Aggregator's commits in a row before the content under them must be endorsed by a person again.</summary>
     public const int MaxUpdateChain = 100;
+
+    /// <summary>The record of a commit the aggregator made on this stack; null for any other commit.</summary>
+    public async Task<IAggregatorCommitRecord?> FindRecordAsync(StackId stackId, CommitSha commit, CancellationToken cancellationToken) =>
+        (IAggregatorCommitRecord?)await updates.FindByCommitAsync(stackId, commit, cancellationToken)
+        ?? await secretEdits.FindByCommitAsync(stackId, commit, cancellationToken);
+
+    /// <summary>
+    /// Null when the aggregator may put a commit of its own on <paramref name="head"/>: for a stack that requires
+    /// signed commits, the head must be endorsed as an automatic deployment would need it, otherwise the aggregator's
+    /// commit would carry content nobody endorsed into a deployment. Otherwise why not.
+    /// </summary>
+    public async Task<string?> CheckHeadAsync(
+        GitRepository repository, DockerEnvironment environment, Stack stack, CommitSha head, CancellationToken cancellationToken)
+    {
+        if (!stack.RequireSignedCommits)
+        {
+            return null;
+        }
+
+        var result = await EvaluateAsync(repository, environment, stack, head, StackOperation.Redeploy, cancellationToken);
+        if (!result.IsEndorsed && !await deployments.WasApprovedAsync(stack.Id, head, cancellationToken))
+        {
+            return $"The stack requires signed commits and the head of {stack.Branch} is not endorsed ({result.Detail})";
+        }
+
+        return await DescendsFromDeployedAsync(repository, stack, head, cancellationToken)
+            ? null
+            : $"The head {head.Short} of {stack.Branch} does not descend from the deployed commit";
+    }
 
     /// <param name="operation">What the deployment does; the signer must be allowed to.</param>
     public async Task<CommitEndorsementResult> EvaluateAsync(
@@ -63,59 +98,111 @@ public sealed class CommitEndorsementService(
             return signed;
         }
 
-        // The aggregator's own key is unknown on purpose: an update commit is endorsed by its record, not its signature.
-        var record = await updates.FindByCommitAsync(stack.Id, commit, cancellationToken);
+        // The aggregator's own key is unknown on purpose: its commits are endorsed by their records, not its signature.
+        var record = await FindRecordAsync(stack.Id, commit, cancellationToken);
         return record is null
             ? signed
-            : await EvaluateUpdateChainAsync(repository, environment, stack, record, operation, cancellationToken);
+            : await EvaluateChainAsync(repository, environment, stack, record, operation, cancellationToken);
     }
 
-    private async Task<CommitEndorsementResult> EvaluateUpdateChainAsync(
+    private async Task<CommitEndorsementResult> EvaluateChainAsync(
         GitRepository repository,
         DockerEnvironment environment,
         Stack stack,
-        ImageUpdateRecord first,
+        IAggregatorCommitRecord first,
         StackOperation operation,
         CancellationToken cancellationToken)
     {
+        var problem = first is SecretEditRecord ? EndorsementProblem.SecretEditMismatch : EndorsementProblem.ImageUpdateMismatch;
+        var what = Describe(first);
         var record = first;
         for (var step = 0; step < MaxUpdateChain; step++)
         {
-            if (await CheckDiffAsync(repository, record, cancellationToken) is { } mismatch)
+            var mismatch = record switch
             {
-                return new CommitEndorsementResult(EndorsementProblem.ImageUpdateMismatch, mismatch);
+                ImageUpdateRecord update => await CheckDiffAsync(repository, update, cancellationToken),
+                SecretEditRecord edit => await CheckSecretEditAsync(repository, environment, stack, edit, operation, cancellationToken),
+                _ => $"commit {record.Commit.Short} has a record of an unknown kind",
+            };
+            if (mismatch is not null)
+            {
+                var kind = record is SecretEditRecord ? EndorsementProblem.SecretEditMismatch : EndorsementProblem.ImageUpdateMismatch;
+                return new CommitEndorsementResult(kind, mismatch);
             }
 
             var parent = record.Parent;
             var signed = await EvaluateSignatureAsync(repository, environment, stack, parent, operation, cancellationToken);
             if (signed.IsEndorsed)
             {
-                return new CommitEndorsementResult(
-                    null, $"commit {first.Commit.Short} is an image update on {parent.Short}, {signed.Detail}", signed.Signer, first);
+                return Endorsed(first, $"commit {first.Commit.Short} is {what} on {parent.Short}, {signed.Detail}", signed.Signer);
             }
 
             if (await deployments.WasApprovedAsync(stack.Id, parent, cancellationToken))
             {
-                return new CommitEndorsementResult(
-                    null, $"commit {first.Commit.Short} is an image update on {parent.Short}, which was approved by its SHA",
-                    Update: first, ApprovedRoot: true);
+                return Endorsed(first, $"commit {first.Commit.Short} is {what} on {parent.Short}, which was approved by its SHA", approvedRoot: true);
             }
 
             if (signed.Problem is not (EndorsementProblem.Unsigned or EndorsementProblem.UnknownKey)
-                || await updates.FindByCommitAsync(stack.Id, parent, cancellationToken) is not { } next)
+                || await FindRecordAsync(stack.Id, parent, cancellationToken) is not { } next)
             {
                 return new CommitEndorsementResult(
-                    EndorsementProblem.ImageUpdateMismatch,
-                    $"commit {first.Commit.Short} is an image update, but the content under it is not endorsed: {signed.Detail}");
+                    problem, $"commit {first.Commit.Short} is {what}, but the content under it is not endorsed: {signed.Detail}");
             }
 
             record = next;
         }
 
         return new CommitEndorsementResult(
-            EndorsementProblem.ImageUpdateMismatch,
-            $"commit {first.Commit.Short} is the last of more than {MaxUpdateChain} image updates in a row; " +
+            problem,
+            $"commit {first.Commit.Short} is the last of more than {MaxUpdateChain} commits of the aggregator in a row; " +
             "push a commit signed by someone who may deploy the stack");
+    }
+
+    private static CommitEndorsementResult Endorsed(
+        IAggregatorCommitRecord first, string detail, CommitSigner? signer = null, bool approvedRoot = false) =>
+        new(null, detail, signer, first as ImageUpdateRecord, approvedRoot, first as SecretEditRecord);
+
+    private static string Describe(IAggregatorCommitRecord record) => record switch
+    {
+        SecretEditRecord edit => $"a secret edit of {edit.Path} by {edit.EditedByName}",
+        _ => "an image update",
+    };
+
+    /// <summary>
+    /// Null when the commit replaces exactly the recorded file with exactly the recorded blob, and its editor may still
+    /// deploy the stack (ADR-0020, item 5): the record binds the ciphertext, so it binds the content.
+    /// </summary>
+    private async Task<string?> CheckSecretEditAsync(
+        GitRepository repository,
+        DockerEnvironment environment,
+        Stack stack,
+        SecretEditRecord record,
+        StackOperation operation,
+        CancellationToken cancellationToken)
+    {
+        var path = record.Path.Value;
+        var diff = await inspector.DiffAsync(repository, record.Commit, path, cancellationToken);
+        if (diff is null || diff.Parent != record.Parent)
+        {
+            return $"commit {record.Commit.Short} is not the recorded secret edit on {record.Parent.Short}";
+        }
+
+        if (diff.ChangedPaths.Count != 1 || diff.ChangedPaths[0] != path || diff.ModeChanged || diff.Before is null || diff.After is null
+            || GitObjects.BlobSha(diff.After) != record.BlobSha)
+        {
+            return $"commit {record.Commit.Short} changes more than the recorded content of {path}";
+        }
+
+        var editor = await users.FindAsync(record.EditedBy, cancellationToken);
+        if (editor is not { IsActive: true })
+        {
+            return $"commit {record.Commit.Short} is a secret edit by {record.EditedByName}, who is deactivated or removed";
+        }
+
+        var assignments = await roleAssignments.ListForUserAsync(editor.Id, cancellationToken);
+        return AccessPolicy.CanPerform(Actor.FromUser(editor), environment, stack, assignments, operation)
+            ? null
+            : $"commit {record.Commit.Short} is a secret edit by {editor.UserName}, who may no longer deploy the stack";
     }
 
     /// <summary>Null when the commit changes exactly what its record says; otherwise what differs.</summary>

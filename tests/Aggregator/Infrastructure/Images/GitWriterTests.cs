@@ -124,6 +124,37 @@ public sealed class GitWriterTests : IDisposable
     }
 
     /// <summary>Commits the files in the work tree and pushes main to the origin.</summary>
+    [Fact]
+    public async Task Secret_edit_has_the_person_as_author_and_its_file_history_and_blob_are_git_s()
+    {
+        Push(new() { ["l1/app.env"] = "A=1\n", ["l1/compose.yaml"] = Compose });
+        Push(new() { ["l1/compose.yaml"] = Compose + "# unrelated\n" });
+        var head = await source.FetchAsync("repo", origin, null, Main, Ct);
+        var content = "TOKEN=ENC[x]\nsops_version=3.13.3\n"u8.ToArray();
+
+        var commit = await source.CreateCommitAsync(
+            "repo",
+            new GitFileCommit(head, "l1/app.env", content, "secrets: edit l1/app.env\n", "alice", "alice@forest", DateTimeOffset.UtcNow,
+                "container-forest", "forest@example.com"),
+            _ => Task.FromResult(""),
+            Ct);
+        await source.PushAsync("repo", null, commit, Main, Ct);
+
+        using (var bare = new Repository(origin))
+        {
+            var tip = bare.Branches["main"].Tip;
+            Assert.Equal(("alice", "container-forest"), (tip.Author.Name, tip.Committer.Name));
+            Assert.Equal(tip["l1/app.env"].Target.Sha, Application.Deployments.GitObjects.BlobSha(content));
+        }
+
+        Assert.Equal(content, await source.ReadFileAsync("repo", commit, "l1/app.env", 1024, Ct));
+        Assert.Null(await source.ReadFileAsync("repo", commit, "l1/missing.env", 1024, Ct));
+        await Assert.ThrowsAsync<Application.Deployments.DeploymentFailedException>(() => source.ReadFileAsync("repo", commit, "l1/app.env", 4, Ct));
+        var history = await source.HistoryAsync("repo", commit, "l1/app.env", 10, Ct);
+        Assert.Equal(["secrets: edit l1/app.env", "change"], history.Select(h => h.Subject));
+        Assert.Equal(commit, history[0].Commit);
+    }
+
     private void Push(Dictionary<string, string> files)
     {
         using var repository = new Repository(work);

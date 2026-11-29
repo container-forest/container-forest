@@ -452,6 +452,9 @@ namespace ContainerForest.Aggregator.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("RequestedBy")
                         .HasColumnType("TEXT");
 
+                    b.Property<Guid?>("SecretEditId")
+                        .HasColumnType("TEXT");
+
                     b.Property<Guid?>("SignedBy")
                         .HasColumnType("TEXT");
 
@@ -1060,6 +1063,63 @@ namespace ContainerForest.Aggregator.Infrastructure.Persistence.Migrations
                     b.ToTable("Repositories", (string)null);
                 });
 
+            modelBuilder.Entity("ContainerForest.Aggregator.Domain.Secrets.SecretEditRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("BlobSha")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Commit")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("CreatedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid>("EditedBy")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("EditedByName")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Parent")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Path")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("StackId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("recipientsAfter")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("RecipientsAfter");
+
+                    b.Property<string>("recipientsBefore")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("RecipientsBefore");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StackId", "Commit")
+                        .IsUnique();
+
+                    b.ToTable("SecretEditRecords", (string)null);
+                });
+
             modelBuilder.Entity("ContainerForest.Aggregator.Domain.Settings.StoredSetting", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1639,6 +1699,15 @@ namespace ContainerForest.Aggregator.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("ConnectionId")
                         .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("ContainerForest.Aggregator.Domain.Secrets.SecretEditRecord", b =>
+                {
+                    b.HasOne("ContainerForest.Aggregator.Domain.Stacks.Stack", null)
+                        .WithMany()
+                        .HasForeignKey("StackId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("ContainerForest.Aggregator.Domain.Stacks.Stack", b =>

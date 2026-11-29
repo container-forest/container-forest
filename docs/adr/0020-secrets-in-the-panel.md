@@ -1,6 +1,6 @@
 # ADR-0020. Secrets in the panel: reveal, download and edit a stack's sops files; the aggregator commits the edit with a record that endorses it
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-11-29
 
 ## Context
@@ -30,13 +30,13 @@ Options considered:
 
 ### 1. What the panel shows
 
-A *Secrets* tab on a stack lists the **sops files of the stack's directory** (`SopsFile.IsEncrypted`, the same detection as `SopsDecryptStep`) at the branch head:
+A *Secrets* card on the stack's page lists the **sops files of the stack's directory** (`SopsFile.IsEncrypted`, the same detection as `SopsDecryptStep`) at the branch head:
 
 - the path, the format, the last commit that changed the file;
-- the recipients, named: an environment key (`R2`), a stack key (`R2/app`), a registered recovery key (later ADR), or *unknown key*; a rule with KMS, PGP or Vault shows as *other keys*;
+- the recipients, named: an environment key (`R2`), a stack key (`R2/app`), or *unknown key* (a registered recovery key gets its name in a later ADR);
 - whether the aggregator can decrypt it for this stack: a recipient must be one of the keys a deployment of this stack uses (the environment's and this stack's own, ADR-0012 point 3.2).
 
-A commit picker switches to the deployed commit or to any commit in the file's history (`git log` of the path in the aggregator's clone, the newest 50, then paged), so a value from an older commit can be recovered.
+A commit picker switches to any commit in the file's history (the commits on the branch's first-parent line whose blob of the path differs from their parent's, the newest 50, looking through at most 5000 commits), so a value from an older commit can be recovered.
 
 **Who sees the list:** anyone who sees the stack. Paths and key names are no secret: they're in git.
 
@@ -64,13 +64,13 @@ A commit picker switches to the deployed commit or to any commit in the file's h
    - if they differ from the old file's recipients, the panel has already shown that before the commit (point 4), since `.sops.yaml` changed after the file was last encrypted;
    - a sops error (invalid YAML, JSON) goes back to the editor in the response, since it may quote their own plain text; the log gets only the exit code, as today.
 4. **Preview.** Before committing, the panel shows a diff of the plain text (old against new) and any recipient change, and asks for the confirmation. For dotenv, values in the diff are masked by default with a per-line reveal.
-5. **Commit.** Parent: the head. Tree: the parent's with one blob replaced at `path`, keeping the file mode. Author: the editing user (name and their primary email, or `<user id>@users.<aggregator host>` without one); committer: `container-forest`. Message: the person's message or `secrets: edit <path>`, plus a trailer `Forest-Secret-Edit: <record id>`. Signed with the aggregator's key (ADR-0015 point 6: for the history's sake, not for trust).
+5. **Commit.** Parent: the head. Tree: the parent's with one blob replaced at `path`, keeping the file mode. Author: the editing user, by name, with `<user id>@<domain of the aggregator's author email>` (users have no email of their own); committer: `container-forest`. Message: the person's message or `secrets: edit <path>`, plus a trailer `Forest-Secret-Edit: <record id>`. Signed with the aggregator's key (ADR-0015 point 6: for the history's sake, not for trust).
 6. **Record** (point 5) saved **before** the push, as for image updates: the webhook of our own push may arrive first.
 7. **Push** as a fast-forward with the connection's `PushCredential`; without one, the edit is refused before step 3 with a hint for the administrator. On a rejection: fetch, and if the file's blob is unchanged, repeat from step 2 on the new head (up to `MaxPushAttempts`); if it changed, a 409 as in step 1.
 8. **Deploy** like an image update (ADR-0015 points 5.4–5.5): exactly the SHA the aggregator created, through `PushDeploymentGate`, trigger `SecretEdit`; the deployment notifications cover it.
 9. **Audit:** `SecretEdited` (who, stack, path, the new commit, the recipients before and after). Never the content.
 
-Edits of one stack run one at a time, under the same lock as its image updates.
+A stack held after a rollback (ADR-0018) refuses edits, as it refuses image updates: the edit would deploy the branch head. Edits of one stack run one at a time, under the same lock as its image updates. A dry run (`dryRun: true`) does everything up to the commit and returns what the preview of point 4 shows.
 
 ### 3a. Partially encrypted files
 

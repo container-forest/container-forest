@@ -152,6 +152,13 @@ public readonly record struct ImageUpdateRecordId(Guid Value) : IStronglyTypedId
     public override string ToString() => Value.ToString();
 }
 
+public readonly record struct SecretEditRecordId(Guid Value) : IStronglyTypedId<SecretEditRecordId>
+{
+    public static SecretEditRecordId New() => new(Guid.CreateVersion7());
+    public static SecretEditRecordId From(Guid value) => new(value);
+    public override string ToString() => Value.ToString();
+}
+
 public readonly record struct AggregatorSigningKeyId(Guid Value) : IStronglyTypedId<AggregatorSigningKeyId>
 {
     public static AggregatorSigningKeyId New() => new(Guid.CreateVersion7());

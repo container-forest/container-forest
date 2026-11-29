@@ -1,6 +1,7 @@
 using ContainerForest.Aggregator.Application.Common;
 using ContainerForest.Aggregator.Domain.Common;
 using ContainerForest.Aggregator.Domain.Environments;
+using ContainerForest.Aggregator.Domain.Secrets;
 using ContainerForest.Aggregator.Domain.Stacks;
 
 namespace ContainerForest.Aggregator.Application.Secrets;
@@ -12,6 +13,11 @@ public interface IAgeKeyRepository : IRepository<AgeKey, AgeKeyId>
 
     /// <summary>The keys, of any environment, whose public keys are among <paramref name="recipients"/>.</summary>
     Task<IReadOnlyList<AgeKey>> FindByRecipientsAsync(IReadOnlyCollection<string> recipients, CancellationToken cancellationToken);
+}
+
+public interface ISecretEditRecordRepository : IRepository<SecretEditRecord, SecretEditRecordId>
+{
+    Task<SecretEditRecord?> FindByCommitAsync(StackId stackId, CommitSha commit, CancellationToken cancellationToken);
 }
 
 /// <summary>Creates age key pairs. Implemented with the age-keygen binary in the infrastructure layer.</summary>
@@ -33,13 +39,21 @@ public interface ISopsDecryptor
 {
     /// <param name="path">Where the file lies in the stack; its extension tells the format, as for sops itself.</param>
     /// <param name="identities">The environment's private keys; any of them may be a recipient of the file.</param>
+    /// <param name="ignoreMac">
+    /// Decrypt even when the file's MAC does not match (sops --ignore-mac): only for a person recovering a file someone
+    /// changed outside sops (ADR-0020, item 3a), never for a deployment.
+    /// </param>
     /// <exception cref="SopsDecryptionException">The file cannot be decrypted with these keys or is damaged.</exception>
     Task<byte[]> DecryptAsync(
-        StackFilePath path, byte[] content, IReadOnlyList<string> identities, CancellationToken cancellationToken);
+        StackFilePath path, byte[] content, IReadOnlyList<string> identities, CancellationToken cancellationToken, bool ignoreMac = false);
 }
 
 /// <summary>Why a file could not be decrypted, readable by the user; it never contains the file's content.</summary>
-public sealed class SopsDecryptionException(string message) : Exception(message);
+/// <param name="macMismatch">The keys decrypted the file, but its MAC does not match: it was changed outside sops.</param>
+public sealed class SopsDecryptionException(string message, bool macMismatch = false) : Exception(message)
+{
+    public bool MacMismatch { get; } = macMismatch;
+}
 
 /// <summary>Encrypts SOPS files for age recipients. Implemented with the sops binary in the infrastructure layer.</summary>
 public interface ISopsEncryptor
@@ -77,3 +91,38 @@ public sealed class SopsConfigException(string message) : Exception(message);
 
 /// <summary>Why a file could not be encrypted, readable by the user; it never contains the file's content.</summary>
 public sealed class SopsEncryptionException(string message) : Exception(message);
+
+/// <summary>
+/// What a sops file encrypts, value by value (ADR-0020, item 3a): a file may encrypt only some values, and the rest is
+/// plain text in git. Implemented with YamlDotNet in the infrastructure layer.
+/// </summary>
+public interface ISopsValueReader
+{
+    /// <summary>The values of an encrypted file and which of them are encrypted; empty for a binary file.</summary>
+    /// <exception cref="SopsDecryptionException">The file cannot be read in its format.</exception>
+    SopsValues Read(StackFilePath path, byte[] ciphertext);
+
+    /// <summary>
+    /// Where the values at <paramref name="paths"/> are in the decrypted file, so the panel can mask them; values it
+    /// cannot find are left out.
+    /// </summary>
+    IReadOnlyList<SopsValueRange> Locate(StackFilePath path, byte[] plaintext, IReadOnlyCollection<string> paths);
+}
+
+/// <param name="Paths">Every value of the file, as paths like "db.password", "hosts[0]" or "TOKEN", in file order; the sops metadata is not among them.</param>
+/// <param name="Encrypted">The paths whose values are encrypted in git.</param>
+/// <param name="Selectors">The selectors of the file's own metadata that encrypted only some values ("encrypted_regex: ^password$"); empty when all are.</param>
+/// <param name="MacOnlyEncrypted">The MAC covers only the encrypted values: the plain ones can be changed without breaking the file.</param>
+public sealed record SopsValues(
+    IReadOnlyList<string> Paths, IReadOnlySet<string> Encrypted, IReadOnlyList<string> Selectors, bool MacOnlyEncrypted)
+{
+    public static readonly SopsValues None = new([], new HashSet<string>(), [], false);
+
+    public bool IsPartial => Paths.Any(p => !Encrypted.Contains(p));
+
+    // Records print every property; paths are not secret, but keep log lines short.
+    public override string ToString() => $"{nameof(SopsValues)} {{ {Encrypted.Count} of {Paths.Count} encrypted }}";
+}
+
+/// <summary>A value in a decrypted file, in UTF-16 characters from its start.</summary>
+public sealed record SopsValueRange(string Path, int Start, int Length);

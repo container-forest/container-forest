@@ -74,6 +74,7 @@ app.MapBackupEndpoints();
 app.MapEnvironmentEndpoints();
 app.MapAgeKeyEndpoints();
 app.MapSopsEndpoints();
+app.MapSecretEndpoints();
 app.MapGitConnectionEndpoints();
 app.MapStackEndpoints();
 app.MapPolicyEndpoints();

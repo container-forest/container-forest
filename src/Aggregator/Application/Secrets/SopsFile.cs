@@ -39,6 +39,16 @@ public static partial class SopsFile
     public static IReadOnlySet<string> AgeRecipients(byte[] content) =>
         AgeRecipient().Matches(Text(content)).Select(m => m.Value).ToHashSet(StringComparer.Ordinal);
 
+    /// <summary>"yaml", "json", "dotenv", "ini" or "binary": how sops reads the file, by its extension.</summary>
+    public static string FormatName(StackFilePath path) => FormatOf(path) switch
+    {
+        SopsFormat.Yaml => "yaml",
+        SopsFormat.Json => "json",
+        SopsFormat.Dotenv => "dotenv",
+        SopsFormat.Ini => "ini",
+        _ => "binary",
+    };
+
     private static SopsFormat FormatOf(StackFilePath path)
     {
         var name = path.FileName;

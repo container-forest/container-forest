@@ -32,5 +32,9 @@ namespace ContainerForest.Cli.Api.Generated.Models
         #pragma warning disable CS1591
         Rollback,
         #pragma warning restore CS1591
+        [EnumMember(Value = "SecretEdit")]
+        #pragma warning disable CS1591
+        SecretEdit,
+        #pragma warning restore CS1591
     }
 }

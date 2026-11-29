@@ -180,6 +180,38 @@ public interface ICommitInspector
     /// <param name="path">The file to read, '/'-separated from the repository root.</param>
     /// <returns>Null when the commit is not in the clone or does not have exactly one parent.</returns>
     Task<CommitDiff?> DiffAsync(GitRepository repository, CommitSha commit, string path, CancellationToken cancellationToken);
+
+    /// <summary>One file at a fetched commit (ADR-0020), e.g. the repository's .sops.yaml.</summary>
+    /// <param name="path">The file, '/'-separated from the repository root.</param>
+    /// <returns>Null when there is no such file at the commit, or it is not a regular file.</returns>
+    /// <exception cref="DeploymentFailedException">The commit has not been fetched, or the file is larger than <paramref name="maxBytes"/>.</exception>
+    Task<byte[]?> ReadFileAsync(GitRepository repository, CommitSha commit, string path, long maxBytes, CancellationToken cancellationToken);
+
+    /// <summary>The commits reachable from <paramref name="head"/> that changed the file, newest first (ADR-0020).</summary>
+    /// <param name="path">The file, '/'-separated from the repository root.</param>
+    /// <exception cref="DeploymentFailedException">The commit has not been fetched.</exception>
+    Task<IReadOnlyList<FileCommit>> HistoryAsync(
+        GitRepository repository, CommitSha head, string path, int limit, CancellationToken cancellationToken);
+}
+
+/// <summary>A commit that changed a file.</summary>
+/// <param name="Subject">The first line of its message.</param>
+public sealed record FileCommit(CommitSha Commit, string AuthorName, DateTimeOffset When, string Subject);
+
+/// <summary>Git's object ids, computed as git computes them.</summary>
+public static class GitObjects
+{
+    /// <summary>The id git gives a blob with this content: SHA-1 of "blob &lt;length&gt;\0" and the content.</summary>
+    public static string BlobSha(byte[] content)
+    {
+        var header = System.Text.Encoding.ASCII.GetBytes($"blob {content.Length}\0");
+        var data = new byte[header.Length + content.Length];
+        header.CopyTo(data, 0);
+        content.CopyTo(data, header.Length);
+#pragma warning disable CA5350 // Git's object ids are SHA-1; this is an id, not a security boundary on its own.
+        return Convert.ToHexStringLower(System.Security.Cryptography.SHA1.HashData(data));
+#pragma warning restore CA5350
+    }
 }
 
 /// <param name="Parent">The commit's only parent.</param>

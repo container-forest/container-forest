@@ -135,6 +135,43 @@ public sealed class SopsToolsTests
     }
 
     [Fact]
+    public async Task Plain_value_changed_outside_sops_fails_the_mac_unless_it_is_ignored()
+    {
+        RequireTools();
+        var key = await new AgeKeygenCli(Options).GenerateAsync(Ct);
+        var path = StackFilePath.Parse("app.yaml");
+        var encrypted = Encoding.UTF8.GetString(await Decryptor().EncryptAsync(
+            path, "replicas: 3\npassword: hunter2\n"u8.ToArray(), new SopsEncryptionRule([key.Recipient], EncryptedRegex: "^password$"), Ct));
+        var tampered = Encoding.UTF8.GetBytes(encrypted.Replace("replicas: 3", "replicas: 4", StringComparison.Ordinal));
+
+        var error = await Assert.ThrowsAsync<SopsDecryptionException>(() => Decryptor().DecryptAsync(path, tampered, [key.Identity], Ct));
+        var recovered = await Decryptor().DecryptAsync(path, tampered, [key.Identity], Ct, ignoreMac: true);
+
+        Assert.True(error.MacMismatch);
+        Assert.Contains("password: hunter2", Encoding.UTF8.GetString(recovered), StringComparison.Ordinal);
+        Assert.Contains("replicas: 4", Encoding.UTF8.GetString(recovered), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Value_reader_sees_which_values_sops_encrypted()
+    {
+        RequireTools();
+        var key = await new AgeKeygenCli(Options).GenerateAsync(Ct);
+        var path = StackFilePath.Parse("app.yaml");
+        var plain = "db:\n    password: hunter2\n    host: db.local\nreplicas: 3\n";
+        var encrypted = await Decryptor().EncryptAsync(
+            path, Encoding.UTF8.GetBytes(plain), new SopsEncryptionRule([key.Recipient], EncryptedRegex: "^password$"), Ct);
+
+        var values = new YamlSopsValueReader().Read(path, encrypted);
+
+        Assert.Equal(["db.password", "db.host", "replicas"], values.Paths);
+        Assert.Equal(["db.password"], values.Encrypted);
+        Assert.Equal(["encrypted_regex: ^password$"], values.Selectors);
+        var range = Assert.Single(new YamlSopsValueReader().Locate(path, Encoding.UTF8.GetBytes(plain), values.Encrypted));
+        Assert.Equal("hunter2", plain.Substring(range.Start, range.Length));
+    }
+
+    [Fact]
     public async Task Invalid_input_fails_without_quoting_it()
     {
         RequireTools();

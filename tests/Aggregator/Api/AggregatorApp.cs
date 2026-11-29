@@ -261,12 +261,28 @@ internal sealed class StubCommits : ICommitInspector, ICommitSignatureVerifier
     public Task<CommitDiff?> DiffAsync(
         Domain.Repositories.GitRepository repository, Domain.Stacks.CommitSha commit, string path, CancellationToken cancellationToken) =>
         Task.FromResult(Diffs.GetValueOrDefault(commit.Value));
+
+    /// <summary>Files by commit and path from the repository root; a file not listed does not exist.</summary>
+    public System.Collections.Concurrent.ConcurrentDictionary<(string Commit, string Path), byte[]> Files { get; } = new();
+
+    public Task<byte[]?> ReadFileAsync(
+        Domain.Repositories.GitRepository repository, Domain.Stacks.CommitSha commit, string path, long maxBytes, CancellationToken cancellationToken) =>
+        Task.FromResult(Files.GetValueOrDefault((commit.Value, path)));
+
+    /// <summary>What every file's history is, newest first.</summary>
+    public List<FileCommit> History { get; } = [];
+
+    public Task<IReadOnlyList<FileCommit>> HistoryAsync(
+        Domain.Repositories.GitRepository repository, Domain.Stacks.CommitSha head, string path, int limit, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<FileCommit>>(History.Take(limit).ToList());
 }
 
 /// <summary>
 /// Stands in for age-keygen and sops: keys are "AGE-SECRET-KEY-1TEST&lt;n&gt;", and a file decrypts to the text after
-/// "encrypted for &lt;identity&gt;: " up to the end of the line. Encryption writes that form for the first recipient,
-/// with the recipients in dotenv metadata. The real tools are tested in the infrastructure tests.
+/// "encrypted for &lt;identity&gt;: " up to the end of the line. Encryption writes, in dotenv metadata, that form for the
+/// first recipient with the plain text in base64, each KEY=value line as KEY=ENC[stub] unless the rule's
+/// unencrypted_regex matches the key, and the recipients. A "sops_stub_tampered=1" line fails the MAC unless it is
+/// ignored. The real tools are tested in the infrastructure tests.
 /// </summary>
 internal sealed class StubSops : IAgeKeyGenerator, ISopsDecryptor, ISopsEncryptor
 {
@@ -285,18 +301,40 @@ internal sealed class StubSops : IAgeKeyGenerator, ISopsDecryptor, ISopsEncrypto
         Domain.Stacks.StackFilePath path, byte[] content, SopsEncryptionRule rule, CancellationToken cancellationToken)
     {
         var identity = identities.GetValueOrDefault(rule.AgeRecipients[0], "unknown");
-        var text = $"encrypted for {identity}: {System.Text.Encoding.UTF8.GetString(content).TrimEnd('\n')}\n"
+        var plain = System.Text.Encoding.UTF8.GetString(content).TrimEnd('\n');
+        var values = plain.Split('\n')
+            .Where(line => line.Contains('=', StringComparison.Ordinal) && !line.StartsWith('#'))
+            .Select(line => line[..line.IndexOf('=', StringComparison.Ordinal)])
+            .Select(key => rule.UnencryptedRegex is { } plainKeys && System.Text.RegularExpressions.Regex.IsMatch(key, plainKeys)
+                ? $"{key}={plain.Split('\n').First(l => l.StartsWith(key + "=", StringComparison.Ordinal))[(key.Length + 1)..]}\n"
+                : $"{key}=ENC[stub]\n");
+        var text = $"sops_stub=encrypted for {identity}: {Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(plain))}\n"
+            + string.Concat(values)
             + string.Concat(rule.AgeRecipients.Select((r, i) => $"sops_age__list_{i}__map_recipient={r}\n"))
+            + (rule.UnencryptedRegex is { } regex ? $"sops_unencrypted_regex={regex}\n" : "")
             + "sops_version=3.13.3\n";
         return Task.FromResult(System.Text.Encoding.UTF8.GetBytes(text));
     }
 
     public Task<byte[]> DecryptAsync(
-        Domain.Stacks.StackFilePath path, byte[] content, IReadOnlyList<string> identities, CancellationToken cancellationToken)
+        Domain.Stacks.StackFilePath path, byte[] content, IReadOnlyList<string> identities, CancellationToken cancellationToken, bool ignoreMac = false)
     {
         var text = System.Text.Encoding.UTF8.GetString(content);
         foreach (var identity in identities)
         {
+            var stub = $"sops_stub=encrypted for {identity}: ";
+            var at = text.IndexOf(stub, StringComparison.Ordinal);
+            if (at >= 0)
+            {
+                if (text.Contains("sops_stub_tampered=1", StringComparison.Ordinal) && !ignoreMac)
+                {
+                    throw new SopsDecryptionException("MAC mismatch", macMismatch: true);
+                }
+
+                var start = at + stub.Length;
+                return Task.FromResult(Convert.FromBase64String(text[start..text.IndexOf('\n', start)]));
+            }
+
             var prefix = $"encrypted for {identity}: ";
             if (text.StartsWith(prefix, StringComparison.Ordinal))
             {

@@ -42,7 +42,7 @@ A commit picker switches to the deployed commit or to any commit in the file's h
 
 ### 2. Reveal and download
 
-`POST /api/stacks/{id}/secrets/reveal` with `{path, commit}` returns the plain text.
+`POST /api/stacks/{id}/secrets/reveal` with `{path, commit, ignoreMac?}` returns the plain text and the paths of the values encrypted in git (point 3a).
 
 - **Permission:** the stack's deploy permission (the same people as the git filter for a file of that stack, ADR-0012 point 3.3) and `AccessScope.CanDecryptSecrets`. A session has it; a token only with the `secrets` flag.
 - **Fresh identity confirmation** (ADR-0013, the 5-minute `IdentityConfirmations` token) for a session; a token with the `secrets` flag doesn't need it, as for the filter. A stolen panel cookie alone must not read every secret of the stack. A Discord-only account adds a passkey first, as for sensitive settings.
@@ -55,7 +55,7 @@ A commit picker switches to the deployed commit or to any commit in the file's h
 
 ### 3. Edit
 
-`PUT /api/stacks/{id}/secrets` with `{path, baseCommit, content, message?}`. Only a session with a fresh identity confirmation and the stack's deploy permission; API tokens can't edit (the CLI has the filter). Text formats only (YAML, JSON, dotenv, INI); only files that already exist and are already encrypted. Creating, deleting and renaming secret files stay with the CLI for now.
+`PUT /api/stacks/{id}/secrets` with `{path, baseCommit, content, message?, allowPlainValues?, ignoreMac?}` (the flags: point 3a). Only a session with a fresh identity confirmation and the stack's deploy permission; API tokens can't edit (the CLI has the filter). Text formats only (YAML, JSON, dotenv, INI); only files that already exist and are already encrypted. Creating, deleting and renaming secret files stay with the CLI for now.
 
 1. **Base.** The aggregator fetches the branch. If the file's blob at the head differs from the one at `baseCommit`, the edit is a 409 with "the file changed since you opened it" and the new commit; the panel offers to reload. A different head with the same blob is fine: the edit goes on top of the head.
 2. **The head must be endorsed** on a stack with *Deploy only signed commits*, checked as an automatic trigger (ADR-0011: endorsed and descending from `DeployedCommit`). Otherwise the aggregator would put a person's endorsement on top of content nobody endorsed. The same check as image updates (ADR-0015 point 5.1).
@@ -71,6 +71,20 @@ A commit picker switches to the deployed commit or to any commit in the file's h
 9. **Audit:** `SecretEdited` (who, stack, path, the new commit, the recipients before and after). Never the content.
 
 Edits of one stack run one at a time, under the same lock as its image updates.
+
+### 3a. Partially encrypted files
+
+A sops file may encrypt only some values (`encrypted_regex`, `unencrypted_regex`, `encrypted_suffix`, `unencrypted_suffix`, the comment regexes; `/api/sops/encrypt` already accepts them). The rest of the file is plain text in git. Everything above works on such files; these points are specific to them:
+
+- **The list** marks the file *partially encrypted* and shows the selectors from the file's own `sops` metadata, and *plain values not covered by the MAC* when it has `mac_only_encrypted`.
+- **Reveal** returns the whole document and, next to it, the paths of the values that are encrypted in git (the aggregator reads them from the ciphertext: values in `ENC[…]`). The panel masks only those, by default; values that are plain in git are shown as they are, marked *plain in git*. The same in the diff of point 3.4, for YAML and JSON as for dotenv.
+- **Edit** encrypts with the head's `.sops.yaml` rule, selectors included, as the filter does. Before committing, the aggregator compares the encrypted value paths of the old file and the new one and returns, for the preview:
+  - values that were encrypted and would now be **plain in git** (the rule's selectors changed, or a key was renamed out of them);
+  - new values that **don't match the selectors** and would be plain in git: the usual mistake is adding `db_pass` under `encrypted_regex: ^password$`.
+
+  Either list non-empty means the `PUT` needs `allowPlainValues: true`; the panel asks for it with the lists shown. Without it, a 409 with the lists and nothing committed.
+- **A broken MAC.** By default the MAC covers the plain values too, so editing one in the git server's web editor breaks the file: deployment fails, and so do the filter and a plain reveal. The reveal answers 422 *the file was changed outside sops* with the last commit that touched it. A reveal with `ignoreMac: true` (`sops decrypt --ignore-mac`) then shows the content marked *integrity not verified*, audited as `SecretRevealedUnverified`; it's for recovery and for fixing the file, never used by a deployment. An edit from such a base needs `ignoreMac: true` too: the person has seen the content in the diff, and saving encrypts it again with a valid MAC.
+- **The record** (point 5) binds the whole blob, so plain values changed by an edit are endorsed by the editor like the encrypted ones.
 
 ### 4. Aggregator commits: one mechanism, several kinds of record
 

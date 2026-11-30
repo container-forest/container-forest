@@ -14,6 +14,7 @@ using ContainerForest.Aggregator.Domain.Stacks;
 namespace ContainerForest.Aggregator.Application.Stacks;
 
 /// <param name="RepositoryName">Null when the repository is gone.</param>
+/// <param name="RepositoryUrl">The repository's URL (no credentials: they belong to the git connection); null when it is gone.</param>
 /// <param name="CanDeploy">Whether the current user may deploy the stack, change its source or take it down; the panel uses it to show the buttons.</param>
 /// <param name="DeployOnPush">A push to the branch deploys the stack, when the repository has a webhook.</param>
 /// <param name="RestartOnFileChange">A deployment restarts the stack when its files other than the compose file changed.</param>
@@ -52,7 +53,8 @@ public sealed record StackSummary(
     bool HasImageHook = false,
     bool ImageHookAllowsDowngrade = false,
     CommitSha? HeldCommit = null,
-    DateTimeOffset? HeldSince = null);
+    DateTimeOffset? HeldSince = null,
+    string? RepositoryUrl = null);
 
 /// <summary>
 /// Stacks as the current user sees them; adding and removing stacks (Editor on the environment) and changing their
@@ -444,12 +446,12 @@ public sealed class StackService(
         DockerEnvironment environment,
         Stack stack,
         IReadOnlyList<RoleAssignment> assignments,
-        IReadOnlyDictionary<RepositoryId, string> repositoryNames) => new(
+        IReadOnlyDictionary<RepositoryId, (string Name, string Url)> repositoryNames) => new(
         stack.Id,
         stack.EnvironmentId,
         stack.Name,
         stack.RepositoryId,
-        repositoryNames.GetValueOrDefault(stack.RepositoryId),
+        repositoryNames.TryGetValue(stack.RepositoryId, out var repository) ? repository.Name : null,
         stack.Branch,
         stack.ComposePath,
         stack.IsSystem,
@@ -469,7 +471,8 @@ public sealed class StackService(
         stack.HasImageHook,
         stack.ImageHookAllowsDowngrade,
         stack.HeldCommit,
-        stack.HeldSince);
+        stack.HeldSince,
+        repository.Url);
 
     /// <summary>
     /// The repository, if stacks of the environment may deploy from it (ADR-0006). One that may not is reported as
@@ -488,9 +491,10 @@ public sealed class StackService(
         return repository;
     }
 
-    // Names only: the list of repositories itself is for administrators and editors (RepositoryService).
-    private async Task<IReadOnlyDictionary<RepositoryId, string>> RepositoryNamesAsync(CancellationToken cancellationToken) =>
-        (await repositories.ListAsync(cancellationToken)).ToDictionary(r => r.Id, r => r.Name);
+    // Names and URLs only: the list of repositories itself is for administrators and editors (RepositoryService). The CLI
+    // matches a clone's remotes to stacks by the URL (ADR-0021), which carries no credentials (GitUrl).
+    private async Task<IReadOnlyDictionary<RepositoryId, (string Name, string Url)>> RepositoryNamesAsync(CancellationToken cancellationToken) =>
+        (await repositories.ListAsync(cancellationToken)).ToDictionary(r => r.Id, r => (r.Name, r.Url.ToString()));
 
     /// <exception cref="NotFoundException">The stack does not exist or the user may not see it.</exception>
     private async Task<(Actor Actor, Stack Stack, DockerEnvironment Environment, IReadOnlyList<RoleAssignment> Assignments)> LoadVisibleAsync(

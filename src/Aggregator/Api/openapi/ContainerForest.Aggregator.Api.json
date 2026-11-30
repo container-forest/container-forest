@@ -16786,6 +16786,12 @@
               "string"
             ],
             "format": "date-time"
+          },
+          "repositoryUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

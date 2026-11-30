@@ -100,6 +100,14 @@ namespace ContainerForest.Cli.Api.Generated.Models
 #else
         public string RepositoryName { get; set; }
 #endif
+        /// <summary>The repositoryUrl property</summary>
+#if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
+#nullable enable
+        public string? RepositoryUrl { get; set; }
+#nullable restore
+#else
+        public string RepositoryUrl { get; set; }
+#endif
         /// <summary>The requireImageDigests property</summary>
         public bool? RequireImageDigests { get; set; }
         /// <summary>The requireSignedCommits property</summary>
@@ -155,6 +163,7 @@ namespace ContainerForest.Cli.Api.Generated.Models
                 { "policyUnrestricted", n => { PolicyUnrestricted = n.GetBoolValue(); } },
                 { "repositoryId", n => { RepositoryId = n.GetGuidValue(); } },
                 { "repositoryName", n => { RepositoryName = n.GetStringValue(); } },
+                { "repositoryUrl", n => { RepositoryUrl = n.GetStringValue(); } },
                 { "requireImageDigests", n => { RequireImageDigests = n.GetBoolValue(); } },
                 { "requireSignedCommits", n => { RequireSignedCommits = n.GetBoolValue(); } },
                 { "restartOnFileChange", n => { RestartOnFileChange = n.GetBoolValue(); } },
@@ -189,6 +198,7 @@ namespace ContainerForest.Cli.Api.Generated.Models
             writer.WriteBoolValue("policyUnrestricted", PolicyUnrestricted);
             writer.WriteGuidValue("repositoryId", RepositoryId);
             writer.WriteStringValue("repositoryName", RepositoryName);
+            writer.WriteStringValue("repositoryUrl", RepositoryUrl);
             writer.WriteBoolValue("requireImageDigests", RequireImageDigests);
             writer.WriteBoolValue("requireSignedCommits", RequireSignedCommits);
             writer.WriteBoolValue("restartOnFileChange", RestartOnFileChange);

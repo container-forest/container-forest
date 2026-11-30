@@ -3213,6 +3213,7 @@ export interface components {
             heldCommit?: null | string;
             /** Format: date-time */
             heldSince?: null | string;
+            repositoryUrl?: null | string;
         };
         StackSecretFileResponse: {
             path: string;

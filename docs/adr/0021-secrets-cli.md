@@ -77,7 +77,7 @@ Partly encrypted files (ADR-0020 point 3a) are covered by point 6a.
 - **`protect`** writes the `.gitattributes` line (`filter=forest diff=forest eol=lf`), as `add` does. It also checks the rule that will encrypt each file:
   - **No rule matches:** it adds one for the file's directory, keyed as in point 2 (the stack that deploys from the directory or a parent directory). If no stack deploys from it, it refuses and asks for `--for`.
   - **A rule matches:** it uses that rule. If `--for` names a different owner, it refuses and points to `access set`, because changing that rule changes every file under it. It doesn't quietly add a narrower second rule.
-  - `--encrypted-regex <regex>` goes into a rule `protect` creates (point 6a). For a file an existing rule covers, it must equal that rule's selector, otherwise `protect` refuses and points to `access set`.
+  - The selector flags of point 6a go into a rule `protect` creates. For a file an existing rule covers, they must equal that rule's selectors, otherwise `protect` refuses and points to `access set`.
   - A quoted pattern (`'r2/**/*.env'`) is written as a pattern line, as `init --pattern` does. The rule check uses the pattern's directory part, up to the first wildcard.
   - Tracked files are staged through the clean filter. A file already in git as plain text gets today's note: "change that secret once the encrypted file is committed".
 - **`unprotect`** is today's `remove`, with the same semantics: by default the file stays a sops file in git and becomes ciphertext in the clone; `--plain --yes` stages the plain text. It doesn't touch `.sops.yaml`, because the rule may serve other files. When no protected file is left under a rule's directory, a note says so.
@@ -92,7 +92,7 @@ Partly encrypted files (ADR-0020 point 3a) are covered by point 6a.
   - `-o json` works as today.
 - **`access set <dir> --for <env>[/<stack>][,…]`** changes the keys of the rule for that directory, or adds one as `rule add` does today: placed before the first rule it overlaps, keeping the recovery keys.
   - On an existing rule it rewrites only the `age` line. Everything else in the rule stays as written: `encrypted_regex` and the other selectors, `mac_only_encrypted`, comments.
-  - `--encrypted-regex <regex>` sets the rule's `encrypted_regex` (point 6a); `--encrypted-regex ''` removes it, so the whole file is encrypted again.
+  - The selector flags of point 6a change the rule's selectors; `--encrypt-all` removes them, so the whole file is encrypted again.
   - It then re-encrypts and stages the decrypted files the rule covers (point 1).
   - `--recovery` is accepted until step 3.
 - **`access remove <dir>`** is today's `rule remove`. It also re-encrypts the files that fall to the next matching rule. If no rule is left for them, it refuses, because they couldn't be encrypted any more.
@@ -114,7 +114,20 @@ Partly encrypted files (ADR-0020 point 3a) are covered by point 6a.
 A rule may encrypt only some values (`encrypted_regex`, `unencrypted_regex`, `encrypted_suffix`, `unencrypted_suffix`, `encrypted_comment_regex`, `unencrypted_comment_regex`, `mac_only_encrypted`). The filter already honours them: the aggregator's encryption takes these parameters from the matching rule (ADR-0010 point 7). The commands keep that working:
 
 1. **Rules are edited, not replaced.** `SopsConfigFile` keeps every line of a rule it doesn't change, so `access set`, `sync` (rotated keys) and the alias `rule add` change only `age`.
-2. **`--encrypted-regex <regex>`** on `init`, `protect` and `access set` writes `encrypted_regex` into a rule they create or change, as the most common selector. The other selectors are written by hand; the commands keep them.
+2. **Selector flags** on `init`, `protect` and `access set`, one per sops parameter, written into a rule they create or change:
+
+   | Flag | Rule key | Encrypts |
+   |---|---|---|
+   | `--encrypted-regex <re>` | `encrypted_regex` | only keys matching `re` |
+   | `--unencrypted-regex <re>` | `unencrypted_regex` | all keys except those matching `re` |
+   | `--encrypted-suffix <s>` | `encrypted_suffix` | only keys ending in `s` |
+   | `--unencrypted-suffix <s>` | `unencrypted_suffix` | all keys except those ending in `s` |
+   | `--encrypted-comment-regex <re>` | `encrypted_comment_regex` | only values after a comment matching `re` |
+   | `--unencrypted-comment-regex <re>` | `unencrypted_comment_regex` | all values except those after a comment matching `re` |
+   | `--mac-only-encrypted` | `mac_only_encrypted: true` | (the MAC covers only encrypted values) |
+   | `--encrypt-all` | removes all of the above | everything |
+
+   sops accepts only one of the six selectors per rule, so the CLI refuses two of them at once, and a selector flag on a rule that has a different one replaces it. `--mac-only-encrypted` combines with any selector. The regexes are passed to sops as written; the CLI checks only that they compile in .NET, the same check the aggregator makes for `path_regex`.
 3. **Out of date means keys or selectors.** A file in git is out of date when its age recipients differ from its rule's, or when the selectors in its own `sops` metadata differ from the rule's. Only the parameters above are compared, by value; a missing one equals its sops default. `sync` re-encrypts such a file, `status` shows *UP TO DATE* `no` with the reason (`keys` or `selectors`), and `sync --check` fails on it.
 4. **`status`** marks a partly encrypted file as `partial` next to its recipients, as the panel does.
 
@@ -169,4 +182,4 @@ Until then, `--recovery` and today's "keys every rule has" guess stay, only in `
 - **Docs:** ADR-0010 point 10 and ADR-0012 point 3.4 get an amendment pointing here, and `docs/design/secrets.md` and the CLI help are updated.
 - **Tests:**
   - `tests/Cli` for parsing, the alias notes, URL matching and the rule placement;
-  - `CliEndToEndTests` for `init` with discovered stacks, `protect` adding a rule, `access set` re-encrypting, `sync` after a key rotation and after a change of `encrypted_regex`, and `access set` keeping a rule's selectors, against the in-memory aggregator with real sops where installed.
+  - `CliEndToEndTests` for `init` with discovered stacks, `protect` adding a rule, `access set` re-encrypting, `sync` after a key rotation and after a selector change, and `access set` keeping a rule's selectors, against the in-memory aggregator with real sops where installed.

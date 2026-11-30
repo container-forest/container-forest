@@ -71,7 +71,8 @@ internal static class SecretEndpoints
                         result.RecipientsBefore,
                         result.RecipientsAfter,
                         result.BecomingPlain,
-                        result.NewPlain);
+                        result.NewPlain,
+                        result.EncryptedValues.Select(v => new SecretValueRangeResponse(v.Path, v.Start, v.Length)).ToList());
                 })
             .WithName("EditStackSecret")
             .RequireRateLimiting(SopsEndpoints.Policy)

@@ -89,6 +89,7 @@ public sealed record EditSecretRequest(
 /// <param name="DeploymentId">The deployment queued for the commit; null when a queued or running one deploys it.</param>
 /// <param name="BecomingPlain">Values encrypted in git now that the commit stores in plain text.</param>
 /// <param name="NewPlain">New values the rule does not encrypt.</param>
+/// <param name="EncryptedValues">Where the values the commit encrypts are in the edited plain text; the review masks them.</param>
 public sealed record SecretEditResponse(
     bool Committed,
     string? Commit,
@@ -96,4 +97,5 @@ public sealed record SecretEditResponse(
     IReadOnlyList<string> RecipientsBefore,
     IReadOnlyList<string> RecipientsAfter,
     IReadOnlyList<string> BecomingPlain,
-    IReadOnlyList<string> NewPlain);
+    IReadOnlyList<string> NewPlain,
+    IReadOnlyList<SecretValueRangeResponse> EncryptedValues);

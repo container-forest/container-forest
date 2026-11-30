@@ -3069,6 +3069,7 @@ export interface components {
             recipientsAfter: string[];
             becomingPlain: string[];
             newPlain: string[];
+            encryptedValues: components["schemas"]["SecretValueRangeResponse"][];
         };
         /** @enum {unknown} */
         SecretKeyKind: "Environment" | "Stack" | "Unknown";

@@ -4,7 +4,8 @@ export type StackSecretList = components["schemas"]["StackSecretListResponse"];
 export type StackSecretFile = components["schemas"]["StackSecretFileResponse"];
 export type RevealedSecret = components["schemas"]["RevealedSecretResponse"];
 export type SecretEditResult = components["schemas"]["SecretEditResponse"];
-export type SecretValueRange = components["schemas"]["SecretValueRangeResponse"];
+export type SecretValueRange =
+  components["schemas"]["SecretValueRangeResponse"];
 
 /** How long revealed plain text stays on screen without input before the panel hides it again (ADR-0020). */
 export const REVEAL_IDLE_MS = 5 * 60_000;
@@ -14,7 +15,12 @@ export const CONFIRMATION_REUSE_MS = 4 * 60_000;
 
 /** Formats the panel can edit; a binary sops file is download only. */
 export function isEditable(format: string): boolean {
-  return format === "yaml" || format === "json" || format === "dotenv" || format === "ini";
+  return (
+    format === "yaml" ||
+    format === "json" ||
+    format === "dotenv" ||
+    format === "ini"
+  );
 }
 
 export function decodeContent(base64: string): string {
@@ -39,9 +45,17 @@ export interface Segment {
 }
 
 /** The text cut into plain parts and the values encrypted in git, in order; overlapping ranges are skipped. */
-export function segments(text: string, ranges: readonly SecretValueRange[]): Segment[] {
+export function segments(
+  text: string,
+  ranges: readonly SecretValueRange[],
+): Segment[] {
   // The OpenAPI document allows integers as strings too; the aggregator sends numbers.
-  const sorted = ranges.map((r) => ({ start: Number(r.start), end: Number(r.start) + Number(r.length) })).sort((a, b) => a.start - b.start);
+  const sorted = ranges
+    .map((r) => ({
+      start: Number(r.start),
+      end: Number(r.start) + Number(r.length),
+    }))
+    .sort((a, b) => a.start - b.start);
   const parts: Segment[] = [];
   let at = 0;
   for (const { start, end } of sorted) {
@@ -69,43 +83,48 @@ export function mask(value: string): string {
   return "•".repeat(Math.min(Math.max(value.length, 4), 12));
 }
 
-/** For dotenv and INI, the line with its value masked; other formats and lines without a value as they are. */
-export function maskLine(format: string, line: string): string {
-  if (format !== "dotenv" && format !== "ini") {
-    return line;
-  }
-
-  const trimmed = line.trimStart();
-  const equals = line.indexOf("=");
-  if (trimmed === "" || trimmed.startsWith("#") || trimmed.startsWith(";") || equals <= 0) {
-    return line;
-  }
-
-  return `${line.slice(0, equals + 1)}${mask(line.slice(equals + 1).trim())}`;
-}
-
 export interface DiffLine {
   kind: "same" | "added" | "removed";
   text: string;
+  /** The line cut by the values encrypted in git, as {@link segments} does for the whole file. */
+  parts: Segment[];
+}
+
+/** A text side of a diff: the plain text and where its encrypted values are. */
+export interface DiffSide {
+  text: string;
+  ranges: readonly SecretValueRange[];
 }
 
 /** Larger files are shown as all removed and all added: the quadratic diff would stall the page. */
 const MAX_DIFF_CELLS = 4_000_000;
 
-/** A line diff of the plain text before and after an edit (longest common subsequence). */
-export function lineDiff(before: string, after: string): DiffLine[] {
-  const a = splitLines(before);
-  const b = splitLines(after);
-  if (a.length * b.length > MAX_DIFF_CELLS) {
-    return [...a.map((text) => ({ kind: "removed" as const, text })), ...b.map((text) => ({ kind: "added" as const, text }))];
+/**
+ * A line diff of the plain text before and after an edit (longest common subsequence). Lines are compared by text;
+ * each keeps the encrypted values of its own side, so an unchanged line is masked as before the edit.
+ */
+export function lineDiff(before: DiffSide, after: DiffSide): DiffLine[] {
+  const aLines = splitLines(before.text, before.ranges);
+  const bLines = splitLines(after.text, after.ranges);
+  if (aLines.length * bLines.length > MAX_DIFF_CELLS) {
+    return [
+      ...aLines.map((line) => ({ kind: "removed" as const, ...line })),
+      ...bLines.map((line) => ({ kind: "added" as const, ...line })),
+    ];
   }
+
+  const a = aLines.map((line) => line.text);
+  const b = bLines.map((line) => line.text);
 
   const width = b.length + 1;
   const lengths = new Uint32Array((a.length + 1) * width);
   const at = (i: number, j: number) => lengths[i * width + j] ?? 0;
   for (let i = a.length - 1; i >= 0; i--) {
     for (let j = b.length - 1; j >= 0; j--) {
-      lengths[i * width + j] = a[i] === b[j] ? at(i + 1, j + 1) + 1 : Math.max(at(i + 1, j), at(i, j + 1));
+      lengths[i * width + j] =
+        a[i] === b[j]
+          ? at(i + 1, j + 1) + 1
+          : Math.max(at(i + 1, j), at(i, j + 1));
     }
   }
 
@@ -113,25 +132,61 @@ export function lineDiff(before: string, after: string): DiffLine[] {
   let i = 0;
   let j = 0;
   while (i < a.length && j < b.length) {
-    if (a[i] === b[j]) {
-      lines.push({ kind: "same", text: a[i] ?? "" });
+    const removed = aLines[i];
+    const added = bLines[j];
+    if (removed && added && removed.text === added.text) {
+      lines.push({ kind: "same", ...removed });
       i++;
       j++;
-    } else if (at(i + 1, j) >= at(i, j + 1)) {
-      lines.push({ kind: "removed", text: a[i++] ?? "" });
-    } else {
-      lines.push({ kind: "added", text: b[j++] ?? "" });
+    } else if (removed && at(i + 1, j) >= at(i, j + 1)) {
+      lines.push({ kind: "removed", ...removed });
+      i++;
+    } else if (added) {
+      lines.push({ kind: "added", ...added });
+      j++;
     }
   }
 
-  for (; i < a.length; i++) lines.push({ kind: "removed", text: a[i] ?? "" });
-  for (; j < b.length; j++) lines.push({ kind: "added", text: b[j] ?? "" });
+  for (; i < aLines.length; i++)
+    lines.push({ kind: "removed", ...(aLines[i] ?? { text: "", parts: [] }) });
+  for (; j < bLines.length; j++)
+    lines.push({ kind: "added", ...(bLines[j] ?? { text: "", parts: [] }) });
   return lines;
 }
 
-function splitLines(text: string): string[] {
-  const lines = text.replace(/\r\n/g, "\n").split("\n");
-  return lines.length > 0 && lines[lines.length - 1] === "" ? lines.slice(0, -1) : lines;
+/** The lines without their CR and LF, each with the parts of the ranges that fall on it (a block scalar spans lines). */
+function splitLines(
+  text: string,
+  ranges: readonly SecretValueRange[],
+): { text: string; parts: Segment[] }[] {
+  const spans = ranges.map((r) => ({
+    start: Number(r.start),
+    end: Number(r.start) + Number(r.length),
+  }));
+  const lines: { text: string; parts: Segment[] }[] = [];
+  let start = 0;
+  while (start < text.length) {
+    const newline = text.indexOf("\n", start);
+    const next = newline < 0 ? text.length : newline + 1;
+    const end =
+      newline < 0
+        ? text.length
+        : newline > start && text[newline - 1] === "\r"
+          ? newline - 1
+          : newline;
+    const line = text.slice(start, end);
+    const onLine = spans
+      .filter((s) => s.start < end && s.end > start)
+      .map((s) => ({
+        path: "",
+        start: Math.max(s.start, start) - start,
+        length: Math.min(s.end, end) - Math.max(s.start, start),
+      }));
+    lines.push({ text: line, parts: segments(line, onLine) });
+    start = next;
+  }
+
+  return lines;
 }
 
 /** The file name of a path, for downloads. */
@@ -141,5 +196,7 @@ export function fileName(path: string): string {
 
 /** "age1abcd…wxyz": enough to tell keys apart without the whole recipient. */
 export function shortRecipient(recipient: string): string {
-  return recipient.length > 16 ? `${recipient.slice(0, 8)}…${recipient.slice(-4)}` : recipient;
+  return recipient.length > 16
+    ? `${recipient.slice(0, 8)}…${recipient.slice(-4)}`
+    : recipient;
 }

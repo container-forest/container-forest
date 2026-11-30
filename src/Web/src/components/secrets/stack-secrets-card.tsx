@@ -8,15 +8,41 @@ import { useEditSecretMutation, useRevealSecretMutation } from "@/api/secrets";
 import { ConfirmIdentityDialog } from "@/components/confirm-identity-dialog";
 import { CopyButton } from "@/components/copy-button";
 import { ErrorText } from "@/components/form-messages";
-import { DownloadIcon, KeyIcon, Loader2Icon, LockIcon, LockOpenIcon, PencilIcon } from "@/components/icons";
+import {
+  DownloadIcon,
+  KeyIcon,
+  Loader2Icon,
+  LockIcon,
+  LockOpenIcon,
+  PencilIcon,
+} from "@/components/icons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import {
   CONFIRMATION_REUSE_MS,
   REVEAL_IDLE_MS,
@@ -29,11 +55,14 @@ import {
   isEditable,
   lineDiff,
   mask,
-  maskLine,
   segments,
   shortRecipient,
 } from "@/features/secrets/model";
-import { type Stack, describeError, shortCommit } from "@/features/stacks/model";
+import {
+  type Stack,
+  describeError,
+  shortCommit,
+} from "@/features/stacks/model";
 import { formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -71,11 +100,23 @@ export function StackSecretsCard({ stack }: { stack: Stack }) {
     }
   }, []);
 
-  const open = (file: StackSecretFile, commit: string | undefined, ignoreMac: boolean) =>
+  const open = (
+    file: StackSecretFile,
+    commit: string | undefined,
+    ignoreMac: boolean,
+  ) =>
     withConfirmation((token) =>
       reveal.mutate(
         { path: file.path, commit, ignoreMac, confirmation: token },
-        { onSuccess: (revealed) => setOpened({ file, revealed, text: decodeContent(revealed.content), editing: false }) },
+        {
+          onSuccess: (revealed) =>
+            setOpened({
+              file,
+              revealed,
+              text: decodeContent(revealed.content),
+              editing: false,
+            }),
+        },
       ),
     );
 
@@ -87,7 +128,8 @@ export function StackSecretsCard({ stack }: { stack: Stack }) {
   const list = secrets.data;
   const files = list?.files ?? [];
   const revealError = reveal.error ? describeError(reveal.error) : undefined;
-  const macMismatch = hasStatus(reveal.error, 422) && reveal.variables?.ignoreMac === false;
+  const macMismatch =
+    hasStatus(reveal.error, 422) && reveal.variables?.ignoreMac === false;
 
   return (
     <Card>
@@ -96,9 +138,15 @@ export function StackSecretsCard({ stack }: { stack: Stack }) {
         <CardDescription>{t("secrets.description")}</CardDescription>
       </CardHeader>
       <CardContent className="grid gap-4">
-        {secrets.isPending && <p className="text-muted-foreground text-sm">{t("secrets.loading")}</p>}
+        {secrets.isPending && (
+          <p className="text-muted-foreground text-sm">
+            {t("secrets.loading")}
+          </p>
+        )}
         {secrets.isError && <ErrorText>{t("secrets.loadFailed")}</ErrorText>}
-        {list && files.length === 0 && <p className="text-muted-foreground text-sm">{t("secrets.empty")}</p>}
+        {list && files.length === 0 && (
+          <p className="text-muted-foreground text-sm">{t("secrets.empty")}</p>
+        )}
         {files.map((file) => (
           <SecretFileItem
             key={file.path}
@@ -121,8 +169,11 @@ export function StackSecretsCard({ stack }: { stack: Stack }) {
                   variant="outline"
                   size="sm"
                   onClick={() => {
-                    const file = files.find((f) => f.path === reveal.variables?.path);
-                    if (file) open(file, reveal.variables?.commit ?? undefined, true);
+                    const file = files.find(
+                      (f) => f.path === reveal.variables?.path,
+                    );
+                    if (file)
+                      open(file, reveal.variables?.commit ?? undefined, true);
                   }}
                 >
                   {t("secrets.revealUnverified")}
@@ -132,7 +183,9 @@ export function StackSecretsCard({ stack }: { stack: Stack }) {
           </div>
         )}
         {list && list.canReveal && !list.canEdit && list.editUnavailable && (
-          <p className="text-muted-foreground text-sm">{list.editUnavailable}</p>
+          <p className="text-muted-foreground text-sm">
+            {list.editUnavailable}
+          </p>
         )}
       </CardContent>
 
@@ -151,13 +204,22 @@ export function StackSecretsCard({ stack }: { stack: Stack }) {
       {opened && !opened.editing && (
         <SecretViewerDialog
           opened={opened}
-          canEdit={(list?.canEdit ?? false) && isEditable(opened.file.format) && opened.revealed.commit === list?.head}
+          canEdit={
+            (list?.canEdit ?? false) &&
+            isEditable(opened.file.format) &&
+            opened.revealed.commit === list?.head
+          }
           onEdit={() => setOpened({ ...opened, editing: true })}
           onClose={close}
         />
       )}
       {opened?.editing && (
-        <SecretEditorDialog stackId={stack.id} opened={opened} withConfirmation={withConfirmation} onClose={close} />
+        <SecretEditorDialog
+          stackId={stack.id}
+          opened={opened}
+          withConfirmation={withConfirmation}
+          onClose={close}
+        />
       )}
     </Card>
   );
@@ -179,16 +241,28 @@ function SecretFileItem({
   const { t, i18n } = useTranslation();
   const [olderOpen, setOlderOpen] = useState(false);
   const [commit, setCommit] = useState<string>("head");
-  const history = useQuery({ ...stackSecretHistoryQuery(stackId, file.path), enabled: olderOpen });
+  const history = useQuery({
+    ...stackSecretHistoryQuery(stackId, file.path),
+    enabled: olderOpen,
+  });
 
   return (
-    <section className="grid gap-3 rounded-md border p-3" aria-label={file.path}>
+    <section
+      className="grid gap-3 rounded-md border p-3"
+      aria-label={file.path}
+    >
       <div className="flex flex-wrap items-center gap-2">
         <KeyIcon className="text-muted-foreground size-4" />
-        <code className="font-mono text-sm font-medium break-all">{file.path}</code>
+        <code className="font-mono text-sm font-medium break-all">
+          {file.path}
+        </code>
         <Badge variant="outline">{file.format}</Badge>
-        {file.partiallyEncrypted && <Badge variant="secondary">{t("secrets.partial")}</Badge>}
-        {!file.decryptable && <Badge variant="destructive">{t("secrets.notDecryptable")}</Badge>}
+        {file.partiallyEncrypted && (
+          <Badge variant="secondary">{t("secrets.partial")}</Badge>
+        )}
+        {!file.decryptable && (
+          <Badge variant="destructive">{t("secrets.notDecryptable")}</Badge>
+        )}
       </div>
       <dl className="grid gap-x-6 gap-y-1 text-sm sm:grid-cols-[auto_1fr]">
         <dt className="text-muted-foreground">{t("secrets.recipients")}</dt>
@@ -196,12 +270,18 @@ function SecretFileItem({
           {file.recipients.map((recipient) => (
             <Badge
               key={recipient.recipient}
-              variant={recipient.kind === "Unknown" ? "destructive" : "secondary"}
+              variant={
+                recipient.kind === "Unknown" ? "destructive" : "secondary"
+              }
               title={recipient.recipient}
             >
               {recipient.kind === "Unknown"
-                ? t("secrets.unknownKey", { key: shortRecipient(recipient.recipient) })
-                : t(`secrets.keyKind.${recipient.kind}`, { name: recipient.name })}
+                ? t("secrets.unknownKey", {
+                    key: shortRecipient(recipient.recipient),
+                  })
+                : t(`secrets.keyKind.${recipient.kind}`, {
+                    name: recipient.name,
+                  })}
             </Badge>
           ))}
         </dd>
@@ -219,11 +299,16 @@ function SecretFileItem({
         )}
         {file.lastCommit && (
           <>
-            <dt className="text-muted-foreground">{t("secrets.lastChanged")}</dt>
+            <dt className="text-muted-foreground">
+              {t("secrets.lastChanged")}
+            </dt>
             <dd>
-              <code className="font-mono">{shortCommit(file.lastCommit.commit)}</code>{" "}
+              <code className="font-mono">
+                {shortCommit(file.lastCommit.commit)}
+              </code>{" "}
               <span className="text-muted-foreground">
-                {file.lastCommit.authorName}, {formatDateTime(file.lastCommit.when, i18n.resolvedLanguage)}
+                {file.lastCommit.authorName},{" "}
+                {formatDateTime(file.lastCommit.when, i18n.resolvedLanguage)}
               </span>
             </dd>
           </>
@@ -232,22 +317,38 @@ function SecretFileItem({
       {canReveal && file.decryptable && (
         <div className="flex flex-wrap items-center gap-2">
           {olderOpen && (
-            <Select value={commit} onValueChange={(value) => value !== "" && setCommit(value)}>
-              <SelectTrigger className="min-w-56" aria-label={t("secrets.commit")}>
+            <Select
+              value={commit}
+              onValueChange={(value) => value !== "" && setCommit(value)}
+            >
+              <SelectTrigger
+                className="min-w-56"
+                aria-label={t("secrets.commit")}
+              >
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="head">{t("secrets.head")}</SelectItem>
                 {history.data?.map((entry) => (
                   <SelectItem key={entry.commit} value={entry.commit}>
-                    {shortCommit(entry.commit)} · {formatDateTime(entry.when, i18n.resolvedLanguage)} · {entry.subject}
+                    {shortCommit(entry.commit)} ·{" "}
+                    {formatDateTime(entry.when, i18n.resolvedLanguage)} ·{" "}
+                    {entry.subject}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
           )}
-          <Button variant="outline" disabled={busy} onClick={() => onReveal(commit === "head" ? undefined : commit)}>
-            {busy ? <Loader2Icon data-icon="inline-start" className="animate-spin" /> : <LockOpenIcon data-icon="inline-start" />}
+          <Button
+            variant="outline"
+            disabled={busy}
+            onClick={() => onReveal(commit === "head" ? undefined : commit)}
+          >
+            {busy ? (
+              <Loader2Icon data-icon="inline-start" className="animate-spin" />
+            ) : (
+              <LockOpenIcon data-icon="inline-start" />
+            )}
             {t("secrets.reveal")}
           </Button>
           {!olderOpen && (
@@ -303,7 +404,9 @@ function SecretViewerDialog({
   const plainInGit = file.partiallyEncrypted;
 
   const download = () => {
-    const url = URL.createObjectURL(new Blob([text], { type: "application/octet-stream" }));
+    const url = URL.createObjectURL(
+      new Blob([text], { type: "application/octet-stream" }),
+    );
     const link = document.createElement("a");
     link.href = url;
     link.download = fileName(file.path);
@@ -321,7 +424,9 @@ function SecretViewerDialog({
             {plainInGit ? ` ${t("secrets.viewer.plainInGit")}` : ""}
           </DialogDescription>
         </DialogHeader>
-        {revealed.unverified && <ErrorText>{t("secrets.viewer.unverified")}</ErrorText>}
+        {revealed.unverified && (
+          <ErrorText>{t("secrets.viewer.unverified")}</ErrorText>
+        )}
         <pre className="bg-muted max-h-[60vh] overflow-auto rounded-md p-3 font-mono text-sm whitespace-pre-wrap break-all">
           {parts.map((part, index) =>
             part.secret ? (
@@ -335,10 +440,18 @@ function SecretViewerDialog({
         </pre>
         <DialogFooter className="flex-wrap gap-2">
           <Button variant="outline" onClick={() => setShown(!shown)}>
-            {shown ? <LockIcon data-icon="inline-start" /> : <LockOpenIcon data-icon="inline-start" />}
+            {shown ? (
+              <LockIcon data-icon="inline-start" />
+            ) : (
+              <LockOpenIcon data-icon="inline-start" />
+            )}
             {shown ? t("secrets.viewer.hide") : t("secrets.viewer.show")}
           </Button>
-          <CopyButton text={text} label={t("secrets.viewer.copy")} size="default" />
+          <CopyButton
+            text={text}
+            label={t("secrets.viewer.copy")}
+            size="default"
+          />
           <Button variant="outline" onClick={download}>
             <DownloadIcon data-icon="inline-start" />
             {t("secrets.viewer.download")}
@@ -377,7 +490,9 @@ function SecretEditorDialog({
   const [done, setDone] = useState<SecretEditResult>();
   useIdleClose(onClose);
   const error = edit.error ? describeError(edit.error) : undefined;
-  const plainValues = review ? [...review.becomingPlain, ...review.newPlain] : [];
+  const plainValues = review
+    ? [...review.becomingPlain, ...review.newPlain]
+    : [];
 
   const send = (dryRun: boolean) =>
     withConfirmation((token) =>
@@ -392,7 +507,9 @@ function SecretEditorDialog({
           dryRun,
           confirmation: token,
         },
-        { onSuccess: (result) => (dryRun ? setReview(result) : setDone(result)) },
+        {
+          onSuccess: (result) => (dryRun ? setReview(result) : setDone(result)),
+        },
       ),
     );
 
@@ -406,15 +523,27 @@ function SecretEditorDialog({
     <Dialog open onOpenChange={(next) => !next && onClose()}>
       <DialogContent className="sm:max-w-3xl">
         <DialogHeader>
-          <DialogTitle className="font-mono break-all">{t("secrets.editor.title", { path: file.path })}</DialogTitle>
-          <DialogDescription>{t("secrets.editor.description")}</DialogDescription>
+          <DialogTitle className="font-mono break-all">
+            {t("secrets.editor.title", { path: file.path })}
+          </DialogTitle>
+          <DialogDescription>
+            {t("secrets.editor.description")}
+          </DialogDescription>
         </DialogHeader>
 
         {done ? (
           <div className="grid gap-2 text-sm">
-            <p>{t("secrets.editor.committed", { commit: shortCommit(done.commit ?? "") })}</p>
+            <p>
+              {t("secrets.editor.committed", {
+                commit: shortCommit(done.commit ?? ""),
+              })}
+            </p>
             {done.deploymentId && (
-              <Link to="/deployments/$deploymentId" params={{ deploymentId: done.deploymentId }} className="underline">
+              <Link
+                to="/deployments/$deploymentId"
+                params={{ deploymentId: done.deploymentId }}
+                className="underline"
+              >
                 {t("secrets.editor.deployment")}
               </Link>
             )}
@@ -422,38 +551,82 @@ function SecretEditorDialog({
         ) : review ? (
           <div className="grid gap-3">
             <div className="flex items-center justify-between gap-2">
-              <h3 className="text-sm font-medium">{t("secrets.editor.review")}</h3>
-              <Button variant="ghost" size="sm" onClick={() => setShown(!shown)}>
+              <h3 className="text-sm font-medium">
+                {t("secrets.editor.review")}
+              </h3>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setShown(!shown)}
+              >
                 {shown ? t("secrets.viewer.hide") : t("secrets.viewer.show")}
               </Button>
             </div>
             <pre className="bg-muted max-h-[45vh] overflow-auto rounded-md p-3 font-mono text-sm whitespace-pre-wrap break-all">
-              {lineDiff(opened.text, text).map((line, index) => (
+              {lineDiff(
+                { text: opened.text, ranges: revealed.encryptedValues },
+                { text, ranges: review.encryptedValues },
+              ).map((line, index) => (
                 <div
                   key={index}
-                  className={cn(line.kind === "added" && "bg-emerald-500/15", line.kind === "removed" && "bg-red-500/15")}
+                  className={cn(
+                    line.kind === "added" && "bg-emerald-500/15",
+                    line.kind === "removed" && "bg-red-500/15",
+                  )}
                 >
-                  {line.kind === "added" ? "+ " : line.kind === "removed" ? "- " : "  "}
-                  {shown ? line.text : maskLine(file.format, line.text)}
+                  {line.kind === "added"
+                    ? "+ "
+                    : line.kind === "removed"
+                      ? "- "
+                      : "  "}
+                  {line.parts.map((part, at) =>
+                    part.secret ? (
+                      <span key={at} className="rounded bg-amber-500/15">
+                        {shown ? part.text : mask(part.text)}
+                      </span>
+                    ) : (
+                      <span key={at}>{part.text}</span>
+                    ),
+                  )}
                 </div>
               ))}
             </pre>
-            {review.recipientsBefore.join() !== review.recipientsAfter.join() && (
+            {review.recipientsBefore.join() !==
+              review.recipientsAfter.join() && (
               <p className="text-sm">
                 {t("secrets.editor.recipients", {
-                  before: review.recipientsBefore.map(shortRecipient).join(", ") || "—",
-                  after: review.recipientsAfter.map(shortRecipient).join(", ") || "—",
+                  before:
+                    review.recipientsBefore.map(shortRecipient).join(", ") ||
+                    "—",
+                  after:
+                    review.recipientsAfter.map(shortRecipient).join(", ") ||
+                    "—",
                 })}
               </p>
             )}
             {plainValues.length > 0 && (
               <div className="grid gap-2 rounded-md border border-amber-500/50 p-3 text-sm">
                 {review.becomingPlain.length > 0 && (
-                  <p>{t("secrets.editor.becomingPlain", { values: review.becomingPlain.join(", ") })}</p>
+                  <p>
+                    {t("secrets.editor.becomingPlain", {
+                      values: review.becomingPlain.join(", "),
+                    })}
+                  </p>
                 )}
-                {review.newPlain.length > 0 && <p>{t("secrets.editor.newPlain", { values: review.newPlain.join(", ") })}</p>}
+                {review.newPlain.length > 0 && (
+                  <p>
+                    {t("secrets.editor.newPlain", {
+                      values: review.newPlain.join(", "),
+                    })}
+                  </p>
+                )}
                 <Label className="flex items-center gap-2 font-normal">
-                  <Checkbox checked={allowPlain} onCheckedChange={(checked) => setAllowPlain(checked === true)} />
+                  <Checkbox
+                    checked={allowPlain}
+                    onCheckedChange={(checked) =>
+                      setAllowPlain(checked === true)
+                    }
+                  />
                   {t("secrets.editor.allowPlain")}
                 </Label>
               </div>
@@ -461,7 +634,9 @@ function SecretEditorDialog({
           </div>
         ) : (
           <div className="grid gap-3">
-            {revealed.unverified && <ErrorText>{t("secrets.editor.unverified")}</ErrorText>}
+            {revealed.unverified && (
+              <ErrorText>{t("secrets.editor.unverified")}</ErrorText>
+            )}
             <textarea
               aria-label={file.path}
               className={textAreaClass}
@@ -471,7 +646,9 @@ function SecretEditorDialog({
               onChange={(event) => change(event.target.value)}
             />
             <div className="grid gap-2">
-              <Label htmlFor="secret-commit-message">{t("secrets.editor.message")}</Label>
+              <Label htmlFor="secret-commit-message">
+                {t("secrets.editor.message")}
+              </Label>
               <Input
                 id="secret-commit-message"
                 placeholder={`secrets: edit ${file.path}`}
@@ -497,8 +674,18 @@ function SecretEditorDialog({
               <Button variant="outline" onClick={() => setReview(undefined)}>
                 {t("secrets.editor.back")}
               </Button>
-              <Button disabled={edit.isPending || (plainValues.length > 0 && !allowPlain)} onClick={() => send(false)}>
-                {edit.isPending && <Loader2Icon data-icon="inline-start" className="animate-spin" />}
+              <Button
+                disabled={
+                  edit.isPending || (plainValues.length > 0 && !allowPlain)
+                }
+                onClick={() => send(false)}
+              >
+                {edit.isPending && (
+                  <Loader2Icon
+                    data-icon="inline-start"
+                    className="animate-spin"
+                  />
+                )}
                 {t("secrets.editor.commit")}
               </Button>
             </>
@@ -507,8 +694,16 @@ function SecretEditorDialog({
               <Button variant="outline" onClick={onClose}>
                 {t("secrets.editor.cancel")}
               </Button>
-              <Button disabled={edit.isPending || text === opened.text} onClick={() => send(true)}>
-                {edit.isPending && <Loader2Icon data-icon="inline-start" className="animate-spin" />}
+              <Button
+                disabled={edit.isPending || text === opened.text}
+                onClick={() => send(true)}
+              >
+                {edit.isPending && (
+                  <Loader2Icon
+                    data-icon="inline-start"
+                    className="animate-spin"
+                  />
+                )}
                 {t("secrets.editor.toReview")}
               </Button>
             </>

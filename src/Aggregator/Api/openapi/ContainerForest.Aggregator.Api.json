@@ -16159,7 +16159,8 @@
           "recipientsBefore",
           "recipientsAfter",
           "becomingPlain",
-          "newPlain"
+          "newPlain",
+          "encryptedValues"
         ],
         "type": "object",
         "properties": {
@@ -16201,6 +16202,12 @@
             "type": "array",
             "items": {
               "type": "string"
+            }
+          },
+          "encryptedValues": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SecretValueRangeResponse"
             }
           }
         }

@@ -97,6 +97,7 @@ public sealed record SecretEditRequest(
 /// <param name="DeploymentId">The deployment queued for the commit; null when a running or queued one deploys it.</param>
 /// <param name="BecomingPlain">Values encrypted in git now that the commit would store in plain text.</param>
 /// <param name="NewPlain">New values the rule does not encrypt.</param>
+/// <param name="EncryptedValues">Where the values the commit encrypts are in the edited plain text, so the review can mask them.</param>
 public sealed record SecretEditResult(
     bool Committed,
     CommitSha? Commit,
@@ -104,7 +105,8 @@ public sealed record SecretEditResult(
     IReadOnlyList<string> RecipientsBefore,
     IReadOnlyList<string> RecipientsAfter,
     IReadOnlyList<string> BecomingPlain,
-    IReadOnlyList<string> NewPlain);
+    IReadOnlyList<string> NewPlain,
+    IReadOnlyList<SopsValueRange> EncryptedValues);
 
 /// <summary>
 /// A stack's SOPS files in the panel (ADR-0020): listing them, revealing one at any commit of its history, and editing
@@ -334,7 +336,7 @@ public sealed partial class StackSecretsService(
         {
             var edit = await PrepareAsync(loaded, request, head, cancellationToken);
             var preview = new SecretEditResult(
-                false, null, null, edit.RecipientsBefore, edit.RecipientsAfter, edit.BecomingPlain, edit.NewPlain);
+                false, null, null, edit.RecipientsBefore, edit.RecipientsAfter, edit.BecomingPlain, edit.NewPlain, edit.EncryptedValues);
             if (request.DryRun)
             {
                 return preview;
@@ -466,7 +468,8 @@ public sealed partial class StackSecretsService(
             SopsFile.AgeRecipients(current).Order(StringComparer.Ordinal).ToList(),
             SopsFile.AgeRecipients(ciphertext).Order(StringComparer.Ordinal).ToList(),
             old.Encrypted.Where(p => nextPaths.Contains(p) && !next.Encrypted.Contains(p)).Order(StringComparer.Ordinal).ToList(),
-            next.Paths.Where(p => !oldPaths.Contains(p) && !next.Encrypted.Contains(p)).ToList());
+            next.Paths.Where(p => !oldPaths.Contains(p) && !next.Encrypted.Contains(p)).ToList(),
+            values.Locate(path, request.Content, next.Encrypted));
     }
 
     /// <summary>Deploys the edit commit as the image update service deploys its commits.</summary>
@@ -657,7 +660,8 @@ public sealed partial class StackSecretsService(
         IReadOnlyList<string> RecipientsBefore,
         IReadOnlyList<string> RecipientsAfter,
         IReadOnlyList<string> BecomingPlain,
-        IReadOnlyList<string> NewPlain);
+        IReadOnlyList<string> NewPlain,
+        IReadOnlyList<SopsValueRange> EncryptedValues);
 
     // Also in the audit log. Never the content.
     [LoggerMessage(Level = LogLevel.Information, Message = "{User} revealed {Path} at {Commit} (MAC ignored: {IgnoreMac})")]

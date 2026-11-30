@@ -151,6 +151,8 @@ public class StackSecretsTests
 
         var preview = await EditAsync(client, stack, Edit("TOKEN=s3cret\nMODE=dev\n", confirmation, dryRun: true));
         Assert.Equal(["MODE"], preview.BecomingPlain);
+        Assert.Equal(["TOKEN"], preview.EncryptedValues.Select(v => v.Path));
+        Assert.Equal("s3cret", "TOKEN=s3cret\nMODE=dev\n".Substring(preview.EncryptedValues[0].Start, preview.EncryptedValues[0].Length));
         var refused = await client.PutAsJsonAsync($"/api/stacks/{stack}/secrets", Edit("TOKEN=s3cret\nMODE=dev\n", confirmation), Ct);
         await HttpAssert.StatusAsync(HttpStatusCode.Conflict, refused);
         Assert.Contains("plain text in git: MODE", await refused.Content.ReadAsStringAsync(Ct), StringComparison.Ordinal);
@@ -374,7 +376,7 @@ public class StackSecretsTests
 
     private sealed record RevealView(string Commit, byte[] Content, RangeView[] EncryptedValues, bool Unverified);
 
-    private sealed record EditView(bool Committed, string? Commit, Guid? DeploymentId, string[] RecipientsBefore, string[] RecipientsAfter, string[] BecomingPlain, string[] NewPlain);
+    private sealed record EditView(bool Committed, string? Commit, Guid? DeploymentId, string[] RecipientsBefore, string[] RecipientsAfter, string[] BecomingPlain, string[] NewPlain, RangeView[] EncryptedValues);
 
     private sealed record DeploymentView(string Trigger, string Status);
 

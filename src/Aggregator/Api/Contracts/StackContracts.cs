@@ -104,6 +104,7 @@ public sealed record CreateStackRequest(string Name, Guid RepositoryId, string B
 public sealed record ChangeStackSourceRequest(Guid RepositoryId, string Branch, string ComposePath);
 
 /// <param name="RepositoryName">Null when the repository is gone.</param>
+/// <param name="RepositoryUrl">The repository's URL, without credentials; null when it is gone. The CLI matches a clone's remotes by it (ADR-0021).</param>
 /// <param name="DeployedCommit">The commit of the last successful deployment; null before it and after down.</param>
 /// <param name="DeployOnPush">A push to the branch deploys the stack, when the repository has a webhook.</param>
 /// <param name="RestartOnFileChange">A deployment restarts the stack when its files other than the compose file changed.</param>
@@ -148,7 +149,8 @@ public sealed record StackResponse(
     bool HasImageHook = false,
     bool ImageHookAllowsDowngrade = false,
     string? HeldCommit = null,
-    DateTimeOffset? HeldSince = null);
+    DateTimeOffset? HeldSince = null,
+    string? RepositoryUrl = null);
 
 /// <param name="AllowDowngrade">The hook may ask for a tag older than the deployed one; the image is then pinned there.</param>
 public sealed record ImageHookRequest(bool AllowDowngrade);

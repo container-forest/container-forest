@@ -62,6 +62,19 @@ public sealed class CliHost(
         TimeProvider.System,
         interactiveTerminal: !Console.IsInputRedirected);
 
+    // Not signed in (or a context that does not resolve): the command runs without a server and says what it skipped.
+    private Connection? TryResolveCredentials(ParseResult parseResult)
+    {
+        try
+        {
+            return Credentials.Resolve(GlobalOptions.CredentialsFrom(parseResult));
+        }
+        catch (CliException)
+        {
+            return null;
+        }
+    }
+
     /// <summary>
     /// Runs a command: resolves the credentials it needs, then turns every expected failure into a message on
     /// standard error and an exit code (<see cref="ExitCodes"/>).
@@ -72,7 +85,9 @@ public sealed class CliHost(
         Connection? connection = null;
         try
         {
-            connection = command.NeedsConnection ? Credentials.Resolve(GlobalOptions.CredentialsFrom(parseResult)) : null;
+            connection = command.NeedsConnection
+                ? Credentials.Resolve(GlobalOptions.CredentialsFrom(parseResult))
+                : command.UsesConnectionIfSignedIn ? TryResolveCredentials(parseResult) : null;
             var api = connection is null ? null : ApiFactory.Create(connection);
             return await command.InvokeAsync(new CommandContext(this, parseResult, cliOutput, connection, api, cancellationToken));
         }

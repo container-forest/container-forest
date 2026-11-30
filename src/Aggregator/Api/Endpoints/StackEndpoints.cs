@@ -300,7 +300,8 @@ internal static class StackEndpoints
         s.HasImageHook,
         s.ImageHookAllowsDowngrade,
         s.HeldCommit?.Value,
-        s.HeldSince);
+        s.HeldSince,
+        s.RepositoryUrl);
 
     private static DeploymentDetailsResponse ToDetails(Deployment d) => new(
         d.Id.Value,

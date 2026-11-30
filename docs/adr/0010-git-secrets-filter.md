@@ -51,7 +51,7 @@ Options considered:
    - `forest secrets check` in CI;
    - the deployment: `SopsDecryptStep` refuses if a file under `filter=forest` (by the `.gitattributes` of the stack directory and the directories above it) isn't encrypted. Deploying such a file would hide a leak; the secret is already in the history and must be changed.
 
-10. **CLI commands:**
+10. **CLI commands** (*amended by ADR-0021: `init` works out the rules from the stacks, `protect`/`unprotect` replace `add`/`remove` and `adopt`, `access` replaces `rule`, `sync` replaces `updatekeys` and `fix-eol`; the old names stay as hidden aliases for one minor release*):
     - `forest secrets init`: `.sops.yaml` with the environments' keys (`--env`, `--rule <prefix>=<environment>`, `--recovery age1…`) and `.gitattributes`;
     - `adopt`: existing sops files under the filter, without changing `.sops.yaml`;
     - `add`: new files under the filter;

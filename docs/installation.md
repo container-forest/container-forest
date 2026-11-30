@@ -95,7 +95,7 @@ Secrets are committed encrypted with [SOPS](https://github.com/getsops/sops) to 
 
 ```sh
 forest login https://forest.example.com --secrets
-forest secrets init -e <environment>   # writes .sops.yaml and .gitattributes, sets up a git filter and a pre-commit hook
+forest secrets init                    # .sops.yaml from the stacks that deploy this repository, .gitattributes, a git filter and a pre-commit hook
 ```
 
 From then on you edit secret files in plain text in your clone and git stores them encrypted. You can also use `sops` directly with the public key from the panel. How it works and how to rotate keys: [design/secrets.md](design/secrets.md).

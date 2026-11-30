@@ -92,33 +92,75 @@ internal sealed partial class SopsConfigFile
     /// rule that also matches files under the prefix or files of which would match it: otherwise one would shadow the
     /// other.
     /// </summary>
+    /// <param name="prefix">The path prefix; empty for a rule without path_regex, which goes last and takes every other file.</param>
+    /// <param name="selectors">Which values to encrypt (ADR-0021 point 6a); null for all of them.</param>
     /// <returns>The position it took.</returns>
     /// <exception cref="CliException">There is a rule for this prefix already.</exception>
-    public int AddPrefixRule(string prefix, IReadOnlyList<string> environmentNames, IReadOnlyList<string> recipients)
+    public int AddPrefixRule(string prefix, IReadOnlyList<string> environmentNames, IReadOnlyList<string> recipients, SopsSelectors? selectors = null)
     {
-        var pathRegex = PrefixRegex(prefix);
-        if (rules.Any(r => r.PathRegex == pathRegex))
+        prefix = prefix.TrimStart('/');
+        if (FindPrefixRule(prefix) is not null)
         {
-            throw new CliException($"There is a rule for {prefix} already; remove it first.", ExitCodes.Usage);
+            throw new CliException($"There is a rule for {Describe(prefix)} already; remove it first.", ExitCodes.Usage);
         }
 
-        var position = rules.FindIndex(r => r.Overlaps(prefix));
+        var pathRegex = prefix.Length == 0 ? null : PrefixRegex(prefix);
+        var position = pathRegex is null ? rules.Count : rules.FindIndex(r => r.Overlaps(prefix));
         position = position < 0 ? rules.Count : position;
-        var rule = new Rule([.. RuleLines(pathRegex, environmentNames, recipients, rules.FirstOrDefault()?.Indent ?? "  ")]);
-        rule.Read(rules.FirstOrDefault()?.Indent ?? "  ");
+        var indent = rules.FirstOrDefault()?.Indent ?? "  ";
+        var rule = new Rule([.. RuleLines(pathRegex, environmentNames, recipients, indent)]);
+        rule.Read(indent);
+        if (selectors is not null)
+        {
+            rule.SetSelectors(selectors);
+        }
+
         rules.Insert(position, rule);
         return position;
+    }
+
+    /// <summary>The rule for a path prefix as <see cref="AddPrefixRule"/> writes it; for an empty prefix, the rule without path_regex.</summary>
+    public Rule? FindPrefixRule(string prefix)
+    {
+        prefix = prefix.TrimStart('/');
+        var pathRegex = prefix.Length == 0 ? null : PrefixRegex(prefix);
+        return rules.Find(r => r.PathRegex == pathRegex);
     }
 
     /// <exception cref="CliException">No rule is for this prefix.</exception>
     public Rule RemovePrefixRule(string prefix)
     {
-        var pathRegex = PrefixRegex(prefix);
-        var rule = rules.Find(r => r.PathRegex == pathRegex)
-            ?? throw new CliException($"No rule in .sops.yaml is for {prefix} (path_regex '{pathRegex}').", ExitCodes.Usage);
+        var rule = FindPrefixRule(prefix)
+            ?? throw new CliException($"No rule in .sops.yaml is for {Describe(prefix.TrimStart('/'))}.", ExitCodes.Usage);
         rules.Remove(rule);
         return rule;
     }
+
+    public void Remove(Rule rule) => rules.Remove(rule);
+
+    /// <summary>The rule sops uses for a file: the first whose path_regex matches its path from the repository root.</summary>
+    /// <exception cref="CliException">A path_regex is not a valid regular expression.</exception>
+    public Rule? RuleFor(string path)
+    {
+        foreach (var rule in rules)
+        {
+            try
+            {
+                if (rule.PathRegex is null || Regex.IsMatch(path, rule.PathRegex, RegexOptions.NonBacktracking, TimeSpan.FromSeconds(1)))
+                {
+                    return rule;
+                }
+            }
+            catch (ArgumentException)
+            {
+                throw new CliException($".sops.yaml: path_regex '{rule.PathRegex}' is not a regular expression the CLI can read.", ExitCodes.Failed);
+            }
+        }
+
+        return null;
+    }
+
+    private static string Describe(string prefix) => prefix.Length == 0 ? "every other file" : prefix;
 
     public override string ToString()
     {
@@ -189,6 +231,9 @@ internal sealed partial class SopsConfigFile
 
         public IReadOnlyList<string> AgeRecipients { get; private set; } = [];
 
+        /// <summary>Which values the rule encrypts (ADR-0021 point 6a).</summary>
+        public SopsSelectors Selectors { get; private set; } = SopsSelectors.All;
+
         /// <summary>Key types other than age (pgp, kms, …): the aggregator refuses to encrypt with such a rule.</summary>
         public IReadOnlyList<string> OtherKeyTypes { get; private set; } = [];
 
@@ -252,6 +297,7 @@ internal sealed partial class SopsConfigFile
                 values.Add((match.Groups["key"].Value, match.Groups["key"].Index, IsBlockIndicator(value) ? [] : [value]));
             }
 
+            Selectors = SopsSelectors.From(values.Select(v => KeyValuePair.Create(v.Key, Unquote(string.Join(' ', v.Parts)))));
             foreach (var (key, _, parts) in values)
             {
                 // Folded the way YAML folds a plain or '>' scalar; recipients are split on commas and trimmed anyway.
@@ -271,6 +317,118 @@ internal sealed partial class SopsConfigFile
                 .Where(k => k is "pgp" or "kms" or "gcp_kms" or "azure_keyvault" or "hc_vault_transit_uri" or "key_groups")
                 .ToList();
         }
+
+        /// <summary>
+        /// Gives the rule these age recipients, rewriting only its age value (and the "# environment" comment init
+        /// writes): its selectors, other keys and comments stay as they are.
+        /// </summary>
+        public void SetAge(IReadOnlyList<string> recipients, IReadOnlyList<string> ownerNames)
+        {
+            SetValue("age", string.Join(',', recipients.Distinct()));
+            var comment = Lines.FindIndex(l => l.TrimStart().StartsWith("# environment", StringComparison.Ordinal));
+            var item = Lines.FindIndex(l => ListItem().IsMatch(l));
+            if (comment >= 0 && comment < item && ownerNames.Count > 0)
+            {
+                Lines[comment] = $"{Indent}# {(ownerNames.Count == 1 ? "environment" : "environments")} {string.Join(", ", ownerNames)}";
+            }
+
+            Read(Indent);
+        }
+
+        /// <summary>Writes these selectors into the rule, removing the selectors it had.</summary>
+        public void SetSelectors(SopsSelectors selectors)
+        {
+            foreach (var key in SopsSelectors.Keys)
+            {
+                if (selectors.Values.TryGetValue(key, out var value))
+                {
+                    SetValue(key, Quote(value));
+                }
+                else
+                {
+                    RemoveKey(key);
+                }
+            }
+
+            if (selectors.MacOnlyEncrypted)
+            {
+                SetValue(SopsSelectors.MacOnlyKey, "true");
+            }
+            else
+            {
+                RemoveKey(SopsSelectors.MacOnlyKey);
+            }
+
+            Read(Indent);
+        }
+
+        private void SetValue(string key, string value)
+        {
+            var keys = KeyRanges();
+            var existing = keys.FindIndex(k => k.Key == key);
+            if (existing >= 0)
+            {
+                var (_, start, end, column) = keys[existing];
+                var lead = Lines[start][..column];
+                Lines.RemoveRange(start, end - start);
+                Lines.Insert(start, $"{lead}{key}: {value}");
+            }
+            else
+            {
+                Lines.Insert(keys[^1].End, $"{new string(' ', keys[0].Column)}{key}: {value}");
+            }
+
+            Read(Indent);
+        }
+
+        private void RemoveKey(string key)
+        {
+            var keys = KeyRanges();
+            var existing = keys.FindIndex(k => k.Key == key);
+            if (existing < 0)
+            {
+                return;
+            }
+
+            var (_, start, end, column) = keys[existing];
+            if (Lines[start].TrimStart().StartsWith("- ", StringComparison.Ordinal))
+            {
+                // The list item's dash moves to the next key of the rule.
+                var next = existing + 1 < keys.Count ? keys[existing + 1] : throw Unsupported($"the rule has no key besides {key}");
+                Lines[next.Start] = Lines[start][..column] + Lines[next.Start][column..];
+            }
+
+            Lines.RemoveRange(start, end - start);
+            Read(Indent);
+        }
+
+        // The rule's keys: the line each starts on, the line after its last continuation line, and the column of the key.
+        private List<(string Key, int Start, int End, int Column)> KeyRanges()
+        {
+            var keys = new List<(string Key, int Start, int End, int Column)>();
+            for (var i = 0; i < Lines.Count; i++)
+            {
+                var line = Lines[i];
+                if (line.Trim().Length == 0 || line.TrimStart().StartsWith('#'))
+                {
+                    continue;
+                }
+
+                var column = line.Length - line.TrimStart().Length;
+                if (keys.Count > 0 && column > keys[^1].Column)
+                {
+                    keys[^1] = keys[^1] with { End = i + 1 };
+                    continue;
+                }
+
+                var match = KeyValue().Match(line);
+                keys.Add((match.Groups["key"].Value, i, i + 1, match.Groups["key"].Index));
+            }
+
+            return keys;
+        }
+
+        private static string Quote(string value) => $"'{value.Replace("'", "''", StringComparison.Ordinal)}'";
 
         private static bool IsBlockIndicator(string value) => value is ">" or ">-" or ">+" or "|" or "|-" or "|+";
 

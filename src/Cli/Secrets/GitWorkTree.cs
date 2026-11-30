@@ -48,12 +48,41 @@ internal sealed class GitWorkTree
     /// <summary>Removes a whole section (e.g. filter.forest) from the repository's own config, if it is there.</summary>
     public void RemoveConfigSection(string section) => RunRaw(Root, ["config", "--local", "--remove-section", section], null);
 
+    /// <summary>The URLs of the clone's remotes, as configured.</summary>
+    public IReadOnlyList<string> RemoteUrls()
+    {
+        var result = RunRaw(Root, ["config", "--get-regexp", @"^remote\..*\.url$"], null);
+        return result.ExitCode != 0
+            ? []
+            : Text(result.Stdout).Split('\n', StringSplitOptions.RemoveEmptyEntries)
+                .Select(l => l[(l.IndexOf(' ', StringComparison.Ordinal) + 1)..].Trim())
+                .ToList();
+    }
+
     /// <summary>Tracked files, relative to the root.</summary>
     public IReadOnlyList<string> TrackedFiles() => Split0(Run(Root, ["ls-files", "-z"]));
 
     /// <summary>Files added, copied, modified or renamed in the index, relative to the root.</summary>
     public IReadOnlyList<string> StagedFiles() =>
         Split0(Run(Root, ["diff", "--cached", "--name-only", "--diff-filter=ACMR", "-z"]));
+
+    /// <summary>Files added, copied, modified or renamed in the index since a commit.</summary>
+    public IReadOnlyList<string> StagedSince(string commit) =>
+        Split0(Run(Root, ["diff", "--cached", "--name-only", "--diff-filter=ACMR", "-z", commit, "--"]));
+
+    /// <summary>The commit a revision names; null when it names none (HEAD before the first commit).</summary>
+    public string? Commit(string revision)
+    {
+        var result = RunRaw(Root, ["rev-parse", "--verify", "--quiet", "--end-of-options", revision + "^{commit}"], null);
+        return result.ExitCode == 0 ? Text(result.Stdout).Trim() : null;
+    }
+
+    /// <summary>The file as a commit holds it; null when the commit has no such file.</summary>
+    public byte[]? BlobAt(string commit, string path)
+    {
+        var result = RunRaw(Root, ["cat-file", "blob", $"{commit}:{path}"], null);
+        return result.ExitCode == 0 ? result.Stdout : null;
+    }
 
     /// <summary>Of the given files, those .gitattributes puts under the forest filter (as the index has the attributes).</summary>
     public IReadOnlyList<string> Filtered(IReadOnlyList<string> paths) =>

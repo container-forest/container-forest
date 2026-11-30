@@ -55,7 +55,7 @@ Decisions: [ADR-0003](../adr/0003-secrets-at-rest.md), [ADR-0010](../adr/0010-gi
 
 ## The git filter in the CLI
 
-`src/Cli/Secrets`, ADR-0010.
+`src/Cli/Secrets`, ADR-0010; the commands around it: ADR-0021.
 
 **Setup**
 
@@ -67,22 +67,33 @@ Decisions: [ADR-0003](../adr/0003-secrets-at-rest.md), [ADR-0010](../adr/0010-gi
 - `GitFilterProcess` implements the pkt-line protocol version 2 (`PktLineReader`/`PktLineWriter`) with the clean and smudge capabilities.
 - Each file is a `SmudgeOperation` or a `CleanOperation` (Template Method over `FilterOperation`); backends are `ISopsBackend` (`AggregatorSops` through `ForestApi`, `LocalSops` with `forest.localSops`).
 - Smudge without access returns the ciphertext and success (the reason goes to stderr once); clean returns `status=error` on any error.
-- `FilterCache` (`.git/forest/cache.json`, HMAC key `.git/forest/key`, 0600) gives unchanged plain text the same ciphertext back. `secrets updatekeys` forgets the entries and runs `git add --renormalize`.
+- `FilterCache` (`.git/forest/cache.json`, HMAC key `.git/forest/key`, 0600) gives unchanged plain text the same ciphertext back. Re-encrypting (`Reencryption.Run`) forgets the entries and runs `git add --renormalize`, only in a clone with the filter on (otherwise git would stage the plain text) and only for files decrypted there.
 
-**`secrets remove`** takes the filter off a file.
+**Finding the stacks** (`AggregatorKeys` in `src/Cli/Commands/SecretsLookup.cs`). The CLI lists the environments, their stacks and keys, and keeps the stacks whose `repositoryUrl` (on the stack response; no credentials) matches one of the clone's remotes. `RepositoryUrls.Normalize` compares host (lower case) and path without the scheme, user, port and `.git`, so the scp form, `ssh://…:2226/…` and `https://…` are one repository. A stack's directory is its compose file's; its key is the stack's own newest one, else the environment's (the aggregator lists the newest first). Directories deployed by several stacks get all their keys.
 
-- It deletes its own `.gitattributes` line, or for a pattern appends `/<path> -filter -diff`. If a deeper `.gitattributes` still turns the filter on, it rolls back and refuses.
-- By default the clone gets the ciphertext from git back (uncommitted changes mean a refusal); `--plain --yes` stages the plain text.
+**Commands** (`src/Cli/Commands/SecretsCommands.cs`, `src/Cli/Commands/SecretsAccessCommands.cs`, `SecretsSyncCommand`):
 
-**`secrets rule list|add|remove`** edits `.sops.yaml` through `SopsConfigFile`.
+- `secrets init` without `.sops.yaml` (or with `--force`) writes a rule per stack directory, or a rule without `path_regex` for `--for` or the default environment when no stack is found; with one, it keeps it, puts the repository's sops files under the filter (what `adopt` did) and notes stack directories whose rule doesn't encrypt for their keys (`SecretsRules.NoteDisagreements`). Then `GitFilterSetup.Apply`.
+- `secrets protect <path|pattern>` writes the `.gitattributes` lines and checks each file's rule (`SopsConfigFile.RuleFor`, sops' first match). Without a rule it adds one for the directory of the stack that deploys the file, or of the file with `--for`; with one, a different `--for` or selectors mean a refusal pointing to `access set`. It needs the aggregator only to add a rule (`ForestCommand.UsesConnectionIfSignedIn`).
+- `secrets unprotect` takes the filter off a file: it deletes its own `.gitattributes` line, or for a pattern appends `/<path> -filter -diff`; a deeper `.gitattributes` that still turns the filter on means a rollback and a refusal. By default the clone gets the ciphertext from git back (uncommitted changes mean a refusal); `--plain --yes` stages the plain text. `.sops.yaml` stays.
+- `secrets access [list]|set|remove` edit `.sops.yaml`: `set` gives a directory's rule new `age` keys (`Rule.SetAge`, keeping its other keys, comments and the keys that are no aggregator key) or adds a rule; `remove` refuses when a protected file would match no rule. Both re-encrypt the files the rule covered.
+- `secrets sync`: `eol=lf` and CRLF ciphertext as described below; each rule key whose environment or stack has a newer key gets the newer one; files out of date with their rule are re-encrypted (`--all`: every decrypted file); rules that disagree with the stacks are only reported. `--check` changes nothing and fails when something would change.
+- `secrets check` fails on a plain-text file under the filter, on ciphertext with CRLF, and on a file that was a sops file at the base commit (`HEAD`, or `--since` in CI) and is plain text in the index while its `filter` attribute is unspecified: its line was removed by hand. An explicit `-filter` passes; `unprotect --plain` always writes `/<file> -filter -diff` for that reason.
+- `secrets sync` leaves files without a rule out of re-encryption (the clean filter would fail the whole `git add`) and reports them; an unreadable `.sops.yaml` only skips the key and rule checks.
+- The old names (`adopt`, `add`, `remove`, `updatekeys`, `fix-eol`, `rule list|add|remove`) are hidden commands with `ForestCommand.Renamed`, which prints the new name to stderr.
+
+**Out of date** (`SecretsRules.Staleness`): the age recipients in the file's sops metadata (`SopsFiles.MetadataRecipients`, the `recipient` entries only) differ from its rule's, or its selectors do. `SopsMetadata.Selectors` reads them from the metadata of each format (YAML `sops:` scalars, JSON `sops` object, dotenv `sops_*`, INI `[sops]`); `SopsSelectors` compares the six selectors and `mac_only_encrypted`. sops writes `unencrypted_suffix: _unencrypted` into a file encrypted without a selector, which counts as none.
+
+**`.sops.yaml` editing** (`SopsConfigFile`):
 
 - It works with the lines of the block list `creation_rules`: a comment before a rule belongs to it, and unchanged rules are written as they were. Another shape (flow style, block scalars, key lists) means a refusal.
-- A new rule goes before the first one it overlaps, with the keys common to all rules that aren't any environment's keys (backup keys).
+- A rule's keys are edited in place: `SetAge` replaces the `age` value, `SetSelectors` writes or removes the selector keys and `mac_only_encrypted` (a regex single-quoted); removing a rule's first key moves the list dash to the next one.
+- A new rule goes before the first one it overlaps, with the keys common to all rules that aren't any environment's keys (backup keys); a rule without `path_regex` goes last. `--encrypted-regex`, `--unencrypted-regex`, `--encrypted-suffix`, `--unencrypted-suffix`, the two comment regexes, `--mac-only-encrypted` and `--encrypt-all` (`SelectorOptions`) set its selectors; two selectors at once are refused, as sops refuses them.
 
 **Line endings.** Git converts them before smudge, so:
 
 - `.gitattributes` lines are written as `filter=forest diff=forest eol=lf` (`SecretsFiles.FilterAttributes`; old ones without `eol` are `LegacyFilterAttributes`, and `AddAttributes` appends `eol=lf` to them).
-- `secrets fix-eol` does the same for the root `.gitattributes`, stages ciphertext without CR through `hash-object` + `update-index` (not `git add`, which would also take uncommitted changes to the plain text) and rereads the files.
+- `secrets sync` does the same for the root `.gitattributes`, stages ciphertext without CR through `hash-object` + `update-index` (not `git add`, which would also take uncommitted changes to the plain text) and rereads the files.
 - `GitFilterSetup.Refresh` also rereads ciphertext that differs from git's only by CR, and returns the checkout's stderr (the reason from the filter).
 - `setup`, `status` and `check` warn about rules without `eol=lf`; `check` rejects ciphertext with CRLF.
 - Clean strips CR from dotenv and INI (`SopsFiles.PlainForSops`) before caching and encrypting. The aggregator doesn't normalise ciphertext; it only names CRLF in the error (`SopsCli`).

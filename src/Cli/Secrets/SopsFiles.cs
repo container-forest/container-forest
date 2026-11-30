@@ -69,6 +69,13 @@ internal static partial class SopsFiles
     public static IReadOnlySet<string> AgeRecipients(byte[] content) =>
         AgeRecipient().Matches(Text(content)).Select(m => m.Value).ToHashSet(StringComparer.Ordinal);
 
+    /// <summary>
+    /// The age recipients in the file's sops metadata (the 'recipient' entries of every format), not any age1… string
+    /// a plain value of a partly encrypted file may hold.
+    /// </summary>
+    public static IReadOnlySet<string> MetadataRecipients(byte[] content) =>
+        MetadataRecipient().Matches(Text(content)).Select(m => m.Groups["key"].Value).ToHashSet(StringComparer.Ordinal);
+
     private static bool HasJsonMetadata(byte[] content, bool requireData)
     {
         try
@@ -95,6 +102,10 @@ internal static partial class SopsFiles
 
     [GeneratedRegex(@"^\[sops\][ \t]*\r?$", RegexOptions.Multiline)]
     private static partial Regex IniMetadata();
+
+    // YAML 'recipient: age1…', JSON '"recipient": "age1…"', dotenv 'sops_age__list_0__map_recipient=age1…', INI '… = age1…'.
+    [GeneratedRegex(@"recipient""?[ \t]*[:=][ \t]*""?(?<key>age1[02-9ac-hj-np-z]{58})(?![0-9a-z])")]
+    private static partial Regex MetadataRecipient();
 
     [GeneratedRegex(@"(?<![0-9a-z])age1[02-9ac-hj-np-z]{58}(?![0-9a-z])")]
     private static partial Regex AgeRecipient();

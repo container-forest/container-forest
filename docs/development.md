@@ -118,7 +118,7 @@ The git filter (ADR-0010) in a test repository: the CLI must be on `PATH` as `fo
 
 ```sh
 forest login --secrets http://localhost:5173     # keep "Decrypt secrets" checked in the browser
-forest secrets init -e local                      # .sops.yaml, .gitattributes, the filter and a pre-commit hook
+forest secrets init --for local                   # .sops.yaml, .gitattributes, the filter and a pre-commit hook
 printf 'TOKEN=s3cret\n' > .env && git add .env && git show :.env   # git stores the encrypted file
 ```
 

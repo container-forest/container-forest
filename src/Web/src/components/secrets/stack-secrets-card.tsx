@@ -206,7 +206,7 @@ export function StackSecretsCard({ stack }: { stack: Stack }) {
           opened={opened}
           canEdit={
             (list?.canEdit ?? false) &&
-            isEditable(opened.file.format) &&
+            isEditable(opened.file.format, opened.text) &&
             opened.revealed.commit === list?.head
           }
           onEdit={() => setOpened({ ...opened, editing: true })}

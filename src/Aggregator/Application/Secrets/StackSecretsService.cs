@@ -298,11 +298,6 @@ public sealed partial class StackSecretsService(
                     : new DomainValidationException(unavailable);
             }
 
-            if (SopsFile.FormatName(request.Path) == "binary")
-            {
-                throw new DomainValidationException($"'{request.Path}' is a binary sops file; only YAML, JSON, dotenv and INI files are edited here.");
-            }
-
             if (request.Content.Length > SopsSecretsService.MaxContentBytes)
             {
                 throw new DomainValidationException($"A secrets file must be at most {SopsSecretsService.MaxContentBytes / 1024} KiB.");

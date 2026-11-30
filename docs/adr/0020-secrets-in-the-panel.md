@@ -50,12 +50,12 @@ A commit picker switches to any commit in the file's history (the commits on the
 - **Commit:** must be reachable from the stack's branch in the aggregator's clone; the path must be inside the stack's directory (the `StackFile.Path` rules).
 - **Audit:** `SecretRevealed` (who, stack, path, commit). The application log has the same, never the content (invariant 6).
 - **Transport:** `Cache-Control: no-store`; the plain text is never in a URL. The panel keeps it only in component state (no TanStack Query cache, no persistence), hides it again after 5 minutes without input or when the tab is left, and offers *Copy* and *Download*. Download is a `Blob` made in the browser from the same response, not a second request.
-- **Binary files** (the `{"data", "sops"}` format) are download only.
+- **Binary files** (the `{"data", "sops"}` format, which sops uses for every extension it doesn't know, such as `.conf`) are one encrypted value: the panel masks the whole file. *(Amended: first download only, but configs like copyparty's `accounts.conf` are text in this format.)*
 - Rate limit: the existing per-user `sops` bucket. Size: up to 1 MiB, as for the filter.
 
 ### 3. Edit
 
-`PUT /api/stacks/{id}/secrets` with `{path, baseCommit, content, message?, allowPlainValues?, ignoreMac?}` (the flags: point 3a). Only a session with a fresh identity confirmation and the stack's deploy permission; API tokens can't edit (the CLI has the filter). Text formats only (YAML, JSON, dotenv, INI); only files that already exist and are already encrypted. Creating, deleting and renaming secret files stay with the CLI for now.
+`PUT /api/stacks/{id}/secrets` with `{path, baseCommit, content, message?, allowPlainValues?, ignoreMac?}` (the flags: point 3a). Only a session with a fresh identity confirmation and the stack's deploy permission; API tokens can't edit (the CLI has the filter). Text formats (YAML, JSON, dotenv, INI), and a binary-format file whose plain text is valid UTF-8 without NUL bytes (the panel decides; anything else is download only); only files that already exist and are already encrypted. Creating, deleting and renaming secret files stay with the CLI for now.
 
 1. **Base.** The aggregator fetches the branch. If the file's blob at the head differs from the one at `baseCommit`, the edit is a 409 with "the file changed since you opened it" and the new commit; the panel offers to reload. A different head with the same blob is fine: the edit goes on top of the head.
 2. **The head must be endorsed** on a stack with *Deploy only signed commits*, checked as an automatic trigger (ADR-0011: endorsed and descending from `DeployedCommit`). Otherwise the aggregator would put a person's endorsement on top of content nobody endorsed. The same check as image updates (ADR-0015 point 5.1).
@@ -128,4 +128,4 @@ Request contracts override `ToString` without the content, as `SopsContracts` do
 - **The aggregator writes to git for more than images.** The same write account and the same caveats as ADR-0015 (limit it to deployment repositories; branch protection must allow it). Stacks whose connection has no write account get reveal and download only.
 - **The record kind interface** is what the next ADR (central recovery keys and re-encrypting repositories) builds on: a re-encrypt commit is a record whose check is "only sops files changed, and each decrypts to the same plain text as before".
 - **`.proto` doesn't change.** The agent doesn't change. EF Core: one new table (`SecretEditRecords`), no changes to existing ones.
-- **Not covered:** creating, deleting or renaming secret files; binary edits (upload a replacement); files outside the stack's directory; repositories no stack deploys from; the PR mode.
+- **Not covered:** creating, deleting or renaming secret files; edits of real binary files (upload a replacement); files outside the stack's directory; repositories no stack deploys from; the PR mode.

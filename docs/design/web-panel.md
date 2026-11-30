@@ -70,7 +70,7 @@ ADR-0020, `src/components/secrets/stack-secrets-card.tsx`, `src/features/secrets
 
 - `StackSecretsCard` on a stack's screen lists the stack's sops files for everyone who sees the stack (`stackSecretsQuery`): format, who each is encrypted for, the selectors of a partly encrypted file, the last commit. *Reveal* (at the head or a commit picked from `stackSecretHistoryQuery`) asks for a confirmation through `ConfirmIdentityDialog` and reuses it for `CONFIRMATION_REUSE_MS`; a 422 offers *Reveal without the integrity check* (`ignoreMac`).
 - Plain text lives only in the card's state, never in Query: the mutations have `gcTime: 0`. The viewer masks the values encrypted in git (`segments` over `encryptedValues`) until *Show values*, offers *Copy* and a download made in the browser (`Blob`), and closes after `REVEAL_IDLE_MS` without input or when the tab is hidden.
-- The editor (only at the head, for `isEditable` formats) sends a dry run first and shows `lineDiff`, each line masked by the ranges of its side (`encryptedValues` of the reveal for old and unchanged lines, of the dry run for added ones), a change of recipients, and the values that would be plain in git, which need a checkbox (`allowPlainValues`); then *Commit and deploy*, with a link to the deployment.
+- The editor (only at the head, for `isEditable` files: the text formats, and binary-format ones that decode as UTF-8 without NUL) sends a dry run first and shows `lineDiff`, each line masked by the ranges of its side (`encryptedValues` of the reveal for old and unchanged lines, of the dry run for added ones), a change of recipients, and the values that would be plain in git, which need a checkbox (`allowPlainValues`); then *Commit and deploy*, with a link to the deployment.
 
 ## Image updates
 

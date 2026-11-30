@@ -29,9 +29,14 @@ internal sealed class YamlSopsValueReader : ISopsValueReader
             "yaml" or "json" => ReadTree(text),
             "dotenv" => ReadLines(Dotenv(text), "sops_", key => key.StartsWith("sops_", StringComparison.Ordinal)),
             "ini" => ReadLines(Ini(text), "sops.", key => key.StartsWith("sops.", StringComparison.Ordinal)),
-            _ => SopsValues.None,
+            _ => BinaryValues,
         };
     }
+
+    /// <summary>A binary file is one value, "data", always encrypted whole.</summary>
+    private const string BinaryValue = "data";
+
+    private static readonly SopsValues BinaryValues = new([BinaryValue], new HashSet<string>(StringComparer.Ordinal) { BinaryValue }, [], false);
 
     public IReadOnlyList<SopsValueRange> Locate(StackFilePath path, byte[] plaintext, IReadOnlyCollection<string> paths)
     {
@@ -47,7 +52,7 @@ internal sealed class YamlSopsValueReader : ISopsValueReader
             "yaml" or "json" => TryLeaves(text),
             "dotenv" => Dotenv(text),
             "ini" => Ini(text),
-            _ => [],
+            _ => [new Value(BinaryValue, "", 0, text.Length)],
         };
         return found.Where(v => wanted.Contains(v.Path)).Select(v => new SopsValueRange(v.Path, v.Start, v.Length)).ToList();
     }

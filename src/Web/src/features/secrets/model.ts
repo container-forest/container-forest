@@ -13,14 +13,15 @@ export const REVEAL_IDLE_MS = 5 * 60_000;
 /** A confirmation is valid for 5 minutes on the aggregator; the panel asks again a little before that. */
 export const CONFIRMATION_REUSE_MS = 4 * 60_000;
 
-/** Formats the panel can edit; a binary sops file is download only. */
-export function isEditable(format: string): boolean {
-  return (
-    format === "yaml" ||
-    format === "json" ||
-    format === "dotenv" ||
-    format === "ini"
-  );
+/**
+ * Whether the panel can edit the file: the text formats, and a "binary" one (sops' format for any other extension,
+ * e.g. a .conf) when it decoded as text. A file with invalid UTF-8 or NUL bytes is download only: editing it as
+ * text would corrupt it.
+ */
+export function isEditable(format: string, text: string): boolean {
+  return format === "binary"
+    ? !text.includes("\uFFFD") && !text.includes("\0")
+    : ["yaml", "json", "dotenv", "ini"].includes(format);
 }
 
 export function decodeContent(base64: string): string {
@@ -78,9 +79,17 @@ export function segments(
   return parts;
 }
 
-/** A masked stand-in of the same length up to 12 characters, so the layout does not jump when shown. */
+/**
+ * A masked stand-in of the same length up to 12 characters, so the layout does not jump when shown. Line by line:
+ * a value over several lines (a whole binary file, a YAML block) keeps its shape.
+ */
 export function mask(value: string): string {
-  return "•".repeat(Math.min(Math.max(value.length, 4), 12));
+  return value
+    .split("\n")
+    .map((line) =>
+      line === "" ? "" : "•".repeat(Math.min(Math.max(line.length, 4), 12)),
+    )
+    .join("\n");
 }
 
 export interface DiffLine {

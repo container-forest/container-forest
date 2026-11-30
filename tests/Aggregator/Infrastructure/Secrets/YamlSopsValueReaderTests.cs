@@ -63,9 +63,21 @@ public sealed class YamlSopsValueReaderTests
     }
 
     [Fact]
-    public void Binary_file_has_no_values()
+    public void Binary_file_is_one_encrypted_value()
     {
-        Assert.Empty(Reader.Read(StackFilePath.Parse("key.pem"), """{"data": "ENC[x]", "sops": {}}"""u8.ToArray()).Paths);
+        var values = Reader.Read(StackFilePath.Parse("accounts.conf"), """{"data": "ENC[x]", "sops": {}}"""u8.ToArray());
+
+        Assert.Equal(["data"], values.Paths);
+        Assert.Equal(["data"], values.Encrypted);
+        Assert.False(values.IsPartial);
+    }
+
+    [Fact]
+    public void Locate_covers_a_binary_file_whole()
+    {
+        var range = Assert.Single(Reader.Locate(StackFilePath.Parse("accounts.conf"), "u admin:pw\n"u8.ToArray(), ["data"]));
+
+        Assert.Equal((0, 11), (range.Start, range.Length));
     }
 
     [Theory]

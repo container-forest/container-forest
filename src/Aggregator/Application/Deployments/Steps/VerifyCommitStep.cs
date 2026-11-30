@@ -1,3 +1,4 @@
+using ContainerForest.Aggregator.Domain.Common;
 using ContainerForest.Aggregator.Domain.Deployments;
 using ContainerForest.Aggregator.Domain.Stacks;
 
@@ -6,7 +7,7 @@ namespace ContainerForest.Aggregator.Application.Deployments.Steps;
 /// <summary>
 /// For a stack that requires signed commits, lets the deployment go on only with content someone who may deploy the
 /// stack endorsed (ADR-0011): a commit signed with their signing key, within the key's environments, the unsigned commit
-/// they approved by its SHA, or an update commit of the aggregator on such content (ADR-0015). Runs before
+/// they approved by its SHA, or a commit of the aggregator on such content (ADR-0015, ADR-0020). Runs before
 /// <see cref="SopsDecryptStep"/>, so content nobody endorsed never gets the decrypted secrets. Automatic deployments
 /// also stay on the line of the deployed commit.
 /// </summary>
@@ -92,9 +93,14 @@ public sealed class VerifyCommitStep(CommitEndorsementService endorsements) : ID
     private static void Record(DeployContext context, CommitSha commit, CommitEndorsementResult result)
     {
         var signer = result.Signer;
+        var root = signer is null ? ((UserId, string, string)?)null : (signer.UserId, signer.UserName, signer.Fingerprint);
         if (result.Update is { } update)
         {
-            context.Deployment.RecordImageUpdate(update.Id, signer is null ? null : (signer.UserId, signer.UserName, signer.Fingerprint));
+            context.Deployment.RecordImageUpdate(update.Id, root);
+        }
+        else if (result.SecretEdit is { } edit)
+        {
+            context.Deployment.RecordSecretEdit(edit.Id, root);
         }
         else
         {
@@ -102,6 +108,7 @@ public sealed class VerifyCommitStep(CommitEndorsementService endorsements) : ID
         }
 
         signer?.Key.RecordUse(context.Now);
-        context.Info(result.Update is null ? $"Commit {commit.Short} is {result.Detail}." : $"Endorsed: {result.Detail}.");
+        var byAggregator = result.Update is not null || result.SecretEdit is not null;
+        context.Info(byAggregator ? $"Endorsed: {result.Detail}." : $"Commit {commit.Short} is {result.Detail}.");
     }
 }

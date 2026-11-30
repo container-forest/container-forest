@@ -36,6 +36,7 @@ import { ImagePoliciesCard } from "@/components/images/image-policies-card";
 import { BackLink, useBack } from "@/components/navigation/back-link";
 import { DeployHookCard } from "@/components/stacks/deploy-hook-card";
 import { PolicyAllowancesCard } from "@/components/stacks/policy-allowances-card";
+import { StackSecretsCard } from "@/components/secrets/stack-secrets-card";
 import { StackMetricsCard } from "@/components/metrics/metrics-card";
 import { StackContainersCard } from "@/components/stacks/stack-containers-card";
 import { DeploymentStatusBadge } from "@/components/stacks/deployment-status-badge";
@@ -110,6 +111,7 @@ function StackScreen() {
       />
       <StackMetricsCard stackId={stack.id} />
       <SourceCard key={`${stack.repositoryId}/${stack.branch}/${stack.composePath}`} stack={stack} />
+      {!stack.isSystem && <StackSecretsCard stack={stack} />}
       {stack.canDeploy && !stack.isSystem && <EndorsementCard stack={stack} />}
       {!stack.isSystem && (stack.canAdministerEnvironment || stack.policyAllowances.length > 0 || stack.policyUnrestricted) && (
         <PolicyAllowancesCard stack={stack} />

@@ -1,4 +1,5 @@
 using ContainerForest.Aggregator.Domain.Common;
+using ContainerForest.Aggregator.Domain.Deployments;
 using ContainerForest.Aggregator.Domain.Stacks;
 
 namespace ContainerForest.Aggregator.Domain.Images;
@@ -25,7 +26,7 @@ public sealed record ImageChange(string Service, string From, string To);
 /// An update commit the aggregator created (ADR-0015). It is what endorses the commit, not the aggregator's signature:
 /// the commit is endorsed when its parent is and it changes nothing but these values of the stack's compose file.
 /// </summary>
-public sealed class ImageUpdateRecord : Entity<ImageUpdateRecordId>
+public sealed class ImageUpdateRecord : Entity<ImageUpdateRecordId>, IAggregatorCommitRecord
 {
     public const int MaxNameLength = 128;
 

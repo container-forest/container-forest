@@ -74,6 +74,24 @@ export const imagePoliciesQuery = (stackId: string) =>
       unwrap(await api.GET("/api/stacks/{id}/image-policies", { params: { path: { id: stackId } }, signal })),
   });
 
+/** The stack's sops files at a commit of its branch, the head by default (ADR-0020). Paths and keys only, no content. */
+export const stackSecretsKey = (stackId: string) => ["stacks", stackId, "secrets"] as const;
+
+export const stackSecretsQuery = (stackId: string, commit?: string) =>
+  queryOptions({
+    queryKey: [...stackSecretsKey(stackId), commit ?? "head"],
+    queryFn: async ({ signal }) =>
+      unwrap(await api.GET("/api/stacks/{id}/secrets", { params: { path: { id: stackId }, query: { commit } }, signal })),
+  });
+
+/** The commits on the stack's branch that changed one of its secret files, newest first. */
+export const stackSecretHistoryQuery = (stackId: string, path: string) =>
+  queryOptions({
+    queryKey: [...stackSecretsKey(stackId), "history", path],
+    queryFn: async ({ signal }) =>
+      unwrap(await api.GET("/api/stacks/{id}/secrets/history", { params: { path: { id: stackId }, query: { path } }, signal })),
+  });
+
 /** The aggregator's own signing keys for update commits, newest first. Administrators only. */
 export const aggregatorSigningKeysQuery = queryOptions({
   queryKey: ["system", "signing-key"],

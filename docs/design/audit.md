@@ -33,7 +33,7 @@ Through `IAuditTrail`:
 - **Environments:** creation, changes and deletion, enrollment tokens, revoking the agent.
 - **Stacks:** creation, deletion and source changes, the deploy hook, restart and down, manual deployments (panel, bot, CLI), rollbacks (`DeploymentQueued` with "Rollback to …") and releasing a hold (`StackHoldReleased`).
 - **Containers:** start/stop/restart (the `AuditedCommand` decorator around `AuthorizedCommand`, so refusals too).
-- **Secrets:** SOPS decryption for the git filter.
+- **Secrets:** SOPS decryption for the git filter; revealing a stack's secret file in the panel (`SecretRevealed`, `SecretRevealedUnverified` when its MAC was ignored) and editing one (`SecretEdited`, with the commit and the recipients before and after), always the path and the commit, never the content (ADR-0020).
 - **System:** identity confirmation, settings changes (field names only, no values), manual backups.
 
 Webhooks, the CI deploy hook and rehydrate are in the deployment history, and scheduled backups in the backup history, not in the log.

@@ -15,10 +15,13 @@ internal sealed partial class SopsCli(IOptions<SopsOptions> options, ILogger<Sop
     // sops' exit code when no master key could decrypt the data key (cmd/sops/codes.CouldNotRetrieveKey).
     private const int CouldNotRetrieveKey = 128;
 
+    // sops' exit code when the data decrypts but its MAC does not match (cmd/sops/codes.MacMismatch).
+    private const int MacMismatch = 51;
+
     private const int MaxErrorLength = 300;
 
     public async Task<byte[]> DecryptAsync(
-        StackFilePath path, byte[] content, IReadOnlyList<string> identities, CancellationToken cancellationToken)
+        StackFilePath path, byte[] content, IReadOnlyList<string> identities, CancellationToken cancellationToken, bool ignoreMac = false)
     {
         var settings = options.Value;
         CliResult result;
@@ -27,7 +30,9 @@ internal sealed partial class SopsCli(IOptions<SopsOptions> options, ILogger<Sop
             // --filename-override makes sops pick the format from the stack path, as it would for the file itself.
             result = await CliProcess.RunAsync(
                 settings.SopsPath,
-                ["decrypt", "--filename-override", path.Value, "/dev/stdin"],
+                ignoreMac
+                    ? ["decrypt", "--ignore-mac", "--filename-override", path.Value, "/dev/stdin"]
+                    : ["decrypt", "--filename-override", path.Value, "/dev/stdin"],
                 new Dictionary<string, string> { ["SOPS_AGE_KEY"] = string.Join('\n', identities) },
                 content,
                 settings.Timeout,
@@ -50,6 +55,12 @@ internal sealed partial class SopsCli(IOptions<SopsOptions> options, ILogger<Sop
 
         // sops' errors carry key ids, recipients and hashes, never the plain text it could not produce.
         LogFailed(path.Value, result.ExitCode, result.Stderr);
+        if (result.ExitCode == MacMismatch)
+        {
+            throw new SopsDecryptionException(
+                "the file's MAC does not match: it was changed outside sops, e.g. a plain value edited by hand.", macMismatch: true);
+        }
+
         throw new SopsDecryptionException(result.ExitCode switch
         {
             CouldNotRetrieveKey =>

@@ -43,7 +43,7 @@ Registry, git and compose file errors aren't rethrown: the policy records them (
 
 - If the signature gave no endorsement, with reason `Unsigned` or `UnknownKey` (the aggregator's key is unknown on purpose), a record is looked up by (stack, commit). Then, for each record in the chain, up to `CommitEndorsementService.MaxUpdateChain`: `ICommitInspector.DiffAsync`: the only parent equals `Parent`, only `ComposePath` changed and its mode didn't, and `IComposeImageRewriter.Apply` on the parent's file gives exactly the new one. A signed parent means endorsed, with `SignedBy` the root's signer; one approved by SHA (`IDeploymentRepository.WasApprovedAsync`) means endorsed without a signer; one that has a record of its own means one more step; anything else is `ImageUpdateMismatch`.
 - `CommitEndorsement.ImageUpdate`, `Deployment.ImageUpdateId`; in responses, `EndorsementResponse`.
-- **Exemption from the compose policy** (`ComposePolicyStep`): for `ImageUpdate`, the root's signer must administer the environment, and every policy in the chain must be `LastChangedByAdministrator`. A deleted policy gives no exemption.
+- **Exemption from the compose policy** (`ComposePolicyStep`): for `ImageUpdate` and `SecretEdit`, the root's signer must administer the environment, every policy in the chain must be `LastChangedByAdministrator`, and every secret edit in it must be by someone who administers the environment (ADR-0020). A deleted policy gives no exemption.
 
 ## Running
 

@@ -186,13 +186,15 @@ public sealed record RollbackRequest(string Commit, bool Approve = false);
 /// <param name="KeyFingerprint">"SHA256:…" of that key.</param>
 /// <param name="ApprovedCommit">The unsigned commit the user who started the deployment approved.</param>
 /// <param name="ImageUpdateId">The aggregator's image update that endorsed the commit or queued the deployment (ADR-0015).</param>
+/// <param name="SecretEditId">The secret edit in the panel that endorsed the commit or queued the deployment (ADR-0020).</param>
 public sealed record EndorsementResponse(
     CommitEndorsement Status,
     EndorsementProblem? Problem,
     string? SignedBy,
     string? KeyFingerprint,
     string? ApprovedCommit,
-    Guid? ImageUpdateId = null);
+    Guid? ImageUpdateId = null,
+    Guid? SecretEditId = null);
 
 public sealed record DeploymentResponse(
     Guid Id,

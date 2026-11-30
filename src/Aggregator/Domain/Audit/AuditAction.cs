@@ -80,6 +80,9 @@ public enum AuditAction
 
     // Secrets.
     SecretsDecrypted,
+    SecretRevealed,
+    SecretRevealedUnverified,
+    SecretEdited,
 
     // System: settings of the whole system and what depends on them.
     IdentityConfirmed,
@@ -141,7 +144,8 @@ public static class AuditActions
         AuditAction.DeploymentQueued => AuditCategory.Deployments,
         AuditAction.ContainerStarted or AuditAction.ContainerStopped or AuditAction.ContainerRestarted
             or AuditAction.ContainerRemoved => AuditCategory.Containers,
-        AuditAction.SecretsDecrypted => AuditCategory.Secrets,
+        AuditAction.SecretsDecrypted or AuditAction.SecretRevealed or AuditAction.SecretRevealedUnverified
+            or AuditAction.SecretEdited => AuditCategory.Secrets,
         AuditAction.IdentityConfirmed or AuditAction.SettingsChanged or AuditAction.BackupRequested
             or AuditAction.GitPushCredentialChanged or AuditAction.AggregatorSigningKeyRotated => AuditCategory.System,
         _ => throw new ArgumentOutOfRangeException(nameof(action), action, "Unknown audit action."),

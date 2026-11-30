@@ -78,6 +78,7 @@ public static class DependencyInjection
         services.AddScoped<IDeploymentRepository, DeploymentRepository>();
         services.AddScoped<Application.Images.IImagePolicyRepository, ImagePolicyRepository>();
         services.AddScoped<Application.Images.IImageUpdateRecordRepository, ImageUpdateRecordRepository>();
+        services.AddScoped<ISecretEditRecordRepository, SecretEditRecordRepository>();
         services.AddScoped<Application.Images.IImageTagCache, ImageTagCache>();
         services.AddScoped<Application.Images.IAggregatorSigningKeyRepository, AggregatorSigningKeyRepository>();
         services.AddScoped<IRegistryCredentialRepository, RegistryCredentialRepository>();
@@ -192,6 +193,7 @@ public static class DependencyInjection
         services.AddSingleton<ISopsDecryptor>(sp => sp.GetRequiredService<SopsCli>());
         services.AddSingleton<ISopsEncryptor>(sp => sp.GetRequiredService<SopsCli>());
         services.AddSingleton<ISopsConfigReader, YamlSopsConfigReader>();
+        services.AddSingleton<ISopsValueReader, YamlSopsValueReader>();
         services.AddSingleton<IAgeKeyGenerator, AgeKeygenCli>();
         services.AddSingleton<IBackupStorage, S3BackupStorage>();
         services.AddSingleton<IBackupArchiver>(sp => new SqliteBackupArchiver(

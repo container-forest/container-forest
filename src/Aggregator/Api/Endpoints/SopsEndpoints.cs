@@ -10,7 +10,7 @@ namespace ContainerForest.Aggregator.Api.Endpoints;
 /// <summary>Decrypting and encrypting SOPS files for the git filter of the CLI, see SopsContracts.</summary>
 internal static class SopsEndpoints
 {
-    private const string Policy = "sops";
+    public const string Policy = "sops";
 
     /// <summary>
     /// Per user: a checkout of a repository with many secret files decrypts each of them, but a leaked token should not

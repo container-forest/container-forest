@@ -310,30 +310,12 @@ public sealed partial class ImageUpdateService(
         }
     }
 
-    /// <summary>
-    /// The update goes on top of the head, so the head must be endorsed as an automatic deployment would need it
-    /// (ADR-0011): otherwise the aggregator's update would carry content nobody endorsed into a deployment.
-    /// </summary>
+    /// <summary>The update goes on top of the head, so the head must be endorsed as an automatic deployment needs it (ADR-0011).</summary>
     private async Task EnsureEndorsedAsync(UpdateContext context, CommitSha head, CancellationToken cancellationToken)
     {
-        if (!context.Stack.RequireSignedCommits)
+        if (await endorsements.CheckHeadAsync(context.Repository, context.Environment, context.Stack, head, cancellationToken) is { } problem)
         {
-            return;
-        }
-
-        var result = await endorsements.EvaluateAsync(
-            context.Repository, context.Environment, context.Stack, head, StackOperation.Redeploy, cancellationToken);
-        if (!result.IsEndorsed && !await deployments.WasApprovedAsync(context.Stack.Id, head, cancellationToken))
-        {
-            throw new ImagePolicyException(
-                $"The stack requires signed commits and the head of {context.Stack.Branch} is not endorsed ({result.Detail}); " +
-                "no update is made on it.");
-        }
-
-        if (!await endorsements.DescendsFromDeployedAsync(context.Repository, context.Stack, head, cancellationToken))
-        {
-            throw new ImagePolicyException(
-                $"The head {head.Short} of {context.Stack.Branch} does not descend from the deployed commit; no update is made on it.");
+            throw new ImagePolicyException($"{problem}; no update is made on it.");
         }
     }
 

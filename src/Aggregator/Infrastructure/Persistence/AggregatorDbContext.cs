@@ -10,6 +10,7 @@ using ContainerForest.Aggregator.Domain.Images;
 using ContainerForest.Aggregator.Domain.Notifications;
 using ContainerForest.Aggregator.Domain.Policies;
 using ContainerForest.Aggregator.Domain.Repositories;
+using ContainerForest.Aggregator.Domain.Secrets;
 using ContainerForest.Aggregator.Domain.Settings;
 using ContainerForest.Aggregator.Domain.Stacks;
 using ContainerForest.Aggregator.Infrastructure.Accounts;
@@ -91,6 +92,8 @@ public sealed class AggregatorDbContext : IdentityUserContext<AccountUser, Guid>
 
     public DbSet<AggregatorSigningKey> AggregatorSigningKeys => Set<AggregatorSigningKey>();
 
+    public DbSet<SecretEditRecord> SecretEditRecords => Set<SecretEditRecord>();
+
     public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
     {
         var changes = LiveChanges.Collect(ChangeTracker);
@@ -132,6 +135,7 @@ public sealed class AggregatorDbContext : IdentityUserContext<AccountUser, Guid>
         configurationBuilder.AddStronglyTypedId<ImagePolicyId>();
         configurationBuilder.AddStronglyTypedId<ImageUpdateRecordId>();
         configurationBuilder.AddStronglyTypedId<AggregatorSigningKeyId>();
+        configurationBuilder.AddStronglyTypedId<SecretEditRecordId>();
 
         // SQLite has no DateTimeOffset type: stored as text it cannot be compared or ordered in queries.
         configurationBuilder.Properties<DateTimeOffset>().HaveConversion<DateTimeOffsetToBinaryConverter>();

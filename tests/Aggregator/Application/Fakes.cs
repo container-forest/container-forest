@@ -17,6 +17,7 @@ using ContainerForest.Aggregator.Domain.Deployments;
 using ContainerForest.Aggregator.Domain.Environments;
 using ContainerForest.Aggregator.Domain.Images;
 using ContainerForest.Aggregator.Domain.Repositories;
+using ContainerForest.Aggregator.Domain.Secrets;
 using ContainerForest.Aggregator.Domain.Stacks;
 
 namespace ContainerForest.Aggregator.Application.Tests;
@@ -485,7 +486,7 @@ internal sealed class FakeSopsDecryptor : ISopsDecryptor
     public List<(StackFilePath Path, IReadOnlyList<string> Identities)> Calls { get; } = [];
 
     public Task<byte[]> DecryptAsync(
-        StackFilePath path, byte[] content, IReadOnlyList<string> identities, CancellationToken cancellationToken)
+        StackFilePath path, byte[] content, IReadOnlyList<string> identities, CancellationToken cancellationToken, bool ignoreMac = false)
     {
         Calls.Add((path, identities));
         var text = System.Text.Encoding.UTF8.GetString(content);
@@ -544,6 +545,13 @@ internal sealed class InMemoryImageUpdateRecords
     public Task<IReadOnlyList<ImageUpdateRecord>> ListByStackAsync(StackId stackId, int limit, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<ImageUpdateRecord>>(
             Items.Where(r => r.StackId == stackId).OrderByDescending(r => r.CreatedAt).Take(limit).ToList());
+}
+
+internal sealed class InMemorySecretEditRecords
+    : InMemoryRepository<SecretEditRecord, SecretEditRecordId>, ISecretEditRecordRepository
+{
+    public Task<SecretEditRecord?> FindByCommitAsync(StackId stackId, CommitSha commit, CancellationToken cancellationToken) =>
+        Task.FromResult(Items.SingleOrDefault(r => r.StackId == stackId && r.Commit == commit));
 }
 
 /// <summary>

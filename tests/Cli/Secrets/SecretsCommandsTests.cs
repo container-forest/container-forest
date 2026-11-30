@@ -68,7 +68,7 @@ public sealed class SecretsCommandsTests : IDisposable
 
         Assert.Equal(ExitCodes.Failed, code);
         Assert.Contains("app/.env is encrypted in git with CRLF line endings", error, StringComparison.Ordinal);
-        Assert.Contains("fix-eol", error, StringComparison.Ordinal);
+        Assert.Contains("forest secrets sync", error, StringComparison.Ordinal);
         Assert.Contains("have no eol=lf", error, StringComparison.Ordinal);
     }
 
@@ -100,15 +100,124 @@ public sealed class SecretsCommandsTests : IDisposable
     public async Task Adding_a_file_writes_eol_lf_and_gives_it_to_the_old_lines()
     {
         Write(".gitattributes", ".env filter=forest diff=forest\n");
+        Write(".sops.yaml", Rules);
         Git("config", "filter.forest.process", "forest git filter-process");
-        Write("app/secret.json", "{}");
+        Write("r2/secret.json", "{}");
 
-        var (code, _, error) = await RunAsync("secrets", "add", "app/secret.json");
+        var (code, _, error) = await RunAsync("secrets", "add", "r2/secret.json");
 
         Assert.True(code == ExitCodes.Ok, error);
         Assert.Equal(
-            ".env filter=forest diff=forest eol=lf\n# Added by 'forest secrets add' (ADR-0010).\n/app/secret.json filter=forest diff=forest eol=lf\n",
+            ".env filter=forest diff=forest eol=lf\n# Protected by 'forest secrets protect' (ADR-0021).\n/r2/secret.json filter=forest diff=forest eol=lf\n",
             Read(".gitattributes"));
+        Assert.Contains("'forest secrets add' is now 'forest secrets protect'", error, StringComparison.Ordinal);
+        Assert.Equal(Rules, Read(".sops.yaml"));
+    }
+
+    [Fact]
+    public async Task Protect_writes_a_pattern_and_uses_the_rule_that_covers_it()
+    {
+        Write(".sops.yaml", Rules);
+        Git("config", "filter.forest.process", "forest git filter-process");
+
+        var (code, _, error) = await RunAsync("secrets", "protect", "r2/**/*.env");
+
+        Assert.True(code == ExitCodes.Ok, error);
+        Assert.Contains("/r2/**/*.env filter=forest diff=forest eol=lf\n", Read(".gitattributes"), StringComparison.Ordinal);
+        Assert.Equal(Rules, Read(".sops.yaml"));
+    }
+
+    [Theory]
+    [InlineData("--encrypted-regex", "^TOKEN$", "encrypts encrypted_regex ^(password)$")]
+    [InlineData("--encrypt-all", null, "encrypts encrypted_regex ^(password)$")]
+    public async Task Protect_refuses_selectors_that_differ_from_the_rule(string flag, string? value, string expected)
+    {
+        Write(".sops.yaml", Rules);
+        Git("config", "filter.forest.process", "forest git filter-process");
+
+        var (code, _, error) = await RunAsync(["secrets", "protect", "l1/app.yaml", flag, .. value is null ? Array.Empty<string>() : [value]]);
+
+        Assert.Equal(ExitCodes.Usage, code);
+        Assert.Contains(expected, error, StringComparison.Ordinal);
+        Assert.Contains("forest secrets access set l1/", error, StringComparison.Ordinal);
+        Assert.False(File.Exists(Path.Combine(repository, ".gitattributes")));
+    }
+
+    [Fact]
+    public async Task Protect_without_a_rule_needs_the_aggregator()
+    {
+        Write(".sops.yaml", "creation_rules:\n  - path_regex: '^r2/'\n    age: age1r2\n");
+        Git("config", "filter.forest.process", "forest git filter-process");
+
+        var (code, _, error) = await RunAsync("secrets", "protect", "l1/app.env");
+
+        Assert.Equal(ExitCodes.Usage, code);
+        Assert.Contains("forest login", error, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Two_selectors_are_refused()
+    {
+        Git("config", "filter.forest.process", "forest git filter-process");
+
+        var (code, _, error) = await RunAsync("secrets", "protect", "a.env", "--encrypted-regex", "x", "--unencrypted-suffix", "_plain");
+
+        Assert.Equal(ExitCodes.Usage, code);
+        Assert.Contains("one selector per rule", error, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Access_remove_refuses_to_leave_a_protected_file_without_a_rule()
+    {
+        Write(".sops.yaml", "creation_rules:\n  - path_regex: '^r2/'\n    age: age1r2\n");
+        Write(".gitattributes", "*.env filter=forest diff=forest eol=lf\n");
+        Write("r2/app.env", System.Text.Encoding.UTF8.GetString(FakeSops.Wrap("TOKEN=x")));
+        Git("add", "-A");
+        Git("commit", "-qm", "secrets");
+
+        var (code, _, error) = await RunAsync("secrets", "access", "remove", "r2");
+
+        Assert.Equal(ExitCodes.Failed, code);
+        Assert.Contains("r2/app.env would match no rule", error, StringComparison.Ordinal);
+        Assert.Contains("^r2/", Read(".sops.yaml"), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Access_remove_moves_the_files_to_the_next_rule()
+    {
+        Write(".sops.yaml", Rules + $"  - age: {L1Key}\n");
+        Write(".gitattributes", "*.env filter=forest diff=forest eol=lf\n");
+        Write("r2/app.env", System.Text.Encoding.UTF8.GetString(FakeSops.Wrap("TOKEN=x")));
+        Git("add", "-A");
+        Git("commit", "-qm", "secrets");
+
+        var (code, _, error) = await RunAsync("secrets", "access", "remove", "r2/");
+
+        Assert.True(code == ExitCodes.Ok, error);
+        Assert.DoesNotContain("^r2/", Read(".sops.yaml"), StringComparison.Ordinal);
+        Assert.Contains("forest filter is not on", error, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Sync_check_fails_on_a_file_encrypted_for_other_selectors_and_keys()
+    {
+        Write(".sops.yaml", Rules);
+        Write(".gitattributes", "*.env filter=forest diff=forest eol=lf\n*.yaml filter=forest diff=forest eol=lf\n");
+        Write("r2/app.env", $"TOKEN=ENC[AES256_GCM,data:x]\nsops_age__list_0__map_recipient={R2Key}\nsops_version=3.13.3\n");
+        Write("l1/app.yaml", $"password: ENC[AES256_GCM,data:x]\nsops:\n    age:\n        - recipient: {L1Key}\n    version: 3.13.3\n");
+        Write("l1/old.yaml", $"password: ENC[AES256_GCM,data:x]\nsops:\n    age:\n        - recipient: {R2Key}\n    encrypted_regex: ^(password)$\n    version: 3.13.3\n");
+        Write("l1/ok.yaml", $"password: ENC[AES256_GCM,data:x]\nsops:\n    age:\n        - recipient: {L1Key}\n    encrypted_regex: ^(password)$\n    version: 3.13.3\n");
+        Git("add", "-A");
+        Git("commit", "-qm", "secrets");
+
+        var (code, _, error) = await RunAsync("secrets", "sync", "--check");
+
+        Assert.Equal(ExitCodes.Failed, code);
+        Assert.Contains("l1/app.yaml is not up to date with its rule (selectors)", error, StringComparison.Ordinal);
+        Assert.Contains("l1/old.yaml is not up to date with its rule (keys)", error, StringComparison.Ordinal);
+        Assert.DoesNotContain("r2/app.env is not", error, StringComparison.Ordinal);
+        Assert.DoesNotContain("l1/ok.yaml is not", error, StringComparison.Ordinal);
+        Assert.Contains("2 change(s) needed", error, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -275,6 +384,22 @@ public sealed class SecretsCommandsTests : IDisposable
             Directory.Delete(elsewhere, recursive: true);
         }
     }
+
+    private const string R2Key = "age1r2r2r2r2r2r2r2r2r2r2r2r2r2r2r2r2r2r2r2r2r2r2r2r2r2r2r2r2r2";
+    private const string L1Key = "age1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq";
+
+    // r2/ is fully encrypted; l1/ only its passwords; nothing else has a rule.
+    private static readonly string Rules = $"""
+        creation_rules:
+          # environment R2
+          - path_regex: '^r2/'
+            age: {R2Key}
+          # environment L1
+          - path_regex: '^l1/'
+            age: {L1Key}
+            encrypted_regex: '^(password)$'
+
+        """;
 
     private Task<(int Code, string Output, string Error)> RunAsync(params string[] args) => RunInAsync(repository, args);
 

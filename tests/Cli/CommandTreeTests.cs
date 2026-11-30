@@ -39,6 +39,20 @@ public class CommandTreeTests
     [InlineData("secrets rule list")]
     [InlineData("secrets rule add stacks/staging/=staging --recovery age1x")]
     [InlineData("secrets rule remove stacks/staging/")]
+    [InlineData("secrets init")]
+    [InlineData("secrets init --for R2/app --encrypted-regex '^(password|token)$' --mac-only-encrypted")]
+    [InlineData("secrets protect r2/app.env 'l1/**/*.env' --for L1")]
+    [InlineData("secrets unprotect app/.env")]
+    [InlineData("secrets access")]
+    [InlineData("secrets access list")]
+    [InlineData("secrets access set r2/ --for R2/app,R2 --unencrypted-suffix _plain")]
+    [InlineData("secrets access set . --for R2 --encrypt-all")]
+    [InlineData("secrets access remove r2/")]
+    [InlineData("secrets sync")]
+    [InlineData("secrets sync --check")]
+    [InlineData("secrets sync --all r2/app.env")]
+    [InlineData("secrets fix-eol")]
+    [InlineData("secrets adopt")]
     [InlineData("git teardown")]
     [InlineData("git setup --local-sops")]
     [InlineData("git textconv /tmp/x_.env")]
@@ -55,6 +69,8 @@ public class CommandTreeTests
     [InlineData("unmanaged pull caddy -t 5")]
     [InlineData("container remove old-1 -t 5")]
     [InlineData("secrets rule add")]
+    [InlineData("secrets access set r2/")]
+    [InlineData("secrets protect")]
     public void Wrong_command_lines_are_refused(string commandLine) => Assert.NotEmpty(Root.Parse(commandLine).Errors);
 
     [Fact]
@@ -63,6 +79,19 @@ public class CommandTreeTests
         var undocumented = All(Root).Where(c => string.IsNullOrWhiteSpace(c.Description)).Select(c => c.Name).ToList();
 
         Assert.Empty(undocumented);
+    }
+
+    [Fact]
+    public void Old_secrets_commands_are_hidden_and_the_new_ones_shown()
+    {
+        var secrets = Root.Subcommands.Single(c => c.Name == "secrets");
+
+        Assert.Equal(
+            ["access", "check", "init", "protect", "status", "sync", "unprotect"],
+            secrets.Subcommands.Where(c => !c.Hidden).Select(c => c.Name).Order(StringComparer.Ordinal));
+        Assert.Equal(
+            ["add", "adopt", "fix-eol", "remove", "rule", "updatekeys"],
+            secrets.Subcommands.Where(c => c.Hidden).Select(c => c.Name).Order(StringComparer.Ordinal));
     }
 
     private static IEnumerable<Command> All(Command command) => command.Subcommands.SelectMany(All).Prepend(command);

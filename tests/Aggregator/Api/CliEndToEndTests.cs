@@ -419,6 +419,92 @@ public sealed class CliEndToEndTests : IDisposable
         }
     }
 
+    [Fact]
+    public async Task Secrets_init_writes_a_rule_per_stack_directory_and_access_and_sync_change_only_the_keys()
+    {
+        await using var app = new AggregatorApp();
+        var client = app.CreateClient();
+        app.Git.Snapshot = new GitSnapshot(
+            CommitSha.Parse("0123456789abcdef0123456789abcdef01234567"),
+            [
+                new SourceFile(StackFilePath.Parse("r2/compose.yaml"), "services:\n  web:\n    image: nginx:1.27\n"u8.ToArray(), IsExecutable: false),
+                new SourceFile(StackFilePath.Parse("l1/compose.yaml"), "services:\n  web:\n    image: nginx:1.27\n"u8.ToArray(), IsExecutable: false),
+            ],
+            []);
+        var r2 = await app.CreateEnvironmentAsync("R2");
+        var l1 = await app.CreateEnvironmentAsync("L1");
+        var created = await client.PostAsJsonAsync("/api/repositories", new { name = "app", url = "https://git.example.com/org/app.git" }, Ct);
+        var repositoryId = (await created.Content.ReadFromJsonAsync<JsonElement>(AggregatorApp.Json, Ct)).GetProperty("id").GetGuid();
+        async Task<Guid> StackAsync(Guid environmentId, string composePath)
+        {
+            var stack = await client.PostAsJsonAsync(
+                $"/api/environments/{environmentId}/stacks", new { name = "app", repositoryId, branch = "main", composePath }, Ct);
+            await HttpAssert.StatusAsync(HttpStatusCode.Created, stack);
+            return (await stack.Content.ReadFromJsonAsync<JsonElement>(AggregatorApp.Json, Ct)).GetProperty("id").GetGuid();
+        }
+
+        async Task<string> KeyAsync(Guid environmentId, Guid? stackId = null)
+        {
+            var key = await client.PostAsync($"/api/environments/{environmentId}/age-keys{(stackId is null ? "" : $"?stackId={stackId}")}", null, Ct);
+            await HttpAssert.StatusAsync(HttpStatusCode.Created, key);
+            return (await key.Content.ReadFromJsonAsync<JsonElement>(AggregatorApp.Json, Ct)).GetProperty("recipient").GetString()!;
+        }
+
+        await StackAsync(r2.Id, "r2/compose.yaml");
+        var l1Stack = await StackAsync(l1.Id, "l1/compose.yaml");
+        var r2Key = await KeyAsync(r2.Id);
+        var l1Key = await KeyAsync(l1.Id);
+        var l1AppKey = await KeyAsync(l1.Id, l1Stack);
+        await RunAsync(app, null, await CreateTokenAsync(app), "login", "http://localhost", "--with-token");
+        var repository = Directory.CreateTempSubdirectory("cf-git-").FullName;
+        try
+        {
+            Git(repository, "init", "-q", "-b", "main");
+            Git(repository, "remote", "add", "origin", "ssh://git@git.example.com:2226/org/app");
+            string Config() => File.ReadAllText(Path.Combine(repository, ".sops.yaml"));
+
+            var init = await RunInAsync(app, null, "", repository, null, null, "secrets", "init");
+
+            Assert.True(init.ExitCode == 0, init.Error);
+            Assert.Contains($"  # environment R2\n  - path_regex: '^r2/'\n    age: {r2Key}\n", Config(), StringComparison.Ordinal);
+            Assert.Contains($"  # environment L1/app\n  - path_regex: '^l1/'\n    age: {l1AppKey}\n", Config(), StringComparison.Ordinal);
+
+            var protect = await RunInAsync(app, null, "", repository, null, null, "secrets", "protect", "shared/db.env", "--for", "L1");
+            var conflict = await RunInAsync(app, null, "", repository, null, null, "secrets", "protect", "r2/app.env", "--for", "L1");
+
+            Assert.True(protect.ExitCode == 0, protect.Error);
+            Assert.Contains($"  - path_regex: '^shared/'\n    age: {l1Key}\n", Config(), StringComparison.Ordinal);
+            Assert.Equal(2, conflict.ExitCode);
+            Assert.Contains("forest secrets access set r2/ --for L1", conflict.Error, StringComparison.Ordinal);
+
+            var set = await RunInAsync(app, null, "", repository, null, null, "secrets", "access", "set", "l1", "--for", "L1", "--encrypted-regex", "^(password)$");
+            var listed = await RunInAsync(app, null, "", repository, null, null, "secrets", "access");
+
+            Assert.True(set.ExitCode == 0, set.Error);
+            Assert.Contains($"  # environment L1\n  - path_regex: '^l1/'\n    age: {l1Key}\n    encrypted_regex: '^(password)$'\n", Config(), StringComparison.Ordinal);
+            Assert.Contains("l1/ is for L1, but L1/app deploy from it: forest secrets access set l1/ --for L1/app", (await RunInAsync(app, null, "", repository, null, null, "secrets", "sync")).Error, StringComparison.Ordinal);
+            Assert.Matches(@"l1/\s+L1\s+0\s+encrypted_regex \^\(password\)\$", listed.Output);
+
+            var rotatedKey = await KeyAsync(r2.Id);
+            var check = await RunInAsync(app, null, "", repository, null, null, "secrets", "sync", "--check");
+
+            Assert.NotEqual(0, check.ExitCode);
+            Assert.Contains("r2/: newer key(s) of R2.", check.Error, StringComparison.Ordinal);
+            Assert.DoesNotContain(rotatedKey, Config(), StringComparison.Ordinal);
+
+            var sync = await RunInAsync(app, null, "", repository, null, null, "secrets", "sync");
+
+            Assert.True(sync.ExitCode == 0, sync.Error);
+            Assert.Contains($"  - path_regex: '^r2/'\n    age: {rotatedKey}\n", Config(), StringComparison.Ordinal);
+            Assert.Contains("encrypted_regex: '^(password)$'", Config(), StringComparison.Ordinal);
+            Assert.Equal(0, (await RunInAsync(app, null, "", repository, null, null, "secrets", "sync", "--check")).ExitCode);
+        }
+        finally
+        {
+            Directory.Delete(repository, recursive: true);
+        }
+    }
+
     private static string Git(string directory, params string[] args)
     {
         var startInfo = new System.Diagnostics.ProcessStartInfo("git") { WorkingDirectory = directory, RedirectStandardOutput = true, RedirectStandardError = true };

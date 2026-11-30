@@ -1,6 +1,6 @@
 # ADR-0021. The `forest secrets` commands: `init` works out the rules from the stacks, `protect` and `access` each answer one question, `sync` keeps the repository consistent
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-11-30
 
 ## Context
@@ -69,13 +69,15 @@ Partly encrypted files (ADR-0020 point 3a) are covered by point 6a.
   2. It puts any sops file that isn't yet under the filter into `.gitattributes`, which is what `adopt` does today.
   3. It turns the filter on and reports the result.
   - It compares the rules with the lookup and adds a note for each difference, for example "r2/ is for R2, but the stack R2/app has its own key: forest secrets access set r2/ --for R2/app". It doesn't change the rules on its own.
-  - `--force` rewrites `.sops.yaml` from the lookup, as `--force` does today.
+  - `--force` rewrites `.sops.yaml` from the lookup, as `--force` does today. Without it, `--for`, `--rule`, `--recovery` and the selector flags are refused here and point to `access set`: they would otherwise be silently ignored.
+  - Only writing `.sops.yaml` needs a sign-in; a clone that just turns the filter on works without one, as `adopt` and `git setup` did.
 - `--recovery age1…` stays until step 3. Without it, the warning about depending on the aggregator's data volume stays too.
 
 ### 4. `forest secrets protect <path|pattern>…` and `unprotect`
 
 - **`protect`** writes the `.gitattributes` line (`filter=forest diff=forest eol=lf`), as `add` does. It also checks the rule that will encrypt each file:
-  - **No rule matches:** it adds one for the file's directory, keyed as in point 2 (the stack that deploys from the directory or a parent directory). If no stack deploys from it, it refuses and asks for `--for`.
+  - **No rule matches:** it adds one for the directory of the stack that deploys the file (the innermost stack directory containing it), keyed as in point 2, so the stack's other secret files share the rule. With `--for`, the rule is for the file's own directory. If no stack deploys from it, it refuses and asks for `--for`.
+  - The aggregator is needed only to add a rule; protecting a file an existing rule covers works offline, as `add` did.
   - **A rule matches:** it uses that rule. If `--for` names a different owner, it refuses and points to `access set`, because changing that rule changes every file under it. It doesn't quietly add a narrower second rule.
   - The selector flags of point 6a go into a rule `protect` creates. For a file an existing rule covers, they must equal that rule's selectors, otherwise `protect` refuses and points to `access set`.
   - A quoted pattern (`'r2/**/*.env'`) is written as a pattern line, as `init --pattern` does. The rule check uses the pattern's directory part, up to the first wildcard.
@@ -90,7 +92,7 @@ Partly encrypted files (ADR-0020 point 3a) are covered by point 6a.
   - the number of other keys;
   - the number of protected files under the rule.
   - `-o json` works as today.
-- **`access set <dir> --for <env>[/<stack>][,…]`** changes the keys of the rule for that directory, or adds one as `rule add` does today: placed before the first rule it overlaps, keeping the recovery keys.
+- **`access set <dir> --for <env>[/<stack>][,…]`** (`<dir>` from the repository root, always taken as a directory: `r2` means `r2/`; `.` is the rule without `path_regex`) changes the keys of the rule for that directory, or adds one as `rule add` does today: placed before the first rule it overlaps, keeping the recovery keys.
   - On an existing rule it rewrites only the `age` line. Everything else in the rule stays as written: `encrypted_regex` and the other selectors, `mac_only_encrypted`, comments.
   - The selector flags of point 6a change the rule's selectors; `--encrypt-all` removes them, so the whole file is encrypted again.
   - It then re-encrypts and stages the decrypted files the rule covers (point 1).
@@ -151,7 +153,7 @@ The old names stay as **hidden aliases** for one minor release:
 | `updatekeys` | `sync --all` |
 | `fix-eol` | `sync` |
 | `rule list`, `rule add <prefix>=<target>`, `rule remove` | `access list`, `access set <prefix> --for <target>`, `access remove` |
-| `init --env` | `init --for` |
+| `init --env`, `-e` | `init --for` (`--env` and `-e` stay as its aliases) |
 
 - Each alias does what its new command does and prints one line to stderr: "`forest secrets add` is now `forest secrets protect`".
 - They're hidden from `--help`, and the pre-commit hook (`secrets check`) doesn't change.

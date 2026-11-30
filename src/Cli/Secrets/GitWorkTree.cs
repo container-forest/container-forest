@@ -48,6 +48,17 @@ internal sealed class GitWorkTree
     /// <summary>Removes a whole section (e.g. filter.forest) from the repository's own config, if it is there.</summary>
     public void RemoveConfigSection(string section) => RunRaw(Root, ["config", "--local", "--remove-section", section], null);
 
+    /// <summary>The URLs of the clone's remotes, as configured.</summary>
+    public IReadOnlyList<string> RemoteUrls()
+    {
+        var result = RunRaw(Root, ["config", "--get-regexp", @"^remote\..*\.url$"], null);
+        return result.ExitCode != 0
+            ? []
+            : Text(result.Stdout).Split('\n', StringSplitOptions.RemoveEmptyEntries)
+                .Select(l => l[(l.IndexOf(' ', StringComparison.Ordinal) + 1)..].Trim())
+                .ToList();
+    }
+
     /// <summary>Tracked files, relative to the root.</summary>
     public IReadOnlyList<string> TrackedFiles() => Split0(Run(Root, ["ls-files", "-z"]));
 

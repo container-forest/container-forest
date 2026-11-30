@@ -135,7 +135,7 @@ Violations in a deployment whose content an administrator or this environment's 
 1. `AgeKey` gets an optional `StackId`: an environment key means secrets **shared** by the environment's stacks, a stack key means **secrets of that stack only**. The key is deleted with the stack (cascade).
 2. A stack's deployment decrypts files with the environment's keys and **its own** stack's keys. Another stack's ciphertext copied into the directory won't be decrypted.
 3. The git filter (ADR-0010) decrypts a file with a stack key for those who can deploy that stack: the environment's Editor and administrator, the stack's Editor, an administrator. With an environment key, as before, for Editors of the environment or any of its stacks.
-4. An environment administrator or an administrator creates and deletes stack keys. The `.sops.yaml` rule for a stack key is `forest secrets rule add <path>=<environment>/<stack>`.
+4. An environment administrator or an administrator creates and deletes stack keys. The `.sops.yaml` rule for a stack key is `forest secrets rule add <path>=<environment>/<stack>` (*amended by ADR-0021: `forest secrets access set <path> --for <environment>/<stack>`, and `forest secrets init` picks a stack's own key itself*).
 5. Real isolation exists only in `Enforce`: without the policy a stack's Editor can still read another stack's tmpfs through compose.
 
 ## Consequences
@@ -156,4 +156,4 @@ Violations in a deployment whose content an administrator or this environment's 
   - escaping through a kernel vulnerability;
   - network access to services that are open anyway;
   - taking over ports from 1024 up that another stack released.
-- **Next:** security events (policy changes, allowances on protected paths) in a separate Discord channel. Reworking the `forest secrets` commands after per-stack keys: the difference between `secrets add` and `secrets rule add` is unclear to a newcomer.
+- **Next:** security events (policy changes, allowances on protected paths) in a separate Discord channel. Reworking the `forest secrets` commands after per-stack keys: the difference between `secrets add` and `secrets rule add` is unclear to a newcomer (done in ADR-0021).

@@ -148,4 +148,82 @@ public class SopsConfigFileTests
     [InlineData("^stacks/.*", null)]
     public void Prefix_of_a_path_regex(string pathRegex, string? prefix) =>
         Assert.Equal(prefix, SopsConfigFile.Rule.AsPrefix(pathRegex));
+
+    [Fact]
+    public void Setting_the_keys_keeps_selectors_comments_and_other_keys()
+    {
+        var config = SopsConfigFile.Parse("""
+            creation_rules:
+              # environment prod
+              - path_regex: '^stacks/prod/' # prod only
+                encrypted_regex: '^(password|token)$'
+                age: >-
+                  age1old,
+                  age1rec
+                mac_only_encrypted: true
+
+            """);
+
+        config.Rules[0].SetAge(["age1new", "age1rec"], ["prod/web"]);
+
+        Assert.Equal("""
+            creation_rules:
+              # environment prod/web
+              - path_regex: '^stacks/prod/' # prod only
+                encrypted_regex: '^(password|token)$'
+                age: age1new,age1rec
+                mac_only_encrypted: true
+
+            """, config.ToString());
+        Assert.Equal("encrypted_regex ^(password|token)$, mac only", config.Rules[0].Selectors.Describe());
+    }
+
+    [Fact]
+    public void Setting_selectors_replaces_the_old_one_and_moves_the_dash_when_its_key_goes()
+    {
+        var config = SopsConfigFile.Parse("""
+            creation_rules:
+              - unencrypted_suffix: _plain
+                age: age1prod
+
+            """);
+
+        config.Rules[0].SetSelectors(new SopsSelectors(new Dictionary<string, string> { ["encrypted_regex"] = "it's" }, false));
+
+        Assert.Equal("""
+            creation_rules:
+              - age: age1prod
+                encrypted_regex: 'it''s'
+
+            """, config.ToString());
+        Assert.Equal("it's", config.Rules[0].Selectors.Values["encrypted_regex"]);
+
+        config.Rules[0].SetSelectors(SopsSelectors.All);
+
+        Assert.Equal("creation_rules:\n  - age: age1prod\n", config.ToString());
+    }
+
+    [Fact]
+    public void New_rule_gets_its_selectors_and_the_catch_all_goes_last()
+    {
+        var config = SopsConfigFile.Parse("creation_rules:\n");
+
+        config.AddPrefixRule("", ["dev"], ["age1dev"]);
+        config.AddPrefixRule("r2/", ["R2/app"], ["age1app"], new SopsSelectors(new Dictionary<string, string> { ["encrypted_suffix"] = "_secret" }, true));
+
+        Assert.Equal("""
+            creation_rules:
+              # environment R2/app
+              - path_regex: '^r2/'
+                age: age1app
+                encrypted_suffix: '_secret'
+                mac_only_encrypted: true
+              # environment dev
+              - age: age1dev
+
+            """, config.ToString());
+        Assert.Same(config.Rules[0], config.RuleFor("r2/app.env"));
+        Assert.Same(config.Rules[1], config.RuleFor("l1/app.env"));
+        Assert.Same(config.Rules[1], config.FindPrefixRule("."[1..]));
+    }
 }

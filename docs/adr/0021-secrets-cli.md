@@ -44,6 +44,8 @@ The format, the filter, the API and the permissions of ADR-0010 and ADR-0012 don
 
 Every command that changes which keys a file is encrypted for re-encrypts that file in the same run and stages it. The decrypted files in the clone go through the clean filter, as `add` and `updatekeys` do today. What's left is one commit. A file that this clone can't decrypt stays as it is; the command names it and says who can re-encrypt it.
 
+Partly encrypted files (ADR-0020 point 3a) are covered by point 6a.
+
 ### 2. Which stacks deploy from this repository
 
 `init`, `protect` and `access` use the same lookup:
@@ -75,6 +77,7 @@ Every command that changes which keys a file is encrypted for re-encrypts that f
 - **`protect`** writes the `.gitattributes` line (`filter=forest diff=forest eol=lf`), as `add` does. It also checks the rule that will encrypt each file:
   - **No rule matches:** it adds one for the file's directory, keyed as in point 2 (the stack that deploys from the directory or a parent directory). If no stack deploys from it, it refuses and asks for `--for`.
   - **A rule matches:** it uses that rule. If `--for` names a different owner, it refuses and points to `access set`, because changing that rule changes every file under it. It doesn't quietly add a narrower second rule.
+  - `--encrypted-regex <regex>` goes into a rule `protect` creates (point 6a). For a file an existing rule covers, it must equal that rule's selector, otherwise `protect` refuses and points to `access set`.
   - A quoted pattern (`'r2/**/*.env'`) is written as a pattern line, as `init --pattern` does. The rule check uses the pattern's directory part, up to the first wildcard.
   - Tracked files are staged through the clean filter. A file already in git as plain text gets today's note: "change that secret once the encrypted file is committed".
 - **`unprotect`** is today's `remove`, with the same semantics: by default the file stays a sops file in git and becomes ciphertext in the clone; `--plain --yes` stages the plain text. It doesn't touch `.sops.yaml`, because the rule may serve other files. When no protected file is left under a rule's directory, a note says so.
@@ -87,7 +90,9 @@ Every command that changes which keys a file is encrypted for re-encrypts that f
   - the number of other keys;
   - the number of protected files under the rule.
   - `-o json` works as today.
-- **`access set <dir> --for <env>[/<stack>][,…]`** replaces the rule for that directory, or adds one as `rule add` does today: placed before the first rule it overlaps, keeping the recovery keys.
+- **`access set <dir> --for <env>[/<stack>][,…]`** changes the keys of the rule for that directory, or adds one as `rule add` does today: placed before the first rule it overlaps, keeping the recovery keys.
+  - On an existing rule it rewrites only the `age` line. Everything else in the rule stays as written: `encrypted_regex` and the other selectors, `mac_only_encrypted`, comments.
+  - `--encrypted-regex <regex>` sets the rule's `encrypted_regex` (point 6a); `--encrypted-regex ''` removes it, so the whole file is encrypted again.
   - It then re-encrypts and stages the decrypted files the rule covers (point 1).
   - `--recovery` is accepted until step 3.
 - **`access remove <dir>`** is today's `rule remove`. It also re-encrypts the files that fall to the next matching rule. If no rule is left for them, it refuses, because they couldn't be encrypted any more.
@@ -99,16 +104,25 @@ Every command that changes which keys a file is encrypted for re-encrypts that f
 
 1. **Line endings**: what `fix-eol` does today (`eol=lf` on the forest lines, CRLF ciphertext staged without CR, files reread).
 2. **Rotated keys**: when a rule's key belongs to an environment or stack that has a newer key, the newer one replaces it in the rule. Older keys still decrypt (an `AgeKey` stays until deleted), but new files should use the newest. Keys that belong to no environment or stack aren't touched.
-3. **Stale files**: each decrypted file whose recipients in git differ from its rule's is re-encrypted and staged. `--all` re-encrypts every decrypted file, which is today's `updatekeys`, for example to get a new data key after someone lost access. Files this clone can't decrypt are listed.
+3. **Stale files**: each decrypted file that is out of date (point 6a: its recipients or its selectors differ from its rule's) is re-encrypted and staged. `--all` re-encrypts every decrypted file, which is today's `updatekeys`, for example to get a new data key after someone lost access. Files this clone can't decrypt are listed.
 4. **Report only**: rules that disagree with the lookup of point 2, for example when a stack got its own key after the rule was written. These are access decisions, so `sync` prints the `access set` command instead of running it.
 
 `sync --check` changes nothing and exits non-zero if anything would change, for CI next to `secrets check`.
+
+### 6a. Partly encrypted files
+
+A rule may encrypt only some values (`encrypted_regex`, `unencrypted_regex`, `encrypted_suffix`, `unencrypted_suffix`, `encrypted_comment_regex`, `unencrypted_comment_regex`, `mac_only_encrypted`). The filter already honours them: the aggregator's encryption takes these parameters from the matching rule (ADR-0010 point 7). The commands keep that working:
+
+1. **Rules are edited, not replaced.** `SopsConfigFile` keeps every line of a rule it doesn't change, so `access set`, `sync` (rotated keys) and the alias `rule add` change only `age`.
+2. **`--encrypted-regex <regex>`** on `init`, `protect` and `access set` writes `encrypted_regex` into a rule they create or change, as the most common selector. The other selectors are written by hand; the commands keep them.
+3. **Out of date means keys or selectors.** A file in git is out of date when its age recipients differ from its rule's, or when the selectors in its own `sops` metadata differ from the rule's. Only the parameters above are compared, by value; a missing one equals its sops default. `sync` re-encrypts such a file, `status` shows *UP TO DATE* `no` with the reason (`keys` or `selectors`), and `sync --check` fails on it.
+4. **`status`** marks a partly encrypted file as `partial` next to its recipients, as the panel does.
 
 ### 7. `status` and `check`
 
 - **`status`** gains two columns:
   - *READABLE BY*: environments and stacks by name, plus `+N other keys`;
-  - *UP TO DATE*: whether the recipients in git equal the rule's, so `no` means "run `forest secrets sync`".
+  - *UP TO DATE*: whether the recipients and the selectors in git equal the rule's (point 6a), so `no` means "run `forest secrets sync`".
   - It also notes sops files that aren't under the filter ("run `forest secrets init`").
 - **`check`** is unchanged: it's the pre-commit hook and the CI gate for plain text and CRLF.
 
@@ -155,4 +169,4 @@ Until then, `--recovery` and today's "keys every rule has" guess stay, only in `
 - **Docs:** ADR-0010 point 10 and ADR-0012 point 3.4 get an amendment pointing here, and `docs/design/secrets.md` and the CLI help are updated.
 - **Tests:**
   - `tests/Cli` for parsing, the alias notes, URL matching and the rule placement;
-  - `CliEndToEndTests` for `init` with discovered stacks, `protect` adding a rule, `access set` re-encrypting, and `sync` after a key rotation, against the in-memory aggregator with real sops where installed.
+  - `CliEndToEndTests` for `init` with discovered stacks, `protect` adding a rule, `access set` re-encrypting, `sync` after a key rotation and after a change of `encrypted_regex`, and `access set` keeping a rule's selectors, against the in-memory aggregator with real sops where installed.

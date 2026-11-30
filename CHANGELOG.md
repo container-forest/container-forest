@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.13.0](https://github.com/container-forest/container-forest/compare/v0.12.1...v0.13.0) (2026-11-30)
+
+
+### ⚠ BREAKING CHANGES
+
+* **cli:** forest secrets add, remove, adopt, updatekeys, fix-eol and rule list|add|remove are now protect, unprotect, init, sync --all, sync and access list|set|remove. The old names stay as hidden aliases with a note for one minor release.
+
+### Features
+
+* **api:** repositoryUrl on the stack response (ADR-0021) ([aa9a1c6](https://github.com/container-forest/container-forest/commit/aa9a1c6b7f47afd58f609c936f4db377127bbae0))
+* **cli:** rework forest secrets commands (ADR-0021) ([7c24286](https://github.com/container-forest/container-forest/commit/7c24286cfc8e7e653ae2bc0e2bcaeced241afb1b))
+* **cli:** secrets check catches a secret file taken out of the filter by hand; sync skips files without a rule ([430e172](https://github.com/container-forest/container-forest/commit/430e17219ce3fd392bda65d62a749040ad0bdc64))
+* reveal, download and edit a stack's secrets in the panel (ADR-0020) ([070a5b0](https://github.com/container-forest/container-forest/commit/070a5b0f4d2e0c17a6fc701572621e7e7fb1383d))
+* secrets in the panel (ADR-0020) ([ac6d4ab](https://github.com/container-forest/container-forest/commit/ac6d4ab062e9fb81109d82b620cfebe7cb083e00))
+
+
+### Bug Fixes
+
+* mask and edit binary-format sops files in the panel ([9af04c5](https://github.com/container-forest/container-forest/commit/9af04c5fdfec4f32bd71e0163ad6f188e80732e7))
+* mask and edit binary-format sops files in the panel ([3c2976b](https://github.com/container-forest/container-forest/commit/3c2976bf500cff29d57eb23bef4fe14494eef59d))
+* **web:** mask encrypted values in the secret edit review ([724cb29](https://github.com/container-forest/container-forest/commit/724cb29f4e0918bde3d07e78c705581f051116bd))
+
 ## [0.12.1](https://github.com/container-forest/container-forest/compare/v0.12.0...v0.12.1) (2026-11-28)
 
 

@@ -319,6 +319,92 @@ public sealed class SecretsCommandsTests : IDisposable
     }
 
     [Fact]
+    public async Task Check_fails_on_a_secret_file_whose_filter_line_was_removed_by_hand()
+    {
+        Write(".gitattributes", "/app/.env filter=forest diff=forest eol=lf\n");
+        Write("app/.env", System.Text.Encoding.UTF8.GetString(FakeSops.Wrap("TOKEN=x")));
+        Git("add", "-A");
+        Git("commit", "-qm", "secret");
+        Write(".gitattributes", "");
+        Write("app/.env", "TOKEN=x\n");
+        Git("add", "-A");
+
+        var (code, _, error) = await RunAsync("secrets", "check", "--staged");
+
+        Assert.Equal(ExitCodes.Failed, code);
+        Assert.Contains("app/.env was a sops file and is plain text now", error, StringComparison.Ordinal);
+        Assert.Contains("unprotect --plain --yes", error, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Check_lets_a_former_secret_through_when_attributes_unset_the_filter_and_since_finds_a_committed_one()
+    {
+        Write(".gitattributes", "/app/.env filter=forest diff=forest eol=lf\n/db/.env filter=forest diff=forest eol=lf\n");
+        Write("app/.env", System.Text.Encoding.UTF8.GetString(FakeSops.Wrap("LOG_LEVEL=debug")));
+        Write("db/.env", System.Text.Encoding.UTF8.GetString(FakeSops.Wrap("TOKEN=x")));
+        Git("add", "-A");
+        Git("commit", "-qm", "secrets");
+        Write(".gitattributes", "/app/.env -filter -diff\n");
+        Write("app/.env", "LOG_LEVEL=debug\n");
+        Write("db/.env", "TOKEN=x\n");
+        Git("add", "-A");
+        Git("commit", "-qm", "leak");
+
+        var (head, _, _) = await RunAsync("secrets", "check");
+        var (since, _, error) = await RunAsync("secrets", "check", "--since", "HEAD~1");
+
+        Assert.Equal(ExitCodes.Ok, head);
+        Assert.Equal(ExitCodes.Failed, since);
+        Assert.Contains("db/.env was a sops file", error, StringComparison.Ordinal);
+        Assert.DoesNotContain("app/.env was", error, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Unprotect_plain_says_so_in_attributes()
+    {
+        Write(".gitattributes", "/app/.env filter=forest diff=forest eol=lf\n");
+        Write("app/.env", "LOG_LEVEL=debug\n");
+
+        var (code, _, error) = await RunAsync("secrets", "unprotect", "app/.env", "--plain", "--yes");
+
+        Assert.True(code == ExitCodes.Ok, error);
+        Assert.EndsWith("/app/.env -filter -diff\n", Read(".gitattributes"), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Sync_skips_a_file_no_rule_covers_instead_of_failing_git_add()
+    {
+        Write(".sops.yaml", "creation_rules:\n  - path_regex: '^r2/'\n    age: age1r2\n");
+        Write(".gitattributes", "*.env filter=forest diff=forest eol=lf\n");
+        Write("l1/app.env", System.Text.Encoding.UTF8.GetString(FakeSops.Wrap("TOKEN=x")));
+        Git("add", "-A");
+        Git("commit", "-qm", "secrets");
+        Git("config", "filter.forest.process", "forest-that-is-not-there git filter-process");
+        Git("config", "filter.forest.required", "true");
+        Write("l1/app.env", "TOKEN=x\n");
+
+        var (code, _, error) = await RunAsync("secrets", "sync");
+        var (check, _, _) = await RunAsync("secrets", "sync", "--check");
+
+        Assert.True(code == ExitCodes.Ok, error);
+        Assert.Contains("l1/app.env matches no rule in .sops.yaml", error, StringComparison.Ordinal);
+        Assert.Equal(ExitCodes.Failed, check);
+    }
+
+    [Fact]
+    public async Task Sync_fixes_line_endings_with_a_sops_yaml_it_cannot_read()
+    {
+        Write(".sops.yaml", "creation_rules: [{age: age1x}]\n");
+        Write(".gitattributes", "*.env filter=forest diff=forest\n");
+
+        var (code, _, error) = await RunAsync("secrets", "sync");
+
+        Assert.True(code == ExitCodes.Ok, error);
+        Assert.Equal("*.env filter=forest diff=forest eol=lf\n", Read(".gitattributes"));
+        Assert.Contains("not checked against it", error, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Plain_refuses_a_file_that_is_not_decrypted_here()
     {
         Write(".gitattributes", "*.env filter=forest diff=forest\n");

@@ -139,7 +139,12 @@ A rule may encrypt only some values (`encrypted_regex`, `unencrypted_regex`, `en
   - *READABLE BY*: environments and stacks by name, plus `+N other keys`;
   - *UP TO DATE*: whether the recipients and the selectors in git equal the rule's (point 6a), so `no` means "run `forest secrets sync`".
   - It also notes sops files that aren't under the filter ("run `forest secrets init`").
-- **`check`** is unchanged: it's the pre-commit hook and the CI gate for plain text and CRLF.
+- **`check`** stays the pre-commit hook and the CI gate for plain text and CRLF, and also catches a secret file taken out of the filter by hand. Editing `.gitattributes` can't be forbidden (it's a text file anyone with push access can change), so `check` makes an accidental removal fail and lets a deliberate one through:
+  - it fails when a file that was a sops file at a base commit is plain text in the index while its `filter` attribute is *unspecified* (its line was deleted, so git no longer runs the filter and the decrypted text would be committed as it is);
+  - an explicit `-filter` (*unset*) is a decision: `unprotect --plain --yes` now always writes `/<file> -filter -diff`, even when it only removes its own line;
+  - the base is `HEAD` (the hook), or `--since <commit>` in CI (the base branch, e.g. `forest secrets check --since origin/main`), since in CI the index equals `HEAD`. The hook can be skipped with `--no-verify`; CI is the real gate.
+  - The aggregator doesn't check this at deployment: the secret is already in the history by then, and a refusal would also block a deliberate `unprotect --plain`.
+- **`sync`** leaves out files that no rule covers (re-encrypting them would make `git add` fail) and names them with the command to add a rule; `--check` still fails on them. A `.sops.yaml` the CLI can't read stops only the key and rule checks; line endings are still fixed.
 
 ### 8. Old names
 

@@ -66,6 +66,24 @@ internal sealed class GitWorkTree
     public IReadOnlyList<string> StagedFiles() =>
         Split0(Run(Root, ["diff", "--cached", "--name-only", "--diff-filter=ACMR", "-z"]));
 
+    /// <summary>Files added, copied, modified or renamed in the index since a commit.</summary>
+    public IReadOnlyList<string> StagedSince(string commit) =>
+        Split0(Run(Root, ["diff", "--cached", "--name-only", "--diff-filter=ACMR", "-z", commit, "--"]));
+
+    /// <summary>The commit a revision names; null when it names none (HEAD before the first commit).</summary>
+    public string? Commit(string revision)
+    {
+        var result = RunRaw(Root, ["rev-parse", "--verify", "--quiet", "--end-of-options", revision + "^{commit}"], null);
+        return result.ExitCode == 0 ? Text(result.Stdout).Trim() : null;
+    }
+
+    /// <summary>The file as a commit holds it; null when the commit has no such file.</summary>
+    public byte[]? BlobAt(string commit, string path)
+    {
+        var result = RunRaw(Root, ["cat-file", "blob", $"{commit}:{path}"], null);
+        return result.ExitCode == 0 ? result.Stdout : null;
+    }
+
     /// <summary>Of the given files, those .gitattributes puts under the forest filter (as the index has the attributes).</summary>
     public IReadOnlyList<string> Filtered(IReadOnlyList<string> paths) =>
         Attribute(paths, "filter").Where(a => a.Value == FilterDriver).Select(a => a.Path).ToList();

@@ -125,8 +125,12 @@ internal static class SecretsFiles
     /// for a file a pattern covers, adds a line that unsets the filter for it. Puts .gitattributes back when a file is
     /// still under the filter afterwards (a .gitattributes deeper in the tree sets it).
     /// </summary>
+    /// <param name="explicitly">
+    /// Write the unsetting line for every file, not only for those a pattern covers: the file goes into git as plain
+    /// text, and 'secrets check' lets a former sops file through only when .gitattributes says so (ADR-0021 point 7).
+    /// </param>
     /// <exception cref="CliException">A file is still under the filter.</exception>
-    public static void RemoveAttributes(GitWorkTree tree, IReadOnlyList<string> paths, string comment)
+    public static void RemoveAttributes(GitWorkTree tree, IReadOnlyList<string> paths, string comment, bool explicitly = false)
     {
         var path = Path.Combine(tree.Root, Attributes);
         var original = File.Exists(path) ? File.ReadAllText(path) : "";
@@ -145,7 +149,7 @@ internal static class SecretsFiles
         }
 
         File.WriteAllText(path, text.ToString());
-        var covered = tree.Filtered(paths);
+        var covered = explicitly ? paths : tree.Filtered(paths);
         if (covered.Count > 0)
         {
             text.Append("# ").Append(comment).Append('\n');
@@ -578,7 +582,7 @@ internal sealed class SecretsUnprotectCommand(string name = "unprotect")
             }
         }
 
-        SecretsFiles.RemoveAttributes(tree, paths, "Taken out from under the filter by 'forest secrets unprotect' (ADR-0021).");
+        SecretsFiles.RemoveAttributes(tree, paths, "Taken out from under the filter by 'forest secrets unprotect' (ADR-0021).", explicitly: asPlain);
         var cache = FilterCache.Open(tree.GitDirectory);
         cache.Forget(paths);
         cache.Save();
@@ -634,15 +638,26 @@ internal sealed class SecretsUnprotectCommand(string name = "unprotect")
 
 /// <summary>
 /// <c>forest secrets check</c>: fails when a file under the filter is in plain text in the index, i.e. would be
-/// committed or was committed without the filter. The pre-commit hook runs it with <c>--staged</c>; CI without it.
+/// committed or was committed without the filter, and when a file that was a sops file at a base commit is plain text
+/// now while .gitattributes does not say it is no secret any more (its filter line removed by hand, ADR-0021 point 7).
+/// The pre-commit hook runs it with <c>--staged</c>; CI with <c>--since</c> the base branch.
 /// </summary>
-internal sealed class SecretsCheckCommand() : ForestCommand("check", "Fail if a file under filter=forest is not encrypted in git (for hooks and CI).")
+internal sealed class SecretsCheckCommand() : ForestCommand("check", "Fail if a secret file would be or is in git in plain text (for hooks and CI).")
 {
     private readonly Option<bool> staged = new("--staged") { Description = "Only the files staged for the next commit." };
 
+    private readonly Option<string> since = new("--since")
+    {
+        Description = "The commit to compare with for secret files taken out of the filter by hand, e.g. origin/main in CI. Default: HEAD.",
+    };
+
     public override bool NeedsConnection => false;
 
-    protected override void Configure(Command command) => command.Add(staged);
+    protected override void Configure(Command command)
+    {
+        command.Add(staged);
+        command.Add(since);
+    }
 
     protected override Task<int> ExecuteAsync(CommandContext context)
     {
@@ -651,11 +666,17 @@ internal sealed class SecretsCheckCommand() : ForestCommand("check", "Fail if a 
         var blobs = filtered.ToDictionary(p => p, tree.IndexBlob, StringComparer.Ordinal);
         var plain = filtered.Where(p => !SopsFiles.IsEncrypted(p, blobs[p])).ToList();
         var crlf = filtered.Except(plain).Where(p => SopsFiles.HasCrLf(blobs[p])).ToList();
+        var dropped = DroppedFromFilter(tree, context.Value(since));
         SecretsFiles.NoteLineEndings(tree, filtered, context.Output);
-        if (plain.Count == 0 && crlf.Count == 0)
+        if (plain.Count == 0 && crlf.Count == 0 && dropped.Count == 0)
         {
             context.Output.Done($"{filtered.Count} secret file(s) checked: all encrypted.");
             return Task.FromResult(ExitCodes.Ok);
+        }
+
+        foreach (var path in dropped)
+        {
+            context.Output.Note($"forest: {path} was a sops file and is plain text now, but .gitattributes does not say it is no secret any more.");
         }
 
         foreach (var path in plain)
@@ -681,7 +702,32 @@ internal sealed class SecretsCheckCommand() : ForestCommand("check", "Fail if a 
             problems.Add($"{crlf.Count} secret file(s) with CRLF line endings. Run 'forest secrets sync' and commit.");
         }
 
+        if (dropped.Count > 0)
+        {
+            problems.Add(
+                $"{dropped.Count} secret file(s) taken out of the filter by hand while decrypted. Put their .gitattributes line back and " +
+                "unstage them; for a file that is no secret any more, then run 'forest secrets unprotect --plain --yes <file>'.");
+        }
+
         throw new CliException(string.Join(' ', problems));
+    }
+
+    // Files outside the filter whose filter attribute is merely unspecified (an explicit -filter is a decision: what
+    // 'unprotect --plain' writes), that are plain text in the index and were sops files at the base commit.
+    private static IReadOnlyList<string> DroppedFromFilter(GitWorkTree tree, string? since)
+    {
+        var commit = tree.Commit(since ?? "HEAD");
+        if (commit is null)
+        {
+            return since is null ? [] : throw new CliException($"--since {since}: no such commit here.", ExitCodes.Usage);
+        }
+
+        var changed = tree.StagedSince(commit);
+        return tree.Attribute(changed, "filter")
+            .Where(a => a.Value == "unspecified")
+            .Select(a => a.Path)
+            .Where(p => tree.BlobAt(commit, p) is { } before && SopsFiles.IsEncrypted(p, before) && !SopsFiles.IsEncrypted(p, tree.IndexBlob(p)))
+            .ToList();
     }
 }
 

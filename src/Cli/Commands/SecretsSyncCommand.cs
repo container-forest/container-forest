@@ -41,7 +41,7 @@ internal sealed class SecretsSyncCommand(string name = "sync", bool everyFile = 
 
         var (lines, crlf) = LineEndings(tree, filtered, dryRun, context);
 
-        SopsConfigFile? config = File.Exists(SopsConfigEditing.PathIn(tree)) ? SopsConfigEditing.Load(tree) : null;
+        var config = LoadConfig(tree, context);
         AggregatorKeys? keys = context.HasConnection ? await AggregatorKeys.LoadAsync(context) : null;
         var rotated = config is not null && keys is not null ? Rotate(config, keys, context) : 0;
         if (rotated > 0 && !dryRun)
@@ -54,8 +54,12 @@ internal sealed class SecretsSyncCommand(string name = "sync", bool everyFile = 
             : requested.Select(p => (Path: p, Reason: SecretsRules.Staleness(config, p, tree.IndexBlob(p)))).Where(f => f.Reason is not null).ToList();
         foreach (var (path, reason) in stale)
         {
-            context.Output.Note($"{path} is not up to date with its rule ({reason}).");
+            context.Output.Note(reason == NoRule
+                ? $"{path} matches no rule in .sops.yaml, so it cannot be encrypted: 'forest secrets access set <directory> --for <environment>[/<stack>]'."
+                : $"{path} is not up to date with its rule ({reason}).");
         }
+
+        var unencryptable = stale.Where(f => f.Reason == NoRule).Select(f => f.Path).ToHashSet(StringComparer.Ordinal);
 
         var disagreements = config is not null && keys is not null
             ? SecretsRules.NoteDisagreements(config, keys.StackDirectories(tree, context.Output.Note), keys, context.Output)
@@ -77,7 +81,8 @@ internal sealed class SecretsSyncCommand(string name = "sync", bool everyFile = 
             throw new CliException($"{changes} change(s) needed: run 'forest secrets sync' and commit.");
         }
 
-        var targets = context.Value(all) || everyFile ? requested : stale.Select(f => f.Path).ToList();
+        // A file without a rule would make the clean filter, and so the whole 'git add', fail.
+        var targets = (context.Value(all) || everyFile ? requested : stale.Select(f => f.Path)).Where(p => !unencryptable.Contains(p)).ToList();
         var (done, skipped) = Reencryption.Run(tree, targets);
         Reencryption.NoteSkipped(tree, skipped, context.Output);
         context.Output.Done(
@@ -89,6 +94,27 @@ internal sealed class SecretsSyncCommand(string name = "sync", bool everyFile = 
         }
 
         return ExitCodes.Ok;
+    }
+
+    private const string NoRule = "no rule";
+
+    // A .sops.yaml the CLI cannot read stops only the rule checks: line endings need no rules.
+    private static SopsConfigFile? LoadConfig(GitWorkTree tree, CommandContext context)
+    {
+        if (!File.Exists(SopsConfigEditing.PathIn(tree)))
+        {
+            return null;
+        }
+
+        try
+        {
+            return SopsConfigEditing.Load(tree);
+        }
+        catch (CliException exception)
+        {
+            context.Output.Note($"{exception.Message} Keys and files are not checked against it.");
+            return null;
+        }
     }
 
     // What 'fix-eol' did: eol=lf on the forest lines of the root .gitattributes (git otherwise converts the ciphertext

@@ -73,7 +73,7 @@ The server shows up online in the panel within seconds. The token is needed only
 Things to know about the agent's compose file:
 
 - **Directories are mounted at the same path** on the host and in the container (`/opt/container-forest`, `/run/container-forest`): `docker compose` inside the agent talks to the host's daemon, which resolves bind mounts on the host.
-- **It mounts the Docker socket, so the agent is effectively root on the host.** That's what lets it run your stacks. The aggregator can only send it a fixed set of typed commands, never a shell command ([security invariants](security-invariants.md)).
+- **It mounts the Docker socket, so the agent is effectively root on the host.** That's what lets it run your stacks. The aggregator can only send it a fixed set of typed commands, never a shell command on the host ([security invariants](security-invariants.md)). The one command with a user's arguments is exec inside a running container, for Editors (ADR-0022); set `CF_AGENT__EXEC__ENABLED: "false"` to turn it off on this host.
 - **The host root is mounted read-only** at `/host` so that compose policies can check bind-mount sources for symbolic links.
 - **Unmanaged stacks.** To let the panel pull, start, restart and stop compose projects you run by hand (say, in `/srv/docker`), uncomment `CF_AGENT__UNMANAGEDSTACKROOTS__0` and the matching volume. See [design/unmanaged-stacks.md](design/unmanaged-stacks.md).
 - **The agent can't be stopped from the panel**, only started: that would cut the server off. The same goes for the aggregator and panel containers.

@@ -2034,6 +2034,8 @@ const en = {
       ContainerStopped: "Stopped container",
       ContainerRestarted: "Restarted container",
       ContainerRemoved: "Removed container",
+      ContainerExecStarted: "Opened a terminal in container",
+      ContainerExecEnded: "Closed a terminal in container",
       UnmanagedStackStarted: "Brought unmanaged stack up",
       UnmanagedStackPulled: "Pulled unmanaged stack",
       UnmanagedStackRestarted: "Restarted unmanaged stack",

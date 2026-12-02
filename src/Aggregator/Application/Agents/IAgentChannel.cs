@@ -99,6 +99,17 @@ public interface IAgentChannel
     /// <returns>Oldest first, at most <see cref="ContainerLogQuery.TailLines"/> lines.</returns>
     Task<IReadOnlyList<ContainerLogLine>> ReadContainerLogsAsync(
         EnvironmentId environmentId, string containerId, ContainerLogQuery query, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Starts a terminal session in a container (ADR-0022) and returns once the agent has started it and opened its
+    /// Terminal call. Disposing the session ends it on the agent.
+    /// </summary>
+    /// <param name="containerId">The container's full id.</param>
+    /// <exception cref="AgentCommandFailedException">
+    /// With <see cref="AgentErrorKind.Unsupported"/> for an agent too old for terminals or with exec turned off.
+    /// </exception>
+    Task<ITerminalSession> OpenTerminalAsync(
+        EnvironmentId environmentId, string containerId, TerminalRequest request, CancellationToken cancellationToken);
 }
 
 /// <summary>Everything the agent needs to deploy one stack. It may hold decrypted secrets, so it is never logged.</summary>

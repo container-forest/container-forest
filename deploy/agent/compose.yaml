@@ -23,6 +23,8 @@ services:
       # Unmanaged stacks (ADR-0016): compose projects you run by hand, e.g. in /srv/docker, which the panel may then
       # pull, bring up, restart and take down. Uncomment together with the matching volume below.
       # CF_AGENT__UNMANAGEDSTACKROOTS__0: /srv/docker
+      # Exec in containers for Editors (ADR-0022); "false" turns it off on this host.
+      # CF_AGENT__EXEC__ENABLED: "false"
     # The same paths on the host and in the container: compose runs through the host's daemon,
     # which resolves the stacks' bind mounts on the host. The agent opens no ports.
     volumes:

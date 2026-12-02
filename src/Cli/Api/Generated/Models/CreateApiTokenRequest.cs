@@ -22,6 +22,8 @@ namespace ContainerForest.Cli.Api.Generated.Models
 #else
         public List<Guid?> EnvironmentIds { get; set; }
 #endif
+        /// <summary>The exec property</summary>
+        public bool? Exec { get; set; }
         /// <summary>The expiresAt property</summary>
         public DateTimeOffset? ExpiresAt { get; set; }
         /// <summary>The name property</summary>
@@ -42,6 +44,7 @@ namespace ContainerForest.Cli.Api.Generated.Models
         public CreateApiTokenRequest()
         {
             AdditionalData = new Dictionary<string, object>();
+            Exec = false;
             Secrets = false;
         }
         /// <summary>
@@ -63,6 +66,7 @@ namespace ContainerForest.Cli.Api.Generated.Models
             return new Dictionary<string, Action<IParseNode>>
             {
                 { "environmentIds", n => { EnvironmentIds = n.GetCollectionOfPrimitiveValues<Guid?>()?.AsList(); } },
+                { "exec", n => { Exec = n.GetBoolValue(); } },
                 { "expiresAt", n => { ExpiresAt = n.GetDateTimeOffsetValue(); } },
                 { "name", n => { Name = n.GetStringValue(); } },
                 { "readOnly", n => { ReadOnly = n.GetBoolValue(); } },
@@ -77,6 +81,7 @@ namespace ContainerForest.Cli.Api.Generated.Models
         {
             if(ReferenceEquals(writer, null)) throw new ArgumentNullException(nameof(writer));
             writer.WriteCollectionOfPrimitiveValues<Guid?>("environmentIds", EnvironmentIds);
+            writer.WriteBoolValue("exec", Exec);
             writer.WriteDateTimeOffsetValue("expiresAt", ExpiresAt);
             writer.WriteStringValue("name", Name);
             writer.WriteBoolValue("readOnly", ReadOnly);

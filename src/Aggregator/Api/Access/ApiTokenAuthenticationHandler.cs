@@ -69,6 +69,7 @@ internal static class ApiTokenClaims
     public const string Restricted = "cf:restricted";
     public const string Environment = "cf:environment";
     public const string Secrets = "cf:secrets";
+    public const string Exec = "cf:exec";
 
     public static IEnumerable<Claim> For(ApiToken token)
     {
@@ -82,6 +83,11 @@ internal static class ApiTokenClaims
         if (token.CanDecryptSecrets)
         {
             yield return new Claim(Secrets, "true");
+        }
+
+        if (token.CanExec)
+        {
+            yield return new Claim(Exec, "true");
         }
 
         if (token.IsRestricted)
@@ -110,6 +116,6 @@ internal static class ApiTokenClaims
         var environments = principal.HasClaim(Restricted, "true")
             ? principal.FindAll(Environment).Select(c => EnvironmentId.From(Guid.Parse(c.Value)))
             : null;
-        return new AccessScope(environments, IsReadOnly(principal), principal.HasClaim(Secrets, "true"));
+        return new AccessScope(environments, IsReadOnly(principal), principal.HasClaim(Secrets, "true"), principal.HasClaim(Exec, "true"));
     }
 }

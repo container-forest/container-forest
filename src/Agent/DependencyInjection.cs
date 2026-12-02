@@ -7,6 +7,7 @@ using ContainerForest.Agent.Enrollment;
 using ContainerForest.Agent.Metrics;
 using ContainerForest.Agent.Platform;
 using ContainerForest.Agent.Stacks;
+using ContainerForest.Agent.Terminals;
 
 namespace ContainerForest.Agent;
 
@@ -50,6 +51,9 @@ public static class DependencyInjection
         services.AddSingleton<UnmanagedStackFinder>();
         services.AddSingleton<IAgentCommandHandler, ListUnmanagedStacksHandler>();
         services.AddSingleton<IAgentCommandHandler, ControlUnmanagedStackHandler>();
+        services.AddSingleton<TerminalConnector>();
+        services.AddSingleton<ITerminalLink>(sp => sp.GetRequiredService<TerminalConnector>());
+        services.AddSingleton<IAgentCommandHandler, OpenTerminalHandler>();
         services.AddSingleton<CommandDispatcher>();
 
         services.AddSingleton<CredentialStore>();

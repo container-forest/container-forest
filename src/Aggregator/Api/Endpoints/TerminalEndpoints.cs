@@ -1,0 +1,268 @@
+using System.Buffers.Binary;
+using System.Net.WebSockets;
+using System.Text;
+using ContainerForest.Aggregator.Application.Access;
+using ContainerForest.Aggregator.Application.Agents;
+using ContainerForest.Aggregator.Application.Containers;
+using ContainerForest.Aggregator.Domain.Common;
+
+namespace ContainerForest.Aggregator.Api.Endpoints;
+
+// Terminals in containers (ADR-0022), a WebSocket each, so they are not in the OpenAPI document:
+//
+//   GET /api/environments/{id}/containers/{container}/exec?command=sh&command=-l&tty=true&stdin=true&user=&workdir=&cols=&rows=
+//
+// Every check (role, token right, system container, state, limits) happens before the upgrade, so a refusal is an
+// ordinary problem response. Frames are binary: one type byte, then the payload.
+//   client -> server: 0 input (bytes), 1 resize (cols, rows: big-endian uint16 each), 2 end of input
+//   server -> client: 0 stdout, 1 stderr, 3 exit (big-endian int32; absent when Docker could not tell), 4 error (UTF-8 text)
+// A text frame or a frame over 64 KB closes the socket. The server closes it when the process exits, after
+// Terminals:IdleTimeout without input or output, after Terminals:MaxLength, and when the agent goes away.
+internal static class TerminalEndpoints
+{
+    public const int MaxFrameBytes = 64 * 1024;
+
+    public const byte InputFrame = 0;
+    public const byte ResizeFrame = 1;
+    public const byte EndOfInputFrame = 2;
+    public const byte StdoutFrame = 0;
+    public const byte StderrFrame = 1;
+    public const byte ExitFrame = 3;
+    public const byte ErrorFrame = 4;
+
+    public static IEndpointRouteBuilder MapTerminalEndpoints(this IEndpointRouteBuilder app)
+    {
+        app.MapGet("/api/environments/{id:guid}/containers/{containerId}/exec", ExecAsync)
+            .WithName("ExecInContainer")
+            .ExcludeFromDescription();
+        return app;
+    }
+
+    private static async Task ExecAsync(
+        Guid id,
+        string containerId,
+        HttpContext http,
+        TerminalService terminals,
+        TerminalOptions options,
+        TimeProvider time,
+        ILoggerFactory loggers)
+    {
+        // A browser sends the session cookie with a WebSocket from any site: only the panel's own origin may open one.
+        if (http.Request.Headers.Origin is [{ } origin] && !IsOwnOrigin(origin, http.Request))
+        {
+            throw new AccessDeniedException("A terminal can only be opened from the panel's own site.");
+        }
+
+        if (!http.WebSockets.IsWebSocketRequest)
+        {
+            throw new DomainValidationException("A terminal is opened with a WebSocket request.");
+        }
+
+        var query = http.Request.Query;
+        var request = new ExecRequest(
+            [.. query["command"].Where(a => a is not null).Select(a => a!)],
+            Flag(query["tty"], true),
+            Flag(query["stdin"], true),
+            query["user"].FirstOrDefault(),
+            query["workdir"].FirstOrDefault(),
+            Number(query["cols"]),
+            Number(query["rows"]));
+
+        var terminal = await terminals.OpenExecAsync(EnvironmentId.From(id), containerId, request, http.RequestAborted);
+        var (exitCode, reason) = (default(int?), "connection lost");
+        try
+        {
+            using var socket = await http.WebSockets.AcceptWebSocketAsync();
+            (exitCode, reason) = await new TerminalPump(socket, terminal.Session, options, time).RunAsync(http.RequestAborted);
+        }
+        catch (Exception ex) when (ex is WebSocketException or OperationCanceledException)
+        {
+            loggers.CreateLogger(typeof(TerminalEndpoints)).LogDebug("Terminal in {Container} lost its connection: {Reason}", terminal.ContainerName, ex.Message);
+        }
+        finally
+        {
+            await terminal.EndAsync(exitCode, reason);
+        }
+    }
+
+    private static bool IsOwnOrigin(string origin, HttpRequest request) =>
+        Uri.TryCreate(origin, UriKind.Absolute, out var uri)
+        && string.Equals(uri.Scheme, request.Scheme, StringComparison.OrdinalIgnoreCase)
+        && string.Equals(uri.IsDefaultPort ? uri.Host : $"{uri.Host}:{uri.Port}", request.Host.Value, StringComparison.OrdinalIgnoreCase);
+
+    private static bool Flag(Microsoft.Extensions.Primitives.StringValues value, bool fallback) =>
+        value.Count == 0 ? fallback
+        : bool.TryParse(value[0], out var parsed) ? parsed
+        : throw new DomainValidationException("tty and stdin are true or false.");
+
+    private static int Number(Microsoft.Extensions.Primitives.StringValues value) =>
+        value.Count == 0 ? 0
+        : int.TryParse(value[0], out var parsed) ? parsed
+        : throw new DomainValidationException("cols and rows are whole numbers.");
+
+    /// <summary>Copies frames between a WebSocket and a terminal session until one of them ends.</summary>
+    private sealed class TerminalPump(WebSocket socket, ITerminalSession session, TerminalOptions options, TimeProvider time)
+    {
+        private readonly SemaphoreSlim sendLock = new(1, 1);
+        private readonly CancellationTokenSource idle = new(options.IdleTimeout, time);
+
+        public async Task<(int? ExitCode, string Reason)> RunAsync(CancellationToken requestAborted)
+        {
+            using var lifetime = new CancellationTokenSource(options.MaxLength, time);
+            using var stop = CancellationTokenSource.CreateLinkedTokenSource(requestAborted, lifetime.Token, idle.Token);
+            var output = PumpOutputAsync(stop.Token);
+            var input = PumpInputAsync(stop.Token);
+            await Task.WhenAny(output, input);
+            await stop.CancelAsync();
+
+            var (exited, exitCode) = await Quietly(output);
+            var closedByClient = await Quietly(input);
+            var reason = exited ? "exited"
+                : idle.IsCancellationRequested ? "idle"
+                : lifetime.IsCancellationRequested ? "too long"
+                : closedByClient || requestAborted.IsCancellationRequested ? "closed by the user"
+                : "ended by the agent";
+
+            if (socket.State == WebSocketState.Open)
+            {
+                var message = reason switch
+                {
+                    "idle" => $"The terminal was closed after {options.IdleTimeout.TotalMinutes:0} minutes without input or output.",
+                    "too long" => $"The terminal was closed after {options.MaxLength.TotalHours:0.#} hours.",
+                    "ended by the agent" => "The agent ended the session: it may have disconnected.",
+                    _ => null,
+                };
+                using var closing = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+                try
+                {
+                    if (message is not null)
+                    {
+                        await SendAsync(ErrorFrame, Encoding.UTF8.GetBytes(message), closing.Token);
+                    }
+
+                    await socket.CloseAsync(WebSocketCloseStatus.NormalClosure, reason, closing.Token);
+                }
+                catch (Exception ex) when (ex is WebSocketException or OperationCanceledException)
+                {
+                    // The client is gone already.
+                }
+            }
+
+            idle.Dispose();
+            return (exitCode, reason);
+        }
+
+        /// <returns>Whether the process exited, and its exit code.</returns>
+        private async Task<(bool Exited, int? ExitCode)> PumpOutputAsync(CancellationToken cancellationToken)
+        {
+            await foreach (var terminalEvent in session.ReadAllAsync(cancellationToken))
+            {
+                idle.CancelAfter(options.IdleTimeout);
+                switch (terminalEvent)
+                {
+                    case TerminalOutputEvent output:
+                        await SendAsync(output.IsStderr ? StderrFrame : StdoutFrame, output.Data, cancellationToken);
+                        break;
+                    case TerminalExitEvent exit:
+                        var code = new byte[exit.ExitCode is null ? 0 : 4];
+                        if (exit.ExitCode is { } value)
+                        {
+                            BinaryPrimitives.WriteInt32BigEndian(code, value);
+                        }
+
+                        await SendAsync(ExitFrame, code, cancellationToken);
+                        return (true, exit.ExitCode);
+                }
+            }
+
+            return (false, null);
+        }
+
+        /// <returns>True when the client closed the socket.</returns>
+        private async Task<bool> PumpInputAsync(CancellationToken cancellationToken)
+        {
+            var buffer = new byte[MaxFrameBytes + 1];
+            while (true)
+            {
+                var length = 0;
+                ValueWebSocketReceiveResult received;
+                do
+                {
+                    received = await socket.ReceiveAsync(buffer.AsMemory(length), cancellationToken);
+                    length += received.Count;
+                    if (received.MessageType == WebSocketMessageType.Close)
+                    {
+                        return true;
+                    }
+
+                    if (length > MaxFrameBytes)
+                    {
+                        await socket.CloseAsync(WebSocketCloseStatus.MessageTooBig, "frame too big", cancellationToken);
+                        return true;
+                    }
+                }
+                while (!received.EndOfMessage);
+
+                if (received.MessageType == WebSocketMessageType.Text)
+                {
+                    await socket.CloseAsync(WebSocketCloseStatus.InvalidMessageType, "binary frames only", cancellationToken);
+                    return true;
+                }
+
+                if (length == 0)
+                {
+                    continue;
+                }
+
+                idle.CancelAfter(options.IdleTimeout);
+                var payload = buffer.AsMemory(1, length - 1);
+                switch (buffer[0])
+                {
+                    case InputFrame when payload.Length > 0:
+                        await session.SendInputAsync(payload.ToArray(), cancellationToken);
+                        break;
+                    case ResizeFrame when payload.Length == 4:
+                        var cols = BinaryPrimitives.ReadUInt16BigEndian(payload.Span);
+                        var rows = BinaryPrimitives.ReadUInt16BigEndian(payload.Span[2..]);
+                        if (cols is > 0 and <= TerminalService.MaxSize && rows is > 0 and <= TerminalService.MaxSize)
+                        {
+                            await session.ResizeAsync(cols, rows, cancellationToken);
+                        }
+
+                        break;
+                    case EndOfInputFrame:
+                        await session.CloseInputAsync(cancellationToken);
+                        break;
+                }
+            }
+        }
+
+        private async Task SendAsync(byte type, ReadOnlyMemory<byte> data, CancellationToken cancellationToken)
+        {
+            var frame = new byte[data.Length + 1];
+            frame[0] = type;
+            data.CopyTo(frame.AsMemory(1));
+            await sendLock.WaitAsync(cancellationToken);
+            try
+            {
+                await socket.SendAsync(frame, WebSocketMessageType.Binary, endOfMessage: true, cancellationToken);
+            }
+            finally
+            {
+                sendLock.Release();
+            }
+        }
+
+        private static async Task<T> Quietly<T>(Task<T> task)
+        {
+            try
+            {
+                return await task;
+            }
+            catch
+            {
+                return default!;
+            }
+        }
+    }
+}

@@ -32,7 +32,7 @@ Through `IAuditTrail`:
 - **Users:** every `UserManagementService` action (the action is `UserAccountAction.AuditAction`), creating and revoking API tokens.
 - **Environments:** creation, changes and deletion, enrollment tokens, revoking the agent.
 - **Stacks:** creation, deletion and source changes, the deploy hook, restart and down, manual deployments (panel, bot, CLI), rollbacks (`DeploymentQueued` with "Rollback to …") and releasing a hold (`StackHoldReleased`).
-- **Containers:** start/stop/restart (the `AuditedCommand` decorator around `AuthorizedCommand`, so refusals too).
+- **Containers:** start/stop/restart (the `AuditedCommand` decorator around `AuthorizedCommand`, so refusals too); opening a terminal (`ContainerExecStarted`, refusals too, with the program and the number of its arguments, never the arguments) and its end (`ContainerExecEnded`: how it ended, the exit code, the length). What a terminal shows is never stored.
 - **Secrets:** SOPS decryption for the git filter; revealing a stack's secret file in the panel (`SecretRevealed`, `SecretRevealedUnverified` when its MAC was ignored) and editing one (`SecretEdited`, with the commit and the recipients before and after), always the path and the commit, never the content (ADR-0020).
 - **System:** identity confirmation, settings changes (field names only, no values), manual backups.
 

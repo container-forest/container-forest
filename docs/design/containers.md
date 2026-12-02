@@ -28,6 +28,28 @@ They go only through `ContainerCommandService`:
 
 **Agent responses:** a command's result arrives in `AgentSession.Complete` by `request_id`, progress (`CommandProgress`) in the `onProgress` callback, and log batches (`LogBatch`) in the same request's `onLogs` callback.
 
+## Terminals
+
+Exec in containers (ADR-0022); attach follows. Aggregator paths are relative to `src/Aggregator`.
+
+**Access** (`TerminalService.OpenExecAsync`), checked before anything reaches the agent and audited (`ContainerExecStarted`, refusals too):
+
+- Visibility as for logs: an invisible environment or container is a 404.
+- `Permission.Exec` (Editor) on the container's stack, or on the environment for a container outside managed stacks.
+- An API token needs the exec right (`AccessScope.CanExec`, [auth](auth.md)).
+- No terminal in system containers (the label or a system stack; 409): the aggregator holds the age keys, the agent the Docker socket.
+- A running container (409 otherwise), and a free slot (`TerminalLimiter`: `Terminals:MaxSessionsPerUser`, 5, and `MaxSessionsPerEnvironment`, 20; 409).
+- The audit entry has the program and how many arguments follow it, never the arguments, which may hold a secret. `ContainerTerminal.EndAsync` records `ContainerExecEnded` (how it ended, the exit code, the length) and gives the slot back.
+
+**Aggregator ↔ agent:**
+
+- `GrpcAgentChannel.OpenTerminalAsync` registers a pending session in `TerminalBroker` (an id and 32 random bytes), sends `OpenTerminal` on `Connect` and waits for its result (`TerminalStarted`), then for the agent's `Terminal` call to claim the session (`TerminalClaimTimeout`, 10 s). Giving up forgets the session, so a later call is refused.
+- `AgentGatewayService.Terminal` authenticates the call like `Connect`, reads `TerminalHello` within `HelloTimeout`, and `TerminalBroker.Claim` matches the id, the environment of the credentials (invariant 3) and the secret (constant time); a mismatch is `PermissionDenied` without saying why. The handler then runs `AgentTerminal.RunAsync` for as long as the session lives: output goes into a bounded channel (`AgentTerminal.Capacity`), which slows the agent through gRPC flow control; input is written under a lock. Disposing the session ends the call.
+- **On the agent:** `OpenTerminalHandler` refuses with `ERROR_CODE_UNSUPPORTED` when `Agent:Exec:Enabled` is off (`ExecDisabledException`) and for attach; checks the request (`ContainerIds`, at most 256 arguments of 4096 characters without NUL, the size, a 32-byte secret); creates the exec (`Privileged = false` always, no environment variables from outside), opens the call through `TerminalConnector` (registered by `AgentSessionRunner` for each `Connect` session) and says hello, then starts the exec, so its output always has somewhere to go. `TerminalSession` copies 32 KB pieces up, input, resizes and end of input down, sends `TerminalExit` with the exit code (asked for up to 2 s after the output ends), and hangs up the exec when the aggregator ends the call or the `Connect` session ends. The command and the bytes never reach the agent's log.
+- Docker can't kill an exec: with a TTY the hang-up ends a shell; a process without a TTY that ignores its closed stdin runs until it ends.
+
+**Clients:** `GET /api/environments/{id}/containers/{container}/exec` is a WebSocket (`Api/Endpoints/TerminalEndpoints.cs`, not in the OpenAPI document; the frames are described there). An `Origin` other than the request's own scheme and host is a 403 (a cookie goes with a WebSocket from any site), and a request without the upgrade a 400; refusals come before the upgrade as problem responses. `UseWebSockets` keeps the socket alive every 30 s. The session ends when the process exits (an exit frame, then a normal close), after `Terminals:IdleTimeout` (15 min) without input or output, after `Terminals:MaxLength` (8 h), or when the agent goes away (an error frame first).
+
 ## Container events
 
 **On the agent:** while the session lives, `ContainerEventForwarder` reads Docker's event stream (`IDockerGateway.WatchContainerEventsAsync`: `System.MonitorEventsAsync` filtered by `type=container`, through a `Channel` to keep the order).

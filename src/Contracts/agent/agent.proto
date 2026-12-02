@@ -20,6 +20,13 @@ service AgentGateway {
   // buf:lint:ignore RPC_REQUEST_STANDARD_NAME
   // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
   rpc Connect(stream AgentMessage) returns (stream ControllerMessage);
+
+  // One terminal session (ADR-0022), opened by the agent after an OpenTerminal command on Connect.
+  // Same credentials as Connect. The first message is TerminalHello with the session's id and secret;
+  // the aggregator takes the environment from the credentials, never from the message.
+  // buf:lint:ignore RPC_REQUEST_STANDARD_NAME
+  // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+  rpc Terminal(stream TerminalUp) returns (stream TerminalDown);
 }
 
 message EnrollRequest {
@@ -54,6 +61,7 @@ message ControllerMessage {
     ListUnmanagedStacks   list_unmanaged_stacks   = 20;
     ControlUnmanagedStack control_unmanaged_stack = 21;
     RemoveContainer       remove_container        = 22;
+    OpenTerminal          open_terminal           = 23;
   }
 }
 
@@ -145,6 +153,7 @@ message CommandResult {
     ContainerList containers = 10;
     RenderedStack rendered_stack = 11;
     UnmanagedStackList unmanaged_stacks = 12;
+    TerminalStarted terminal_started = 13;
   }
 }
 
@@ -456,3 +465,83 @@ message VolumeDiskUsage {
   string stack_name = 2;
   uint64 size_bytes = 3;
 }
+
+// Starts a terminal session in a running container (ADR-0022): the agent opens a Terminal call for it, sends
+// TerminalHello, then answers TerminalStarted. Exec runs command inside the container through the Docker exec API,
+// never privileged and never on the host; an agent with Agent:Exec:Enabled off answers ERROR_CODE_UNSUPPORTED, as
+// does an agent without this command. A container that isn't running is ERROR_CODE_COMMAND_FAILED.
+message OpenTerminal {
+  TerminalKind kind = 1;
+  string container_id = 2;
+  repeated string command = 3;   // exec only; required
+  bool tty = 4;
+  bool stdin = 5;                // send TerminalInput to the process
+  string user = 6;               // exec only; empty = the container's user
+  string working_dir = 7;        // exec only; empty = the container's
+  uint32 cols = 8;               // initial size with tty; 0 = Docker's default
+  uint32 rows = 9;
+  string session_id = 10;
+  bytes session_secret = 11;     // echoed in TerminalHello; never logged
+}
+
+enum TerminalKind {
+  TERMINAL_KIND_UNSPECIFIED = 0;
+  TERMINAL_KIND_EXEC = 1;
+  TERMINAL_KIND_ATTACH = 2;
+}
+
+message TerminalStarted {
+  string exec_id = 1;            // exec only
+}
+
+// Agent -> aggregator on a Terminal call.
+message TerminalUp {
+  oneof body {
+    TerminalHello hello = 1;
+    TerminalOutput output = 2;
+    TerminalExit exit = 3;
+  }
+}
+
+message TerminalHello {
+  string session_id = 1;
+  bytes session_secret = 2;
+}
+
+message TerminalOutput {
+  TerminalStream stream = 1;
+  bytes data = 2;
+}
+
+enum TerminalStream {
+  TERMINAL_STREAM_UNSPECIFIED = 0;
+  TERMINAL_STREAM_STDOUT = 1;   // all output with a tty
+  TERMINAL_STREAM_STDERR = 2;
+}
+
+// The process ended; the agent then ends the call. has_exit_code is false when Docker could not tell.
+message TerminalExit {
+  bool has_exit_code = 1;
+  int32 exit_code = 2;
+}
+
+// Aggregator -> agent on a Terminal call. Ending the call ends the session.
+message TerminalDown {
+  oneof body {
+    TerminalInput input = 1;
+    TerminalResize resize = 2;
+    TerminalClose close = 3;
+  }
+}
+
+message TerminalInput {
+  bytes data = 1;
+}
+
+message TerminalResize {
+  uint32 cols = 1;
+  uint32 rows = 2;
+}
+
+// Closes the process's stdin (end of input), not the session.
+message TerminalClose {}

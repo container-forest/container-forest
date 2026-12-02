@@ -2142,6 +2142,8 @@ export interface components {
             expiresAt: null | string;
             /** @default false */
             secrets: boolean;
+            /** @default false */
+            exec: boolean;
         };
         /** @enum {unknown} */
         AuditAction: "SignedIn" | "SignInFailed" | "SignedOut" | "PasswordChanged" | "DiscordLinked" | "DiscordUnlinked" | "TwoFactorEnabled" | "TwoFactorDisabled" | "RecoveryCodesGenerated" | "UserCreated" | "UserRenamed" | "UserDeactivated" | "UserActivated" | "AdminGranted" | "AdminRevoked" | "PasswordReset" | "UserUnlocked" | "TwoFactorReset" | "RoleGranted" | "RoleChanged" | "RoleRevoked" | "ApiTokenCreated" | "ApiTokenRevoked" | "SigningKeyAdded" | "SigningKeyChanged" | "SigningKeyRemoved" | "EnvironmentCreated" | "EnvironmentUpdated" | "ComposePolicyChanged" | "EnvironmentRemoved" | "EnrollmentTokenIssued" | "AgentRevoked" | "StackCreated" | "StackRemoved" | "StackSourceChanged" | "DeployHookCreated" | "DeployHookRemoved" | "StackRestarted" | "StackTakenDown" | "StackEndorsementChanged" | "StackPolicyAllowancesChanged" | "StackPolicyUnrestrictedChanged" | "StackHoldReleased" | "ImagePolicyAdded" | "ImagePolicyChanged" | "ImagePolicyRemoved" | "ImagePinned" | "ImageUnpinned" | "ImageHookCreated" | "ImageHookRemoved" | "UnmanagedStackStarted" | "UnmanagedStackPulled" | "UnmanagedStackRestarted" | "UnmanagedStackTakenDown" | "DeploymentQueued" | "ContainerStarted" | "ContainerStopped" | "ContainerRestarted" | "ContainerRemoved" | "ContainerExecStarted" | "ContainerExecEnded" | "SecretsDecrypted" | "SecretRevealed" | "SecretRevealedUnverified" | "SecretEdited" | "IdentityConfirmed" | "SettingsChanged" | "BackupRequested" | "GitPushCredentialChanged" | "AggregatorSigningKeyRotated";
@@ -2251,6 +2253,7 @@ export interface components {
             /** Format: date-time */
             expiresAt: string;
             secretsRequested: boolean;
+            execRequested: boolean;
         };
         CliAuthorizationStartedResponse: {
             deviceCode: string;
@@ -2319,6 +2322,7 @@ export interface components {
             canControl: boolean;
             isSystem: boolean;
             canRemove: boolean;
+            canExec: boolean;
         };
         ContainerSeriesResponse: {
             name: string;
@@ -3242,6 +3246,8 @@ export interface components {
             hostName: string;
             /** @default false */
             secrets: boolean;
+            /** @default false */
+            exec: boolean;
         };
         TwoFactorChallengeResponse: {
             /** Format: double */

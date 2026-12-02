@@ -12105,6 +12105,10 @@
           "secrets": {
             "type": "boolean",
             "default": false
+          },
+          "exec": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -12595,7 +12599,8 @@
           "requestedFrom",
           "createdAt",
           "expiresAt",
-          "secretsRequested"
+          "secretsRequested",
+          "execRequested"
         ],
         "type": "object",
         "properties": {
@@ -12623,6 +12628,9 @@
             "format": "date-time"
           },
           "secretsRequested": {
+            "type": "boolean"
+          },
+          "execRequested": {
             "type": "boolean"
           }
         }
@@ -12884,7 +12892,8 @@
           "createdAt",
           "canControl",
           "isSystem",
-          "canRemove"
+          "canRemove",
+          "canExec"
         ],
         "type": "object",
         "properties": {
@@ -12929,6 +12938,9 @@
             "type": "boolean"
           },
           "canRemove": {
+            "type": "boolean"
+          },
+          "canExec": {
             "type": "boolean"
           }
         }
@@ -16915,6 +16927,10 @@
             "type": "string"
           },
           "secrets": {
+            "type": "boolean",
+            "default": false
+          },
+          "exec": {
             "type": "boolean",
             "default": false
           }

@@ -92,6 +92,9 @@ namespace ContainerForest.Aggregator.Infrastructure.Persistence.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("TEXT");
 
+                    b.Property<bool>("ExecRequested")
+                        .HasColumnType("INTEGER");
+
                     b.Property<long>("ExpiresAt")
                         .HasColumnType("INTEGER");
 
@@ -116,6 +119,9 @@ namespace ContainerForest.Aggregator.Infrastructure.Persistence.Migrations
                         .HasColumnType("TEXT");
 
                     b.Property<bool>("TokenCanDecryptSecrets")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("TokenCanExec")
                         .HasColumnType("INTEGER");
 
                     b.Property<long?>("TokenExpiresAt")

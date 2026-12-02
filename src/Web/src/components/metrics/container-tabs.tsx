@@ -1,8 +1,11 @@
+import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { cn } from "cn";
 import { useTranslation } from "react-i18next";
+import { containersQuery } from "@/api/queries";
+import { findContainer } from "@/features/terminal/model";
 
-/** Logs and Metrics of one container, as two pages with the same header. */
+/** Logs, Metrics and Terminal of one container, as pages with the same header; Terminal only where the user may open one. */
 export function ContainerTabs({
   environmentId,
   containerId,
@@ -11,11 +14,13 @@ export function ContainerTabs({
 }: {
   environmentId: string;
   containerId: string;
-  active: "logs" | "metrics";
+  active: "logs" | "metrics" | "terminal";
   /** The page the container was opened from: switching tabs keeps the back link. */
   from: string | undefined;
 }) {
   const { t } = useTranslation();
+  const containers = useQuery(containersQuery(environmentId));
+  const canExec = active === "terminal" || findContainer(containers.data ?? [], containerId)?.canExec === true;
   const tab = (selected: boolean) =>
     cn(
       "border-b-2 px-1 pb-2 text-sm font-medium transition-colors",
@@ -41,6 +46,17 @@ export function ContainerTabs({
       >
         {t("metrics.tabs.metrics")}
       </Link>
+      {canExec && (
+        <Link
+          to="/containers/$environmentId/$containerId/terminal"
+          params={{ environmentId, containerId }}
+          search={{ from }}
+          className={tab(active === "terminal")}
+          aria-current={active === "terminal" ? "page" : undefined}
+        >
+          {t("metrics.tabs.terminal")}
+        </Link>
+      )}
     </nav>
   );
 }

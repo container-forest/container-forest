@@ -37,7 +37,7 @@ internal static class CliAuthorizationEndpoints
                 StartCliAuthorizationRequest request, HttpContext http, CliAuthorizationService service, CancellationToken ct) =>
             {
                 var started = await service.StartAsync(
-                    request.ClientName, request.HostName, http.Connection.RemoteIpAddress?.ToString(), ct, request.Secrets);
+                    request.ClientName, request.HostName, http.Connection.RemoteIpAddress?.ToString(), ct, request.Secrets, request.Exec);
                 return new CliAuthorizationStartedResponse(
                     started.DeviceCode,
                     started.UserCode,
@@ -82,7 +82,8 @@ internal static class CliAuthorizationEndpoints
                     authorization.RequestedFrom,
                     authorization.CreatedAt,
                     authorization.ExpiresAt,
-                    authorization.SecretsRequested);
+                    authorization.SecretsRequested,
+                    authorization.ExecRequested);
             })
             .WithName("GetCliAuthorization");
 
@@ -96,7 +97,8 @@ internal static class CliAuthorizationEndpoints
                     request.EnvironmentIds?.Select(EnvironmentId.From).ToList(),
                     request.ExpiresAt,
                     ct,
-                    request.Secrets);
+                    request.Secrets,
+                    request.Exec);
                 return TypedResults.NoContent();
             })
             .WithName("ApproveCliAuthorization")

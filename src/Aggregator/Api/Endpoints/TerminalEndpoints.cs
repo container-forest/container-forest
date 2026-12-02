@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.Net.WebSockets;
 using System.Text;
+using ContainerForest.Aggregator.Api.ErrorHandling;
 using ContainerForest.Aggregator.Application.Access;
 using ContainerForest.Aggregator.Application.Agents;
 using ContainerForest.Aggregator.Application.Containers;
@@ -13,7 +14,9 @@ namespace ContainerForest.Aggregator.Api.Endpoints;
 //   GET /api/environments/{id}/containers/{container}/exec?command=sh&command=-l&tty=true&stdin=true&user=&workdir=&cols=&rows=
 //
 // Every check (role, token right, system container, state, limits) happens before the upgrade, so a refusal is an
-// ordinary problem response. Frames are binary: one type byte, then the payload.
+// ordinary problem response. A browser cannot read the status of a refused upgrade, so a client that asks for the
+// subprotocol "cf-terminal" gets the refusal on the socket instead: an error frame with the detail, then the close
+// code 4000 + the HTTP status (4403, 4409, 4501, ...). Frames are binary: one type byte, then the payload.
 //   client -> server: 0 input (bytes), 1 resize (cols, rows: big-endian uint16 each), 2 end of input
 //   server -> client: 0 stdout, 1 stderr, 3 exit (big-endian int32; absent when Docker could not tell), 4 error (UTF-8 text)
 // A text frame or a frame over 64 KB closes the socket. The server closes it when the process exits, after
@@ -21,6 +24,12 @@ namespace ContainerForest.Aggregator.Api.Endpoints;
 internal static class TerminalEndpoints
 {
     public const int MaxFrameBytes = 64 * 1024;
+
+    /// <summary>The subprotocol of a client that wants refusals on the socket (the panel).</summary>
+    public const string Subprotocol = "cf-terminal";
+
+    /// <summary>Added to the HTTP status of a refusal to make the close code.</summary>
+    public const int RefusalCloseBase = 4000;
 
     public const byte InputFrame = 0;
     public const byte ResizeFrame = 1;
@@ -58,21 +67,31 @@ internal static class TerminalEndpoints
             throw new DomainValidationException("A terminal is opened with a WebSocket request.");
         }
 
-        var query = http.Request.Query;
-        var request = new ExecRequest(
-            [.. query["command"].Where(a => a is not null).Select(a => a!)],
-            Flag(query["tty"], true),
-            Flag(query["stdin"], true),
-            query["user"].FirstOrDefault(),
-            query["workdir"].FirstOrDefault(),
-            Number(query["cols"]),
-            Number(query["rows"]));
+        var subprotocol = http.WebSockets.WebSocketRequestedProtocols.Contains(Subprotocol) ? Subprotocol : null;
+        ContainerTerminal terminal;
+        try
+        {
+            var query = http.Request.Query;
+            var request = new ExecRequest(
+                [.. query["command"].Where(a => a is not null).Select(a => a!)],
+                Flag(query["tty"], true),
+                Flag(query["stdin"], true),
+                query["user"].FirstOrDefault(),
+                query["workdir"].FirstOrDefault(),
+                Number(query["cols"]),
+                Number(query["rows"]));
+            terminal = await terminals.OpenExecAsync(EnvironmentId.From(id), containerId, request, http.RequestAborted);
+        }
+        catch (Exception ex) when (subprotocol is not null && ProblemDetailsExceptionHandler.Classify(ex) is ({ } status and > 0, _))
+        {
+            await RefuseAsync(http, status, ex.Message);
+            return;
+        }
 
-        var terminal = await terminals.OpenExecAsync(EnvironmentId.From(id), containerId, request, http.RequestAborted);
         var (exitCode, reason) = (default(int?), "connection lost");
         try
         {
-            using var socket = await http.WebSockets.AcceptWebSocketAsync();
+            using var socket = await http.WebSockets.AcceptWebSocketAsync(subprotocol);
             (exitCode, reason) = await new TerminalPump(socket, terminal.Session, options, time).RunAsync(http.RequestAborted);
         }
         catch (Exception ex) when (ex is WebSocketException or OperationCanceledException)
@@ -82,6 +101,23 @@ internal static class TerminalEndpoints
         finally
         {
             await terminal.EndAsync(exitCode, reason);
+        }
+    }
+
+    /// <summary>Accepts the socket only to say why the terminal is refused, then closes it.</summary>
+    private static async Task RefuseAsync(HttpContext http, int status, string detail)
+    {
+        try
+        {
+            using var socket = await http.WebSockets.AcceptWebSocketAsync(Subprotocol);
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            var text = Encoding.UTF8.GetBytes(detail);
+            await socket.SendAsync((byte[])[ErrorFrame, .. text], WebSocketMessageType.Binary, endOfMessage: true, timeout.Token);
+            await socket.CloseAsync((WebSocketCloseStatus)(RefusalCloseBase + status), null, timeout.Token);
+        }
+        catch (Exception ex) when (ex is WebSocketException or OperationCanceledException)
+        {
+            // The client is gone already.
         }
     }
 

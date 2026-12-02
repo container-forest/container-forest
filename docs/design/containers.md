@@ -30,7 +30,7 @@ They go only through `ContainerCommandService`:
 
 ## Terminals
 
-Exec in containers (ADR-0022); attach follows. Aggregator paths are relative to `src/Aggregator`.
+Exec in containers (ADR-0022) from the panel's *Terminal* tab; attach and `forest container exec` follow. Aggregator paths are relative to `src/Aggregator`.
 
 **Access** (`TerminalService.OpenExecAsync`), checked before anything reaches the agent and audited (`ContainerExecStarted`, refusals too):
 
@@ -48,7 +48,7 @@ Exec in containers (ADR-0022); attach follows. Aggregator paths are relative to 
 - **On the agent:** `OpenTerminalHandler` refuses with `ERROR_CODE_UNSUPPORTED` when `Agent:Exec:Enabled` is off (`ExecDisabledException`) and for attach; checks the request (`ContainerIds`, at most 256 arguments of 4096 characters without NUL, the size, a 32-byte secret); creates the exec (`Privileged = false` always, no environment variables from outside), opens the call through `TerminalConnector` (registered by `AgentSessionRunner` for each `Connect` session) and says hello, then starts the exec, so its output always has somewhere to go. `TerminalSession` copies 32 KB pieces up, input, resizes and end of input down, sends `TerminalExit` with the exit code (asked for up to 2 s after the output ends), and hangs up the exec when the aggregator ends the call or the `Connect` session ends. The command and the bytes never reach the agent's log.
 - Docker can't kill an exec: with a TTY the hang-up ends a shell; a process without a TTY that ignores its closed stdin runs until it ends.
 
-**Clients:** `GET /api/environments/{id}/containers/{container}/exec` is a WebSocket (`Api/Endpoints/TerminalEndpoints.cs`, not in the OpenAPI document; the frames are described there). An `Origin` other than the request's own scheme and host is a 403 (a cookie goes with a WebSocket from any site), and a request without the upgrade a 400; refusals come before the upgrade as problem responses. `UseWebSockets` keeps the socket alive every 30 s. The session ends when the process exits (an exit frame, then a normal close), after `Terminals:IdleTimeout` (15 min) without input or output, after `Terminals:MaxLength` (8 h), or when the agent goes away (an error frame first).
+**Clients:** `GET /api/environments/{id}/containers/{container}/exec` is a WebSocket (`Api/Endpoints/TerminalEndpoints.cs`, not in the OpenAPI document; the frames are described there). An `Origin` other than the request's own scheme and host is a 403 (a cookie goes with a WebSocket from any site), and a request without the upgrade a 400; refusals come before the upgrade as problem responses. A browser can't read the status of a refused upgrade, so a client asking for the subprotocol `cf-terminal` (the panel) gets the refusal on the socket: an error frame with the detail, then the close code 4000 + the status (`ProblemDetailsExceptionHandler.Classify` maps the exception, as for a problem response). `UseWebSockets` keeps the socket alive every 30 s. The session ends when the process exits (an exit frame, then a normal close), after `Terminals:IdleTimeout` (15 min) without input or output, after `Terminals:MaxLength` (8 h), or when the agent goes away (an error frame first).
 
 ## Container events
 

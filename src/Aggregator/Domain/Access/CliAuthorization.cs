@@ -35,10 +35,12 @@ public sealed class CliAuthorization : Entity<CliAuthorizationId>
         string hostName,
         string? requestedFrom,
         bool secretsRequested,
+        bool execRequested,
         DateTimeOffset now)
         : base(id)
     {
         SecretsRequested = secretsRequested;
+        ExecRequested = execRequested;
         DeviceCodeHash = deviceCodeHash;
         UserCodeHash = userCodeHash;
         ClientName = clientName;
@@ -77,6 +79,12 @@ public sealed class CliAuthorization : Entity<CliAuthorizationId>
     /// </summary>
     public bool SecretsRequested { get; private init; }
 
+    /// <summary>
+    /// The CLI asks for a token that may exec in containers (<c>forest login --exec</c>, ADR-0022). Only a suggestion:
+    /// the person decides on the approval page.
+    /// </summary>
+    public bool ExecRequested { get; private init; }
+
     public DateTimeOffset CreatedAt { get; private init; }
 
     public DateTimeOffset ExpiresAt { get; private init; }
@@ -96,6 +104,8 @@ public sealed class CliAuthorization : Entity<CliAuthorizationId>
 
     public bool TokenCanDecryptSecrets { get; private set; }
 
+    public bool TokenCanExec { get; private set; }
+
     public IReadOnlyCollection<EnvironmentId> TokenEnvironments => tokenEnvironments.Select(e => e.EnvironmentId).ToList();
 
     public DateTimeOffset? TokenExpiresAt { get; private set; }
@@ -103,8 +113,14 @@ public sealed class CliAuthorization : Entity<CliAuthorizationId>
     /// <summary>Starts a request. Returns it with the device code for the CLI and the user code for the person.</summary>
     /// <exception cref="DomainValidationException">The client or host name is empty or too long.</exception>
     /// <param name="secretsRequested">The CLI asks for a token that may decrypt secrets; the person decides.</param>
+    /// <param name="execRequested">The CLI asks for a token that may exec in containers; the person decides.</param>
     public static (CliAuthorization Authorization, string DeviceCode, string UserCode) Start(
-        string clientName, string hostName, string? requestedFrom, DateTimeOffset now, bool secretsRequested = false)
+        string clientName,
+        string hostName,
+        string? requestedFrom,
+        DateTimeOffset now,
+        bool secretsRequested = false,
+        bool execRequested = false)
     {
         var deviceCode = SecretToken.Generate();
         var userCode = OneTimeCode.Generate(UserCodeLength);
@@ -116,6 +132,7 @@ public sealed class CliAuthorization : Entity<CliAuthorizationId>
             Clean(hostName, MaxHostNameLength, "Host name"),
             requestedFrom is null ? null : Truncate(requestedFrom, MaxAddressLength),
             secretsRequested,
+            execRequested,
             now);
         return (authorization, deviceCode, userCode);
     }
@@ -139,6 +156,7 @@ public sealed class CliAuthorization : Entity<CliAuthorizationId>
     /// <summary>The person approves: the token will be theirs, with these limits.</summary>
     /// <param name="environmentIds">Null for every environment.</param>
     /// <param name="canDecryptSecrets">The token may have the aggregator decrypt SOPS files (ADR-0010).</param>
+    /// <param name="canExec">The token may exec in containers (ADR-0022).</param>
     /// <exception cref="DomainConflictException">The request was already decided or has expired.</exception>
     /// <exception cref="DomainValidationException">The token's options are invalid.</exception>
     public void Approve(
@@ -148,12 +166,14 @@ public sealed class CliAuthorization : Entity<CliAuthorizationId>
         IReadOnlyCollection<EnvironmentId>? environmentIds,
         DateTimeOffset? tokenExpiresAt,
         DateTimeOffset now,
-        bool canDecryptSecrets = false)
+        bool canDecryptSecrets = false,
+        bool canExec = false)
     {
         EnsureOpen(now);
-        TokenName = ApiToken.ValidateOptions(tokenName, readOnly, canDecryptSecrets, environmentIds, tokenExpiresAt, now);
+        TokenName = ApiToken.ValidateOptions(tokenName, readOnly, canDecryptSecrets, environmentIds, tokenExpiresAt, now, canExec);
         TokenReadOnly = readOnly;
         TokenCanDecryptSecrets = canDecryptSecrets;
+        TokenCanExec = canExec;
         TokenRestricted = environmentIds is not null;
         foreach (var environmentId in environmentIds?.Distinct() ?? [])
         {
@@ -207,7 +227,8 @@ public sealed class CliAuthorization : Entity<CliAuthorizationId>
         }
 
         return ApiToken.Create(
-            userId, TokenName, TokenReadOnly, TokenRestricted ? TokenEnvironments : null, TokenExpiresAt, now, TokenCanDecryptSecrets);
+            userId, TokenName, TokenReadOnly, TokenRestricted ? TokenEnvironments : null, TokenExpiresAt, now, TokenCanDecryptSecrets,
+            TokenCanExec);
     }
 
     private void EnsureOpen(DateTimeOffset now)

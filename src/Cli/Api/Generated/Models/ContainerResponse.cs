@@ -16,6 +16,8 @@ namespace ContainerForest.Cli.Api.Generated.Models
         public IDictionary<string, object> AdditionalData { get; set; }
         /// <summary>The canControl property</summary>
         public bool? CanControl { get; set; }
+        /// <summary>The canExec property</summary>
+        public bool? CanExec { get; set; }
         /// <summary>The canRemove property</summary>
         public bool? CanRemove { get; set; }
         /// <summary>The createdAt property</summary>
@@ -98,6 +100,7 @@ namespace ContainerForest.Cli.Api.Generated.Models
             return new Dictionary<string, Action<IParseNode>>
             {
                 { "canControl", n => { CanControl = n.GetBoolValue(); } },
+                { "canExec", n => { CanExec = n.GetBoolValue(); } },
                 { "canRemove", n => { CanRemove = n.GetBoolValue(); } },
                 { "createdAt", n => { CreatedAt = n.GetDateTimeOffsetValue(); } },
                 { "id", n => { Id = n.GetStringValue(); } },
@@ -118,6 +121,7 @@ namespace ContainerForest.Cli.Api.Generated.Models
         {
             if(ReferenceEquals(writer, null)) throw new ArgumentNullException(nameof(writer));
             writer.WriteBoolValue("canControl", CanControl);
+            writer.WriteBoolValue("canExec", CanExec);
             writer.WriteBoolValue("canRemove", CanRemove);
             writer.WriteDateTimeOffsetValue("createdAt", CreatedAt);
             writer.WriteStringValue("id", Id);

@@ -26,6 +26,7 @@ export const createTokenSchema = z
     lifetime: z.enum(TOKEN_LIFETIMES),
     readOnly: z.boolean(),
     secrets: z.boolean(),
+    exec: z.boolean(),
     allEnvironments: z.boolean(),
     environmentIds: z.array(z.string()),
   })
@@ -36,6 +37,10 @@ export const createTokenSchema = z
   .refine((form) => !(form.readOnly && form.secrets), {
     path: ["secrets"],
     message: "tokens.form.secretsReadOnly" satisfies MessageKey,
+  })
+  .refine((form) => !(form.readOnly && form.exec), {
+    path: ["exec"],
+    message: "tokens.form.execReadOnly" satisfies MessageKey,
   });
 
 export type CreateTokenForm = z.infer<typeof createTokenSchema>;
@@ -45,6 +50,7 @@ export const emptyCreateTokenForm: CreateTokenForm = {
   lifetime: DEFAULT_TOKEN_LIFETIME,
   readOnly: false,
   secrets: false,
+  exec: false,
   allEnvironments: true,
   environmentIds: [],
 };
@@ -67,8 +73,7 @@ export function toCreateTokenRequest(form: CreateTokenForm, now: Date): CreateAp
     environmentIds: form.allEnvironments ? null : form.environmentIds,
     expiresAt: expiryOf(form.lifetime, now),
     secrets: form.secrets,
-    // The exec right (ADR-0022) gets its checkbox with the panel's terminal.
-    exec: false,
+    exec: form.exec,
   };
 }
 

@@ -70,6 +70,7 @@ public sealed record EnvironmentResponse(
 /// <param name="CanControl">Whether the user may start, stop and restart it; for hiding buttons only, every action is checked again.</param>
 /// <param name="IsSystem">A part of container-forest itself (the aggregator, the panel, an agent): it can only be started.</param>
 /// <param name="CanRemove">Whether the user may remove it once it is stopped; for hiding buttons only.</param>
+/// <param name="CanExec">Whether the user may open a terminal in it; for hiding buttons only.</param>
 public sealed record ContainerResponse(
     string Id,
     string Name,
@@ -81,7 +82,8 @@ public sealed record ContainerResponse(
     DateTimeOffset? CreatedAt,
     bool CanControl,
     bool IsSystem,
-    bool CanRemove);
+    bool CanRemove,
+    bool CanExec);
 
 /// <param name="Name">The compose project name; its containers carry it as their stackName.</param>
 /// <param name="Directory">The project directory on the host.</param>

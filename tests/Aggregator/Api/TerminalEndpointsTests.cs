@@ -79,6 +79,25 @@ public class TerminalEndpointsTests
     }
 
     [Fact]
+    public async Task The_panel_gets_a_refusal_on_the_socket()
+    {
+        await using var app = new AggregatorApp();
+        await using var agent = await app.EnrollAndConnectAsync();
+        var client = Socket(app);
+        client.SubProtocols.Add("cf-terminal");
+
+        var connecting = client.ConnectAsync(ExecUri(app, agent, "command=sh"), Ct);
+        await AnswerListAsync(agent, system: true);
+        using var socket = await connecting;
+
+        var error = await ReceiveAsync(socket);
+        Assert.Equal(4, error[0]);
+        Assert.Contains("part of container-forest", Encoding.UTF8.GetString(error.AsSpan(1)));
+        await socket.ReceiveAsync(new byte[16], Ct);
+        Assert.Equal(4409, (int?)socket.CloseStatus);
+    }
+
+    [Fact]
     public async Task Another_site_cannot_open_a_terminal()
     {
         await using var app = new AggregatorApp();

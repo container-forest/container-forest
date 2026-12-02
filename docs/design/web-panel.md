@@ -37,6 +37,17 @@ Only what isn't visible from a screen's code. Paths are relative to `src/Web`. S
   - `src/features/container-logs/ansi.ts` parses ANSI colours; the 16 basic ones are the CSS variables `--ansi-0…15`. Without colours, and in search, copying and the downloaded file, escape sequences are stripped.
   - The request isn't retried for 404, 501 (an agent that can't read logs) and 503: otherwise the screen would sit on *Loading* for a long time.
 
+## Terminal
+
+ADR-0022, [containers.md](containers.md#terminals). The *Terminal* tab of a container (`/containers/$environmentId/$containerId/terminal`, in `ContainerTabs` only with `canExec` from the containers list); `ContainerTerminal` in `src/components/terminal`, frames and parsing in `src/features/terminal/model.ts`.
+
+- **xterm.js** (`@xterm/xterm`, `@xterm/addon-fit`) is loaded only with this route's lazy chunk. The terminal is dark in both themes. `FitAddon` follows a `ResizeObserver` on its box, and each new size is sent as a resize frame.
+- **Nothing opens on its own:** the session starts with *Connect* (every session is audited). The command field is split by `parseCommand` (spaces, quotes, no shell expansion); empty means bash, or sh without bash (`DEFAULT_COMMAND`). *User* is optional.
+- **Refusals:** the socket asks for the subprotocol `cf-terminal`, so a refusal arrives as an error frame and the close code 4000 + status; `refusalMessageKey` gives the panel's own text, with the aggregator's English detail under it. An exit frame shows the exit code; an error frame before a close (idle, too long, the agent gone) is shown as the reason.
+- **Touch keys:** below `md`, a bar with Ctrl (a toggle for the next letter, `withControl`), Esc, Tab, arrows, ^C and ^D.
+- The session's content lives only in xterm's buffer; leaving the page closes the socket and ends the shell.
+- **Tokens:** `TokenOptionsFields` has the exec box (cleared and disabled by *Read-only*, like *Decrypt secrets*); the CLI approval page ticks it when `execRequested`.
+
 ## Resource usage
 
 ADR-0017, [metrics.md](metrics.md). Components are in `src/components/metrics`, logic without React in `src/features/metrics/model.ts`.

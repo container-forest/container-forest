@@ -60,6 +60,12 @@ public sealed class AgentOptions
     /// <summary>How often the agent asks Docker for its disk usage (docker system df), which is slow on big hosts.</summary>
     public TimeSpan DiskUsageInterval { get; set; } = TimeSpan.FromMinutes(15);
 
+    /// <summary>
+    /// Lines a second one log follow sends beyond its tail (ADR-0022); the rest are counted as dropped, so a noisy
+    /// container can't take the stream from heartbeats and other commands.
+    /// </summary>
+    public int LogFollowLinesPerSecond { get; set; } = 1000;
+
     public string StacksRoot => StacksDirectory ?? Path.Combine(DataDirectory, "stacks");
 
     public static string DefaultDataDirectory() =>
@@ -109,5 +115,6 @@ public sealed class AgentOptions
         && ComposeTimeout > TimeSpan.Zero
         && HeartbeatInterval > TimeSpan.Zero
         && (MetricsInterval == TimeSpan.Zero || MetricsInterval >= TimeSpan.FromSeconds(1))
-        && DiskUsageInterval >= TimeSpan.FromMinutes(1);
+        && DiskUsageInterval >= TimeSpan.FromMinutes(1)
+        && LogFollowLinesPerSecond >= 1;
 }

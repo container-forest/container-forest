@@ -41,7 +41,7 @@ They go only through `ContainerCommandService`:
 
 ## Logs
 
-There's no live stream (`follow`) yet: logs are read once.
+Logs are read once, or followed (ADR-0022).
 
 **On the aggregator** (`ContainerLogService`, `GET /api/environments/{id}/containers/{container}/logs`):
 
@@ -49,14 +49,21 @@ There's no live stream (`follow`) yet: logs are read once.
 - The aggregator keeps only the last `tail` lines (`ContainerLogTail`), even if the agent sends more.
 - The permission is `Permission.ViewLogs` on the container's stack, or on the environment for a container outside managed stacks. An invisible container is a 404.
 
+**Following** (`GET …/logs/follow`, ADR-0022):
+
+- `ContainerLogService.FollowAsync` checks `ViewLogs` as for a read, takes one of the user's 20 slots (`LogFollowLimiter`; more is a 409) and calls `IAgentChannel.FollowContainerLogsAsync`. That returns only once the agent's first batch has arrived, within the command timeout, so a missing container (404), an old agent (`ERROR_CODE_UNSUPPORTED`, 501) or an offline one (503) is an ordinary error response, never a broken stream.
+- `ContainerLogFollow` (Infrastructure) runs the request without a time limit. Batches come on the connection's receive loop, which mustn't wait for a slow reader: they go into a bounded channel (`Capacity` batches), and what doesn't fit is counted with the agent's `dropped_lines`.
+- The endpoint answers `text/event-stream` (`Results.ServerSentEvents`; `Produces<ContainerLogEventResponse>` so the OpenAPI document describes the data, not `SseItem`): an empty `lines` event at once with `retry`, then `lines` events (`ContainerLogEventResponse`, the id is the newest line's Unix milliseconds) and `end` when the container stops. After `ContainerLogService.FollowLifetime` (5 minutes), or when the agent goes away, the stream just ends: the client reconnects from its newest line (`Last-Event-ID` works too: it becomes `since` with the full tail), which authenticates it and checks its role again. Disposing the follow when the response ends sends `CancelRequest`.
+- Clients: the panel's *Live* switch ([web-panel.md](web-panel.md)) and `forest container logs -f` (`ContainerLogEvents`; on a 501, or a 404 without a detail from an aggregator without the endpoint, both fall back to polling).
+
 **On the agent** (`StreamContainerLogsHandler`):
 
 - **Reading:** `GetContainerLogsAsync` with `Timestamps = true`. Docker.DotNet inspects the container itself and returns a single stream, all as stdout, for a container with a TTY.
 - **Parsing** (`ContainerLogParser`): lines are assembled separately for stdout and stderr, since chunks split lines and UTF-8 characters. The RFC 3339 time with nanoseconds is cut off into `timestamp_unix_ms` (a line without a time gets 0), UTF-8 is decoded replacing invalid bytes, and a line is truncated to 16 KB with "…".
 - **Sending:** `LogBatcher` sends `LogBatch` messages, then a successful `CommandResult`. The handler sends `LogBatch` through `ILogSink`, implemented by the same `StreamCommandProgress`, so the `IAgentCommandHandler` signature didn't change.
 - **`since`** goes to Docker as `seconds.nanoseconds` and includes the boundary: lines with the same time come back again, and dropping them is the panel's job.
-- **`follow = true`** is `ERROR_CODE_UNSUPPORTED`.
-- **Timeout:** the 30 s budget covers only opening the stream; `CancelRequest` aborts reading.
+- **`follow = true`** (`FollowAsync` in the handler): Docker's stream with `Follow`. Once Docker has opened it, `LogBatcher.SendNowAsync` sends an empty batch, which tells the aggregator the follow started. `LogBatcher.RunFlushLoopAsync` sends what has waited `MaxDelay`, since the next line may never come. `LogRateLimiter` (a token bucket of `Agent:LogFollowLinesPerSecond`, 1000, with room for the tail on top) lets lines through; the rest are counted (`LogBatcher.Drop`) into the next batch's `dropped_lines`, so a noisy container can't take the stream from heartbeats. The follow ends with a successful result when the container stops (Docker ends the stream), or with `ERROR_CODE_CANCELLED` on `CancelRequest`.
+- **Timeout:** the 30 s budget covers only opening the stream; `CancelRequest` aborts reading. A follow has no other limit.
 - **Security:** log content is never written to the agent's log.
 
 **Docker's behaviour:** a line without a trailing `\n` is returned only once the container finishes it or exits. Docker itself splits a line longer than 16 KB into partial entries, and `tail` counts entries.

@@ -99,7 +99,32 @@ public interface IAgentChannel
     /// <returns>Oldest first, at most <see cref="ContainerLogQuery.TailLines"/> lines.</returns>
     Task<IReadOnlyList<ContainerLogLine>> ReadContainerLogsAsync(
         EnvironmentId environmentId, string containerId, ContainerLogQuery query, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Starts following a container's log (ADR-0022): returns once the agent has opened it, so a missing container
+    /// or an agent too old to follow fails here, before the caller has answered anything.
+    /// </summary>
+    /// <param name="containerId">The container's full id.</param>
+    /// <exception cref="AgentCommandFailedException">With <see cref="AgentErrorKind.Unsupported"/> for an agent too old to follow.</exception>
+    Task<IContainerLogFollow> FollowContainerLogsAsync(
+        EnvironmentId environmentId, string containerId, ContainerLogQuery query, CancellationToken cancellationToken);
 }
+
+/// <summary>A running follow of one container's log; disposing it cancels the follow on the agent.</summary>
+public interface IContainerLogFollow : IAsyncDisposable
+{
+    /// <summary>
+    /// The tail, then new lines as they come. Ends when the container's log ends (it stopped); throws
+    /// <see cref="AgentDisconnectedException"/> when the agent goes away.
+    /// </summary>
+    IAsyncEnumerable<ContainerLogChunk> ReadAllAsync(CancellationToken cancellationToken);
+}
+
+/// <param name="Lines">Oldest first; may be empty when only lines were dropped.</param>
+/// <param name="DroppedLines">
+/// Lines skipped just before these: the agent's rate limit, or a reader slower than the container.
+/// </param>
+public sealed record ContainerLogChunk(IReadOnlyList<ContainerLogLine> Lines, long DroppedLines);
 
 /// <summary>Everything the agent needs to deploy one stack. It may hold decrypted secrets, so it is never logged.</summary>
 /// <param name="Files">Paths are relative to the stack directory; the compose file is always <see cref="ComposeFileName"/>.</param>

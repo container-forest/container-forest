@@ -1,3 +1,6 @@
+using System.Globalization;
+using System.Net.ServerSentEvents;
+using System.Runtime.CompilerServices;
 using ContainerForest.Aggregator.Api.Contracts;
 using ContainerForest.Aggregator.Application.Access;
 using ContainerForest.Aggregator.Application.Agents;
@@ -63,6 +66,31 @@ internal static class EnvironmentEndpoints
             .ProducesProblem(StatusCodes.Status409Conflict)
             .WithAgentProblems();
 
+        group.MapGet(
+                "/{id:guid}/containers/{containerId}/logs/follow",
+                async (Guid id, string containerId, int? tail, DateTimeOffset? since, HttpContext http, ContainerLogService logs, CancellationToken ct) =>
+                {
+                    // EventSource reconnects with the id of the last event it got: resume from that line's time. Lines
+                    // of that same millisecond come again, and the client drops them as it does for since.
+                    if (long.TryParse(http.Request.Headers["Last-Event-ID"], NumberStyles.None, CultureInfo.InvariantCulture, out var lastMs))
+                    {
+                        since = DateTimeOffset.FromUnixTimeMilliseconds(lastMs);
+                        tail = ContainerLogService.MaxTailLines;
+                    }
+
+                    var follow = await logs.FollowAsync(EnvironmentId.From(id), containerId, tail, since, ct);
+                    http.Response.RegisterForDisposeAsync(follow);
+                    // Results, not TypedResults: the typed result would describe each event as an SseItem in the
+                    // OpenAPI document, while clients need the shape of its data.
+                    return Results.ServerSentEvents(LogEventsAsync(follow, ct));
+                })
+            .WithName("FollowContainerLogs")
+            .Produces<ContainerLogEventResponse>(StatusCodes.Status200OK, "text/event-stream")
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .WithAgentProblems();
+
         group.MapContainerAction("start", "StartContainer", ContainerAction.Start, hasStopTimeout: false);
         group.MapContainerAction("stop", "StopContainer", ContainerAction.Stop, hasStopTimeout: true);
         group.MapContainerAction("restart", "RestartContainer", ContainerAction.Restart, hasStopTimeout: true);
@@ -84,6 +112,64 @@ internal static class EnvironmentEndpoints
         group.MapUnmanagedStackAction("down", "DownUnmanagedStack", UnmanagedStackAction.Down, hasStopTimeout: true);
 
         return app;
+    }
+
+    /// <summary>
+    /// The events of a follow. It ends with "end" when the container's log ends; after
+    /// <see cref="ContainerLogService.FollowLifetime"/>, or when the agent goes away, it just stops, and the client's
+    /// reconnect checks its credentials and the agent again.
+    /// </summary>
+    private static async IAsyncEnumerable<SseItem<ContainerLogEventResponse>> LogEventsAsync(
+        IContainerLogFollow follow, [EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        using var lifetime = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        lifetime.CancelAfter(ContainerLogService.FollowLifetime);
+
+        // At once, even before the first line: the client sees the follow open, and learns how soon to reconnect.
+        yield return new SseItem<ContainerLogEventResponse>(new ContainerLogEventResponse([], 0), "lines")
+        {
+            ReconnectionInterval = TimeSpan.FromSeconds(1),
+        };
+
+        string? lastId = null;
+        await using var chunks = follow.ReadAllAsync(lifetime.Token).GetAsyncEnumerator(lifetime.Token);
+        while (true)
+        {
+            bool more;
+            try
+            {
+                more = await chunks.MoveNextAsync();
+            }
+            catch (OperationCanceledException)
+            {
+                yield break;
+            }
+            catch (AgentException)
+            {
+                yield break;
+            }
+
+            if (!more)
+            {
+                break;
+            }
+
+            var chunk = chunks.Current;
+            if (chunk.Lines.LastOrDefault(l => l.At is not null)?.At is { } at)
+            {
+                lastId = at.ToUnixTimeMilliseconds().ToString(CultureInfo.InvariantCulture);
+            }
+
+            yield return new SseItem<ContainerLogEventResponse>(
+                new ContainerLogEventResponse(
+                    chunk.Lines.Select(l => new ContainerLogLineResponse(l.At, l.Stream, l.Text)).ToList(), chunk.DroppedLines),
+                "lines")
+            {
+                EventId = lastId,
+            };
+        }
+
+        yield return new SseItem<ContainerLogEventResponse>(new ContainerLogEventResponse([], 0), "end") { EventId = lastId };
     }
 
     /// <summary>

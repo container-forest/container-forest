@@ -9,6 +9,8 @@ public sealed class StreamCommandProgress(string requestId, AgentStreamWriter wr
     public Task ReportAsync(string line, CancellationToken cancellationToken) =>
         writer.WriteAsync(new AgentMessage { Progress = new CommandProgress { RequestId = requestId, Line = line } }, cancellationToken);
 
-    public Task SendAsync(IReadOnlyCollection<LogLine> lines, CancellationToken cancellationToken) =>
-        writer.WriteAsync(new AgentMessage { LogBatch = new LogBatch { RequestId = requestId, Lines = { lines } } }, cancellationToken);
+    public Task SendAsync(IReadOnlyCollection<LogLine> lines, long droppedLines, CancellationToken cancellationToken) =>
+        writer.WriteAsync(
+            new AgentMessage { LogBatch = new LogBatch { RequestId = requestId, Lines = { lines }, DroppedLines = droppedLines } },
+            cancellationToken);
 }

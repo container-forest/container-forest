@@ -10,5 +10,6 @@ namespace ContainerForest.Agent.Commands;
 public interface ILogSink
 {
     /// <summary>Sends the lines as one LogBatch message; the caller keeps it under the gRPC message size limit.</summary>
-    Task SendAsync(IReadOnlyCollection<LogLine> lines, CancellationToken cancellationToken);
+    /// <param name="droppedLines">Lines a follow skipped since the previous batch (LogBatch.dropped_lines).</param>
+    Task SendAsync(IReadOnlyCollection<LogLine> lines, long droppedLines, CancellationToken cancellationToken);
 }

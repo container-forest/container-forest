@@ -20,7 +20,8 @@ public static class DependencyInjection
                 o => o.IsValid(),
                 "CF_AGENT__CONTROLLERURL must be an absolute http(s) URL, the data, stacks and secrets directories absolute paths, " +
                 "unmanaged stack roots absolute and outside the agent's own directories, the docker executable set, the compose timeout and heartbeat interval positive, " +
-                "the metrics interval zero or at least 1 s and the disk usage interval at least 1 minute.")
+                "the metrics interval zero or at least 1 s, the disk usage interval at least 1 minute " +
+                "and the log follow rate at least one line a second.")
             .ValidateOnStart();
 
         services.AddSingleton(TimeProvider.System);

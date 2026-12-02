@@ -1,8 +1,9 @@
-import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
+import { type QueryClient, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { cn } from "cn";
-import { type CSSProperties, useLayoutEffect, useRef, useState } from "react";
+import { type CSSProperties, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { hasStatus } from "@/api/client";
 import { containerLogsQuery, environmentsQuery } from "@/api/queries";
 import { CopyIcon, DownloadIcon, FilterXIcon, Loader2Icon, RefreshCwIcon, SearchIcon } from "@/components/icons";
 import { ContainerTabs } from "@/components/metrics/container-tabs";
@@ -15,7 +16,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { listSearchFor } from "@/features/navigation/back";
 import type { MessageKey } from "@/i18n";
 import { type AnsiStyle, parseAnsi, stripAnsi } from "@/features/container-logs/ansi";
+import { followLogs } from "@/features/container-logs/live";
 import {
+  MAX_LINES,
+  appendLines,
   type ContainerLogsSearch,
   type LogLine,
   type StreamFilter,
@@ -24,6 +28,7 @@ import {
   filterLines,
   formatForCopy,
   logFileName,
+  nextSince,
   streamFilters,
   tailOptions,
   timeOf,
@@ -32,8 +37,16 @@ import {
 import type { Environment } from "@/features/containers/model";
 import { downloadText } from "@/lib/download";
 
-/** How often auto-refresh asks for newer lines; there is no live log stream (follow) yet. */
+/** How often the live view asks for newer lines when the agent is too old to follow a log (ADR-0022). */
 const AUTO_REFRESH_MS = 5_000;
+
+/** How soon a live log reconnects after the container stopped or the stream failed. */
+const LIVE_RETRY_MS = 5_000;
+
+/** How long a follow after a stop must stay open to count as the container running again. */
+const LIVE_SETTLE_MS = 2_000;
+
+type LiveState = "off" | "connecting" | "live" | "stopped" | "unsupported" | "failed";
 
 /** How close to the bottom (px) still counts as "at the end", so new lines keep the view scrolled down. */
 const STICK_THRESHOLD_PX = 24;
@@ -111,11 +124,39 @@ function ContainerLog({
 }) {
   const { t, i18n } = useTranslation();
   const view = viewOf(search);
+  const query = containerLogsQuery(environment.id, container, view.tail);
+  const queryClient = useQueryClient();
+  const [live, setLive] = useState<LiveState>("off");
+  const [dropped, setDropped] = useState(0);
   const logs = useQuery({
-    ...containerLogsQuery(environment.id, container, view.tail),
-    refetchInterval: view.auto ? AUTO_REFRESH_MS : false,
+    ...query,
+    // Polling only stands in for a live log the agent can't follow.
+    refetchInterval: view.auto && live === "unsupported" ? AUTO_REFRESH_MS : false,
   });
   const [notice, setNotice] = useState<Notice>();
+
+  const loaded = logs.isSuccess;
+  useEffect(() => {
+    if (!view.auto || !loaded) {
+      setLive("off");
+      return;
+    }
+
+    setDropped(0);
+    const controller = new AbortController();
+    void runLive({
+      queryClient,
+      queryKey: query.queryKey,
+      environmentId: environment.id,
+      container,
+      tail: view.tail,
+      signal: controller.signal,
+      onState: setLive,
+      onDropped: (lines) => setDropped((total) => total + lines),
+    });
+    return () => controller.abort();
+    // query.queryKey is derived from environment.id, container and view.tail.
+  }, [view.auto, loaded, environment.id, container, view.tail, queryClient]);
 
   const lines = logs.data ?? [];
   const shown = filterLines(lines, view.stream, view.q);
@@ -242,7 +283,7 @@ function ContainerLog({
       <div className="flex flex-wrap gap-x-6 gap-y-2">
         <Option
           id="log-auto"
-          label={t("containerLogs.autoRefresh", { seconds: AUTO_REFRESH_MS / 1000 })}
+          label={t("containerLogs.live")}
           checked={view.auto}
           onChange={(checked) => setSearch({ auto: checked ? true : undefined })}
         />
@@ -267,6 +308,16 @@ function ContainerLog({
       </div>
 
       <div aria-live="polite">
+        {live !== "off" && (
+          <p role="status" className={live === "failed" ? "text-destructive text-sm" : "text-muted-foreground text-sm"}>
+            {t(`containerLogs.liveStatus.${live}`, { seconds: AUTO_REFRESH_MS / 1000 })}
+          </p>
+        )}
+        {dropped > 0 && (
+          <p role="status" className="text-muted-foreground text-sm">
+            {t("containerLogs.dropped", { lines: dropped })}
+          </p>
+        )}
         {notice && (
           <p role={notice.kind === "error" ? "alert" : "status"} className={notice.kind === "error" ? "text-destructive text-sm" : "text-sm"}>
             {t(notice.key, { lines: notice.count })}
@@ -328,6 +379,101 @@ function ContainerLog({
       )}
     </div>
   );
+}
+
+/**
+ * Follows the log into the query's data until `signal` aborts: the follow resumes from the newest loaded line, so
+ * the tail is never loaded twice, and reconnects when the aggregator ends the stream (every few minutes, to check
+ * the session again), when the container stops (until it runs again) and after a failure. An agent too old to follow
+ * ends it: the screen polls instead.
+ */
+async function runLive(options: {
+  queryClient: QueryClient;
+  queryKey: readonly unknown[];
+  environmentId: string;
+  container: string;
+  tail: number;
+  signal: AbortSignal;
+  onState: (state: LiveState) => void;
+  onDropped: (lines: number) => void;
+}) {
+  const { queryClient, queryKey, signal } = options;
+  let wait = 0;
+  let stopped = false;
+  while (!signal.aborted) {
+    if (wait > 0 && !(await sleep(wait, signal))) {
+      return;
+    }
+
+    const since = nextSince(queryClient.getQueryData<LogLine[]>(queryKey) ?? []);
+    // A follow of a stopped container opens and ends at once: keep saying "stopped" unless it stays open a while,
+    // rather than flashing "connecting" and "live" on every retry.
+    const running = stopped ? setTimeout(() => options.onState("live"), LIVE_SETTLE_MS) : undefined;
+    if (!stopped) {
+      options.onState("connecting");
+    }
+
+    try {
+      const end = await followLogs({
+        environmentId: options.environmentId,
+        container: options.container,
+        tail: since === null ? options.tail : MAX_LINES,
+        since,
+        signal,
+        onEvent: (event) => {
+          if (!stopped) {
+            options.onState("live");
+          }
+
+          // int64 in the OpenAPI document; a count of lines always fits a number.
+          const droppedLines = Number(event.droppedLines);
+          if (droppedLines > 0) {
+            options.onDropped(droppedLines);
+          }
+
+          if (event.lines.length > 0) {
+            queryClient.setQueryData<LogLine[]>(queryKey, (current) => appendLines(current ?? [], event.lines, since));
+          }
+        },
+      });
+      clearTimeout(running);
+      stopped = end === "stopped";
+      if (stopped) {
+        options.onState("stopped");
+      }
+
+      wait = stopped ? LIVE_RETRY_MS : 0;
+    } catch (error) {
+      clearTimeout(running);
+      stopped = false;
+      if (signal.aborted) {
+        return;
+      }
+
+      if (hasStatus(error, 501)) {
+        options.onState("unsupported");
+        return;
+      }
+
+      options.onState("failed");
+      wait = LIVE_RETRY_MS;
+    }
+  }
+}
+
+/** Waits, unless aborted first; false when aborted. */
+function sleep(ms: number, signal: AbortSignal): Promise<boolean> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(true), ms);
+    signal.addEventListener(
+      "abort",
+      () => {
+        clearTimeout(timer);
+        resolve(false);
+      },
+      { once: true },
+    );
+  });
 }
 
 function formatTime(line: LogLine, format: Intl.DateTimeFormat): string {

@@ -40,7 +40,7 @@ export const containerLogsSearchSchema = z.object({
 
 export type ContainerLogsSearch = z.infer<typeof containerLogsSearchSchema>;
 
-/** Values the URL leaves out: the default tail, all streams, wrapped coloured lines with their time, no auto-refresh. */
+/** Values the URL leaves out: the default tail, all streams, wrapped coloured lines with their time, not live. `auto` (live) keeps the name of the older auto-refresh, so saved links still work. */
 export function viewOf(search: ContainerLogsSearch) {
   return {
     tail: search.tail ?? DEFAULT_TAIL,
@@ -111,6 +111,20 @@ export function mergeLines(loaded: readonly LogLine[], newer: readonly LogLine[]
   });
 
   const merged = [...loaded, ...added];
+  return merged.length > MAX_LINES ? merged.slice(merged.length - MAX_LINES) : merged;
+}
+
+/**
+ * Adds the lines of a live log to the loaded ones. A follow that resumed from {@link nextSince} repeats the lines of
+ * that millisecond, which {@link mergeLines} drops; without a bound the lines are only appended. At most
+ * {@link MAX_LINES} of the newest lines are kept either way.
+ */
+export function appendLines(loaded: readonly LogLine[], newer: readonly LogLine[], since: string | null): LogLine[] {
+  if (since !== null) {
+    return mergeLines(loaded, newer, since);
+  }
+
+  const merged = [...loaded, ...newer];
   return merged.length > MAX_LINES ? merged.slice(merged.length - MAX_LINES) : merged;
 }
 

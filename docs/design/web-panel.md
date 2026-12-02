@@ -36,6 +36,7 @@ Only what isn't visible from a screen's code. Paths are relative to `src/Web`. S
   - The `since` boundary is inclusive, so lines with the same time are dropped when they match (stream + text) one already loaded.
   - `src/features/container-logs/ansi.ts` parses ANSI colours; the 16 basic ones are the CSS variables `--ansi-0…15`. Without colours, and in search, copying and the downloaded file, escape sequences are stripped.
   - The request isn't retried for 404, 501 (an agent that can't read logs) and 503: otherwise the screen would sit on *Loading* for a long time.
+  - *Live* (the search param keeps its old name `auto`) follows the log (ADR-0022): `runLive` in the screen calls `followLogs` (`src/features/container-logs/live.ts`: `fetch` with a small `SseParser`, not `EventSource`, which hides the status of a refused follow) from `nextSince` of the loaded lines and writes what comes into the query's data (`appendLines`), so the screen shows one list either way. It reconnects at once when the aggregator ends the stream (every 5 minutes), every 5 s while the container is stopped (`end`) and after a failure; an agent answering 501 makes the screen poll every 5 s instead. Skipped lines (`droppedLines`) add up in a notice. A stream isn't a query, so this is the one `fetch` started from `useEffect`.
 
 ## Resource usage
 

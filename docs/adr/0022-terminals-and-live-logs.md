@@ -1,6 +1,6 @@
 # ADR-0022. Container terminals (exec and attach) and live logs
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-02
 
 ## Context

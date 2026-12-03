@@ -1,5 +1,33 @@
 # Changelog
 
+## [0.14.0](https://github.com/container-forest/container-forest/compare/v0.13.0...v0.14.0) (2026-12-03)
+
+
+### Features
+
+* attach to a container's main process ([f15f7ab](https://github.com/container-forest/container-forest/commit/f15f7ab69e5381b5fd71876efbbd4e1947a47c51))
+* attach to a container's main process ([2f26c6d](https://github.com/container-forest/container-forest/commit/2f26c6dba6382516e756cf17837ec8aa6cd0e7ba))
+* **cli:** forest container exec ([d310517](https://github.com/container-forest/container-forest/commit/d3105171ec33006f9f5e4016ab3d5337c670fe23))
+* **cli:** forest container exec ([9e81dd5](https://github.com/container-forest/container-forest/commit/9e81dd5e7037878005cd8e2f5be05edbcac79179))
+* container terminal in the panel ([47b9fe2](https://github.com/container-forest/container-forest/commit/47b9fe2eb71cfc5ff0d528aa46ac550fc296c21b))
+* container terminal in the panel and the exec right in token forms ([3d948ce](https://github.com/container-forest/container-forest/commit/3d948ce759319c8cf040e96a55236d46d047a9d8))
+* exec in containers over a WebSocket ([8862ee6](https://github.com/container-forest/container-forest/commit/8862ee646aeb1d4543bfafcbbbb8a304cd6c7ff5))
+* exec in containers over a WebSocket (ADR-0022) ([982cc80](https://github.com/container-forest/container-forest/commit/982cc802f839a0aeafb0f9e83340575d0d1e6953))
+* live container logs over server-sent events ([6001ff5](https://github.com/container-forest/container-forest/commit/6001ff5e624d018432285a8552ad70cf36b7de39))
+* live container logs over server-sent events (ADR-0022) ([dac9aff](https://github.com/container-forest/container-forest/commit/dac9affa93ca250109f3a4a145fe40f80e615b4f))
+* open terminals for administrators, agent exec support, idle warning, terminal search and links ([fb17c33](https://github.com/container-forest/container-forest/commit/fb17c333a1753cb784c4b5fbb901a3dc64902a54))
+* open terminals for administrators, exec support from agents, idle warning ([ab76320](https://github.com/container-forest/container-forest/commit/ab763209cc529936486a0101ede96cd3a505b983))
+* **web:** open terminals screen, idle warning, search and links in the terminal ([022f035](https://github.com/container-forest/container-forest/commit/022f035e306863c027f423f51eaf9445c57129ad))
+
+
+### Bug Fixes
+
+* **aggregator:** end terminal sessions with a close handshake ([39aea77](https://github.com/container-forest/container-forest/commit/39aea77877f6b7109955d588865bc0f8a1678923))
+* line ends of a process without a TTY in terminals ([b455b34](https://github.com/container-forest/container-forest/commit/b455b342d9f03abd592dd6915a698d35519bc651))
+* **web:** clearer user field in the terminal form ([2d43166](https://github.com/container-forest/container-forest/commit/2d43166fda6b4efa8eeae793e4d7f39a2f0b0f08))
+* **web:** keep optional packages in the lock file ([2c1125e](https://github.com/container-forest/container-forest/commit/2c1125ebfd98f59e8c22a25c459b708ced05d974))
+* **web:** proxy terminal WebSockets in the dev server ([80c6997](https://github.com/container-forest/container-forest/commit/80c69970ae81bf87c4a01b80617561332fc7df19))
+
 ## [0.13.0](https://github.com/container-forest/container-forest/compare/v0.12.1...v0.13.0) (2026-11-30)
 
 

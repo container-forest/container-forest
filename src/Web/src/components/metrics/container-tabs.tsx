@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import { containersQuery } from "@/api/queries";
 import { findContainer } from "@/features/terminal/model";
 
-/** Logs, Metrics and Terminal of one container, as pages with the same header; Terminal only where the user may open one. */
+/** Logs, Metrics and Terminal of one container, as pages with the same header; Terminal only where the user may exec or watch the console. */
 export function ContainerTabs({
   environmentId,
   containerId,
@@ -20,7 +20,8 @@ export function ContainerTabs({
 }) {
   const { t } = useTranslation();
   const containers = useQuery(containersQuery(environmentId));
-  const canExec = active === "terminal" || findContainer(containers.data ?? [], containerId)?.canExec === true;
+  const container = findContainer(containers.data ?? [], containerId);
+  const hasTerminal = active === "terminal" || container?.canExec === true || container?.canAttach === true;
   const tab = (selected: boolean) =>
     cn(
       "border-b-2 px-1 pb-2 text-sm font-medium transition-colors",
@@ -46,7 +47,7 @@ export function ContainerTabs({
       >
         {t("metrics.tabs.metrics")}
       </Link>
-      {canExec && (
+      {hasTerminal && (
         <Link
           to="/containers/$environmentId/$containerId/terminal"
           params={{ environmentId, containerId }}

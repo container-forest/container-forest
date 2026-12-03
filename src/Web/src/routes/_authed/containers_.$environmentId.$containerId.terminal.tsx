@@ -7,7 +7,7 @@ import { ContainerTabs } from "@/components/metrics/container-tabs";
 import { BackLink, useBack } from "@/components/navigation/back-link";
 import { ContainerTerminal } from "@/components/terminal/container-terminal";
 import { fromSearchSchema, listSearchFor } from "@/features/navigation/back";
-import { findContainer } from "@/features/terminal/model";
+import { availableModes, findContainer } from "@/features/terminal/model";
 
 const searchSchema = z.object({ from: fromSearchSchema });
 
@@ -47,13 +47,18 @@ function ContainerTerminalScreen() {
         <p role="status" className="text-muted-foreground">
           {t("terminal.agentOffline", { name: environment.name })}
         </p>
-      ) : container !== undefined && !container.canExec ? (
+      ) : container !== undefined && availableModes(container).length === 0 ? (
         <p role="status" className="text-muted-foreground">
           {t("terminal.notAllowed")}
         </p>
       ) : (
         // While the list loads, or for a container it no longer has, the aggregator's answer explains itself.
-        <ContainerTerminal environmentId={environmentId} containerId={container?.name ?? containerId} />
+        <ContainerTerminal
+          environmentId={environmentId}
+          containerId={container?.name ?? containerId}
+          modes={container ? availableModes(container) : ["exec", "attach"]}
+          canType={container?.canExec ?? true}
+        />
       )}
     </div>
   );

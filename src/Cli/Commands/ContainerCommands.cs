@@ -222,6 +222,69 @@ internal sealed class ContainerExecCommand() : EnvironmentCommand("exec", "Run a
     }
 }
 
+/// <summary>
+/// <c>forest container attach [--no-stdin] NAME</c>: joins a running container's main process (ADR-0022), like
+/// <c>docker attach</c>; Ctrl-P Ctrl-Q detaches and leaves it running.
+/// </summary>
+internal sealed class ContainerAttachCommand()
+    : EnvironmentCommand("attach", "Attach to a container's main process; Ctrl-P Ctrl-Q detaches (Operator to watch, Editor to type).")
+{
+    private readonly Argument<string> container = new("container") { Description = "Container name, id or unique id prefix." };
+
+    private readonly Option<bool> noStdin = new("--no-stdin")
+    {
+        Description = "Only watch the output (Operator; a token needs no exec right). By default your keys go to the process.",
+    };
+
+    protected override void Configure(Command command)
+    {
+        base.Configure(command);
+        command.Add(container);
+        command.Add(noStdin);
+    }
+
+    protected override async Task<int> ExecuteAsync(CommandContext context, EnvironmentResponse environment)
+    {
+        var withInput = !context.Value(noStdin);
+        var terminal = context.Host.Terminal;
+        var raw = withInput && terminal is { IsTerminal: true };
+        var size = raw ? terminal!.Size : null;
+        var query = new List<string> { "input=" + (withInput ? "true" : "false") };
+        if (size is { } initial)
+        {
+            query.Add($"cols={initial.Cols}");
+            query.Add($"rows={initial.Rows}");
+        }
+
+        var path = $"api/environments/{environment.Id}/containers/{Uri.EscapeDataString(context.Value(container))}/attach?{string.Join('&', query)}";
+        using var socket = await context.Host.ApiFactory.ConnectSocketAsync(context.Connection, path, ExecSession.Subprotocol, context.CancellationToken);
+        if (withInput)
+        {
+            context.Output.Note("Attached: your keys go to the main process (Ctrl-C too). Ctrl-P Ctrl-Q detaches.");
+        }
+
+        var session = new ExecSession(
+            socket,
+            withInput ? context.Host.StandardInput : null,
+            context.Host.StandardOutput,
+            context.Host.StandardError,
+            context.Host.Time,
+            attach: true);
+        int code;
+        using (raw ? terminal!.EnterRawMode() : null)
+        {
+            code = await session.RunAsync(raw ? () => terminal!.Size : null, context.CancellationToken);
+        }
+
+        if (session.Detached)
+        {
+            context.Output.Note("Detached; the container keeps running.");
+        }
+
+        return code;
+    }
+}
+
 /// <summary><c>forest unmanaged list</c>: compose projects run by hand on the host (ADR-0016).</summary>
 internal sealed class UnmanagedListCommand() : EnvironmentCommand("list", "List the compose projects run by hand on the environment's host.")
 {

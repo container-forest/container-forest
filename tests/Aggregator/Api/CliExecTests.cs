@@ -78,6 +78,59 @@ public sealed class CliExecTests : IDisposable
         Assert.Contains("without the right to exec", error);
     }
 
+    [Fact]
+    public async Task Attach_sends_keys_until_ctrl_p_ctrl_q_detaches()
+    {
+        await using var app = new AggregatorApp();
+        await using var agent = await app.EnrollAndConnectAsync();
+        var token = await CreateTokenAsync(app, exec: true);
+        var stdin = new MemoryStream([(byte)'a', (byte)'b', 0x10, 0x11, (byte)'z']);
+        var stdout = new MemoryStream();
+
+        var running = RunAsync(app, stdin, stdout, new MemoryStream(), "--url", "http://localhost", "--token", token,
+            "container", "attach", "web-app-1");
+        await TerminalEndpointsTests.AnswerListAsync(agent);
+        var open = await agent.ReceiveAsync();
+        Assert.Equal((TerminalKind.Attach, true), (open.OpenTerminal.Kind, open.OpenTerminal.Stdin));
+
+        using var call = await TerminalEndpointsTests.OpenCallAsync(app, agent, open.OpenTerminal);
+        await agent.SendAsync(new AgentMessage { Result = new CommandResult { RequestId = open.RequestId, TerminalStarted = new TerminalStarted() } });
+
+        Assert.Equal("ab", (await TerminalEndpointsTests.NextAsync(call)).Input.Data.ToStringUtf8());
+        var (code, _, error) = await running;
+        Assert.True(code == 0, error);
+        Assert.Contains("Detached", error);
+
+        // Nothing after the detach keys, and no end of input: the main process keeps its stdin.
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        timeout.CancelAfter(TimeSpan.FromSeconds(5));
+        Assert.False(await call.ResponseStream.MoveNext(timeout.Token));
+    }
+
+    [Fact]
+    public async Task Read_only_attach_needs_no_exec_right_and_ends_with_the_containers_exit_code()
+    {
+        await using var app = new AggregatorApp();
+        await using var agent = await app.EnrollAndConnectAsync();
+        var token = await CreateTokenAsync(app, exec: false);
+        var stdout = new MemoryStream();
+
+        var running = RunAsync(app, null, stdout, new MemoryStream(), "--url", "http://localhost", "--token", token,
+            "container", "attach", "--no-stdin", "web-app-1");
+        await TerminalEndpointsTests.AnswerListAsync(agent);
+        var open = await agent.ReceiveAsync();
+        Assert.False(open.OpenTerminal.Stdin);
+
+        using var call = await TerminalEndpointsTests.OpenCallAsync(app, agent, open.OpenTerminal);
+        await agent.SendAsync(new AgentMessage { Result = new CommandResult { RequestId = open.RequestId, TerminalStarted = new TerminalStarted() } });
+        await call.RequestStream.WriteAsync(new TerminalUp { Output = new TerminalOutput { Data = ByteString.CopyFromUtf8("shutting down\n") } }, Ct);
+        await call.RequestStream.WriteAsync(new TerminalUp { Exit = new TerminalExit { HasExitCode = true, ExitCode = 143 } }, Ct);
+
+        var (code, _, _) = await running;
+        Assert.Equal(143, code);
+        Assert.Equal("shutting down\n", Encoding.UTF8.GetString(stdout.ToArray()));
+    }
+
     private async Task<(int Code, string Output, string Error)> RunAsync(
         AggregatorApp app, Stream? stdin, Stream stdout, Stream stderr, params string[] args)
     {

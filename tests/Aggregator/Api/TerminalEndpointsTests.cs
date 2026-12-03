@@ -48,6 +48,37 @@ public class TerminalEndpointsTests
     }
 
     [Fact]
+    public async Task Read_only_attach_shows_output_and_drops_every_client_frame()
+    {
+        await using var app = new AggregatorApp();
+        await using var agent = await app.EnrollAndConnectAsync();
+
+        var connecting = Socket(app).ConnectAsync(
+            new Uri(app.Server.BaseAddress, $"/api/environments/{agent.EnvironmentId}/containers/web-app-1/attach?input=false&cols=80&rows=24"), Ct);
+        await AnswerListAsync(agent);
+        var open = await agent.ReceiveAsync();
+        Assert.Equal((TerminalKind.Attach, false), (open.OpenTerminal.Kind, open.OpenTerminal.Stdin));
+
+        using var call = await OpenCallAsync(app, agent, open.OpenTerminal);
+        await agent.SendAsync(new AgentMessage
+        {
+            Result = new CommandResult { RequestId = open.RequestId, TerminalStarted = new TerminalStarted() },
+        });
+        using var socket = await connecting;
+
+        await socket.SendAsync(Frame(0, "rm -rf /\n"), WebSocketMessageType.Binary, true, Ct);
+        await socket.SendAsync(new byte[] { 1, 0, 120, 0, 40 }, WebSocketMessageType.Binary, true, Ct);
+        await call.RequestStream.WriteAsync(new TerminalUp { Output = new TerminalOutput { Stream = TerminalStream.Stdout, Data = ByteString.CopyFromUtf8("tick\n") } }, Ct);
+        Assert.Equal(Frame(0, "tick\n"), await ReceiveAsync(socket));
+
+        // Closing the socket detaches: the agent's call ends without having received a single frame.
+        await socket.CloseOutputAsync(WebSocketCloseStatus.NormalClosure, null, Ct);
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        timeout.CancelAfter(TimeSpan.FromSeconds(5));
+        Assert.False(await call.ResponseStream.MoveNext(timeout.Token));
+    }
+
+    [Fact]
     public async Task A_call_with_a_wrong_secret_is_refused()
     {
         await using var app = new AggregatorApp();

@@ -6,11 +6,14 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Loader2Icon, TerminalIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
   DEFAULT_COMMAND,
   TERMINAL_SUBPROTOCOL,
+  type TerminalMode,
+  attachUrl,
   execUrl,
   inputFrame,
   parseCommand,
@@ -41,10 +44,22 @@ const theme = {
 };
 
 /**
- * An exec session in a container (ADR-0022) in xterm.js. Nothing starts until the user presses Connect: every session
- * goes to the audit log. Its content stays in the browser's memory only.
+ * An exec session in a container, or attach to its main process (ADR-0022), in xterm.js. Nothing starts until the user
+ * presses Connect: every session goes to the audit log. Its content stays in the browser's memory only.
  */
-export function ContainerTerminal({ environmentId, containerId }: { environmentId: string; containerId: string }) {
+export function ContainerTerminal({
+  environmentId,
+  containerId,
+  modes,
+  canType,
+}: {
+  environmentId: string;
+  containerId: string;
+  /** What the user may open: exec, attach, or both. */
+  modes: readonly TerminalMode[];
+  /** Whether attach may take input (Editor, `canExec`); otherwise it is read-only. */
+  canType: boolean;
+}) {
   const { t } = useTranslation();
   const host = useRef<HTMLDivElement>(null);
   const terminal = useRef<Terminal>(null);
@@ -52,6 +67,10 @@ export function ContainerTerminal({ environmentId, containerId }: { environmentI
   const socket = useRef<WebSocket>(null);
   const control = useRef(false);
   const closedByUser = useRef(false);
+  // Whether the open session takes keys and sizes: exec, or attach with input.
+  const typing = useRef(false);
+  const [mode, setMode] = useState<TerminalMode>(modes[0] ?? "attach");
+  const [attachInput, setAttachInput] = useState(false);
   const [status, setStatus] = useState<Status>({ kind: "idle" });
   const [command, setCommand] = useState("");
   const [user, setUser] = useState("");
@@ -59,7 +78,7 @@ export function ContainerTerminal({ environmentId, containerId }: { environmentI
 
   const send = (data: string) => {
     const open = socket.current;
-    if (open?.readyState !== WebSocket.OPEN) {
+    if (open?.readyState !== WebSocket.OPEN || !typing.current) {
       return;
     }
 
@@ -95,7 +114,7 @@ export function ContainerTerminal({ environmentId, containerId }: { environmentI
 
     const data = term.onData(send);
     const resize = term.onResize(({ cols, rows }) => {
-      if (socket.current?.readyState === WebSocket.OPEN) {
+      if (socket.current?.readyState === WebSocket.OPEN && typing.current) {
         socket.current.send(resizeFrame(cols, rows));
       }
     });
@@ -125,15 +144,19 @@ export function ContainerTerminal({ environmentId, containerId }: { environmentI
     term.reset();
     fit.current?.fit();
     const typed = parseCommand(command);
-    const ws = new WebSocket(
-      execUrl(window.location, environmentId, containerId, {
-        command: typed.length > 0 ? typed : DEFAULT_COMMAND,
-        user: user.trim(),
-        cols: term.cols,
-        rows: term.rows,
-      }),
-      [TERMINAL_SUBPROTOCOL],
-    );
+    const withInput = mode === "exec" || (attachInput && canType);
+    typing.current = withInput;
+    term.options.disableStdin = !withInput;
+    const url =
+      mode === "exec"
+        ? execUrl(window.location, environmentId, containerId, {
+            command: typed.length > 0 ? typed : DEFAULT_COMMAND,
+            user: user.trim(),
+            cols: term.cols,
+            rows: term.rows,
+          })
+        : attachUrl(window.location, environmentId, containerId, { input: withInput, cols: term.cols, rows: term.rows });
+    const ws = new WebSocket(url, [TERMINAL_SUBPROTOCOL]);
     ws.binaryType = "arraybuffer";
     socket.current = ws;
     setStatus({ kind: "connecting" });
@@ -187,9 +210,28 @@ export function ContainerTerminal({ environmentId, containerId }: { environmentI
   };
 
   const busy = status.kind === "connecting" || status.kind === "open";
+  const canSend = status.kind === "open" && typing.current;
 
   return (
     <div className="grid gap-3">
+      {modes.length > 1 && (
+        <div role="group" aria-label={t("terminal.mode")} className="flex gap-1.5">
+          {modes.map((m) => (
+            <Button
+              key={m}
+              type="button"
+              size="sm"
+              variant={mode === m ? "default" : "outline"}
+              aria-pressed={mode === m}
+              disabled={busy}
+              onClick={() => setMode(m)}
+            >
+              {t(m === "exec" ? "terminal.modes.exec" : "terminal.modes.attach")}
+            </Button>
+          ))}
+        </div>
+      )}
+      {mode === "attach" && <p className="text-muted-foreground text-sm">{t("terminal.attachHint")}</p>}
       <form
         className="flex flex-wrap items-end gap-3"
         onSubmit={(event) => {
@@ -199,32 +241,54 @@ export function ContainerTerminal({ environmentId, containerId }: { environmentI
           }
         }}
       >
-        <div className="grid min-w-48 flex-1 gap-1.5">
-          <Label htmlFor="terminal-command">{t("terminal.command")}</Label>
-          <Input
-            id="terminal-command"
-            className="font-mono"
-            value={command}
-            placeholder={t("terminal.commandPlaceholder")}
-            disabled={busy}
-            autoComplete="off"
-            spellCheck={false}
-            onChange={(event) => setCommand(event.target.value)}
-          />
-        </div>
-        <div className="grid w-36 gap-1.5">
-          <Label htmlFor="terminal-user">{t("terminal.user")}</Label>
-          <Input
-            id="terminal-user"
-            className="font-mono"
-            value={user}
-            placeholder={t("terminal.userPlaceholder")}
-            disabled={busy}
-            autoComplete="off"
-            spellCheck={false}
-            onChange={(event) => setUser(event.target.value)}
-          />
-        </div>
+        {mode === "exec" ? (
+          <>
+            <div className="grid min-w-48 flex-1 gap-1.5">
+              <Label htmlFor="terminal-command">{t("terminal.command")}</Label>
+              <Input
+                id="terminal-command"
+                className="font-mono"
+                value={command}
+                placeholder={t("terminal.commandPlaceholder")}
+                disabled={busy}
+                autoComplete="off"
+                spellCheck={false}
+                onChange={(event) => setCommand(event.target.value)}
+              />
+            </div>
+            <div className="grid w-36 gap-1.5">
+              <Label htmlFor="terminal-user">{t("terminal.user")}</Label>
+              <Input
+                id="terminal-user"
+                className="font-mono"
+                value={user}
+                placeholder={t("terminal.userPlaceholder")}
+                disabled={busy}
+                autoComplete="off"
+                spellCheck={false}
+                onChange={(event) => setUser(event.target.value)}
+              />
+            </div>
+          </>
+        ) : (
+          <div className="flex min-h-9 flex-1 items-center gap-2">
+            {canType ? (
+              <>
+                <Checkbox
+                  id="terminal-attach-input"
+                  checked={attachInput}
+                  disabled={busy}
+                  onCheckedChange={(checked) => setAttachInput(checked === true)}
+                />
+                <Label htmlFor="terminal-attach-input" className="font-normal">
+                  {t("terminal.attachInput")}
+                </Label>
+              </>
+            ) : (
+              <p className="text-muted-foreground text-sm">{t("terminal.attachReadOnly")}</p>
+            )}
+          </div>
+        )}
         {busy ? (
           <Button type="button" variant="outline" onClick={disconnect}>
             {status.kind === "connecting" && <Loader2Icon className="animate-spin" />}
@@ -254,7 +318,7 @@ export function ContainerTerminal({ environmentId, containerId }: { environmentI
           variant={ctrl ? "default" : "outline"}
           className="font-mono"
           aria-pressed={ctrl}
-          disabled={status.kind !== "open"}
+          disabled={!canSend}
           onClick={() => {
             control.current = !control.current;
             setCtrl(control.current);
@@ -270,7 +334,7 @@ export function ContainerTerminal({ environmentId, containerId }: { environmentI
             size="sm"
             variant="outline"
             className="font-mono"
-            disabled={status.kind !== "open"}
+            disabled={!canSend}
             onClick={() => {
               send(key.data);
               terminal.current?.focus();

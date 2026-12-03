@@ -11,15 +11,20 @@ using ContainerForest.Aggregator.Domain.Stacks;
 
 namespace ContainerForest.Aggregator.Application.Containers;
 
+/// <summary>How the user attaches to a container's main process (ADR-0022).</summary>
+/// <param name="Input">Type into it (Editor and the exec right); without it, watch only (Operator).</param>
+public sealed record AttachRequest(bool Input, int Cols, int Rows);
+
 /// <summary>What the user asks to run with exec (ADR-0022).</summary>
 /// <param name="User">Empty or null for the container's user.</param>
 /// <param name="WorkingDir">Empty or null for the container's working directory.</param>
 public sealed record ExecRequest(IReadOnlyList<string> Command, bool Tty, bool Stdin, string? User, string? WorkingDir, int Cols, int Rows);
 
 /// <summary>
-/// Opens terminal sessions in containers (ADR-0022): exec needs the Editor role on the container's stack (or its
-/// environment), the exec right of an API token, a running container that isn't part of container-forest, and a free
-/// slot. Every attempt, and the end of every session, goes to the audit log; what the session shows never does.
+/// Opens terminal sessions in containers (ADR-0022): exec and attach with input need the Editor role on the container's
+/// stack (or its environment) and the exec right of an API token; attach without input needs Operator. Always a
+/// running container that isn't part of container-forest, and a free slot. Every attempt, and the end of every session,
+/// goes to the audit log; what the session shows never does.
 /// </summary>
 public sealed class TerminalService(
     CurrentActor currentActor,
@@ -41,10 +46,51 @@ public sealed class TerminalService(
     /// <exception cref="NotFoundException">The environment or the container is invisible to the user.</exception>
     /// <exception cref="AccessDeniedException">The user is no Editor there, or the token lacks the exec right.</exception>
     /// <exception cref="DomainConflictException">A system container, a container that isn't running, or no free slot.</exception>
-    public async Task<ContainerTerminal> OpenExecAsync(
+    public Task<ContainerTerminal> OpenExecAsync(
         EnvironmentId environmentId, string containerId, ExecRequest request, CancellationToken cancellationToken)
     {
         Validate(request);
+        return OpenAsync(
+            environmentId,
+            containerId,
+            new TerminalAudit(AuditAction.ContainerExecStarted, AuditAction.ContainerExecEnded, Describe(request)),
+            input: true,
+            new TerminalRequest(
+                TerminalKind.Exec, request.Command, request.Tty, request.Stdin, request.User ?? "", request.WorkingDir ?? "",
+                request.Cols, request.Rows),
+            cancellationToken);
+    }
+
+    /// <param name="containerId">Full id, exact name or unique id prefix, see <see cref="ContainerLookup"/>.</param>
+    /// <exception cref="DomainValidationException">The size is invalid.</exception>
+    /// <exception cref="NotFoundException">The environment or the container is invisible to the user.</exception>
+    /// <exception cref="AccessDeniedException">Not allowed: Operator to watch, Editor and the token's exec right to type.</exception>
+    /// <exception cref="DomainConflictException">A system container, a container that isn't running, or no free slot.</exception>
+    public Task<ContainerTerminal> OpenAttachAsync(
+        EnvironmentId environmentId, string containerId, AttachRequest request, CancellationToken cancellationToken)
+    {
+        if (request.Cols is < 0 or > MaxSize || request.Rows is < 0 or > MaxSize)
+        {
+            throw new DomainValidationException($"The terminal size is at most {MaxSize} columns and rows.");
+        }
+
+        return OpenAsync(
+            environmentId,
+            containerId,
+            new TerminalAudit(AuditAction.ContainerAttachStarted, AuditAction.ContainerAttachEnded, request.Input ? "with input" : "read-only"),
+            request.Input,
+            new TerminalRequest(TerminalKind.Attach, [], Tty: true, request.Input, "", "", request.Cols, request.Rows),
+            cancellationToken);
+    }
+
+    private async Task<ContainerTerminal> OpenAsync(
+        EnvironmentId environmentId,
+        string containerId,
+        TerminalAudit actions,
+        bool input,
+        TerminalRequest agentRequest,
+        CancellationToken cancellationToken)
+    {
         var actor = await currentActor.GetAsync(cancellationToken);
         var environment = await environments.FindAsync(environmentId, cancellationToken);
         var assignments = await roleAssignments.ListForUserAsync(actor.Id, cancellationToken);
@@ -66,18 +112,21 @@ public sealed class TerminalService(
         }
 
         var target = new ContainerAuditTarget(container.Name, environment.Id, stack?.Id);
-        var draft = new AuditDraft(AuditAction.ContainerExecStarted, target) { Details = Describe(request) };
+        var draft = new AuditDraft(actions.Started, target) { Details = actions.Details };
         return await audit.RunAsync(draft, async () =>
         {
-            var mayExec = stack is not null
-                ? AccessPolicy.CanPerform(actor, environment, stack, assignments, Permission.Exec)
-                : AccessPolicy.CanPerform(actor, environment, assignments, Permission.Exec);
-            if (!mayExec)
+            var permission = input ? Permission.Exec : Permission.AttachReadOnly;
+            var allowed = stack is not null
+                ? AccessPolicy.CanPerform(actor, environment, stack, assignments, permission)
+                : AccessPolicy.CanPerform(actor, environment, assignments, permission);
+            if (!allowed)
             {
-                throw new AccessDeniedException($"A terminal in '{container.Name}' requires the Editor role.");
+                throw new AccessDeniedException(input
+                    ? $"A terminal in '{container.Name}' requires the Editor role."
+                    : $"Watching the console of '{container.Name}' requires the Operator role.");
             }
 
-            if (!actor.Scope.CanExec)
+            if (input && !actor.Scope.CanExec)
             {
                 throw new AccessDeniedException("This API token was created without the right to exec in containers.");
             }
@@ -96,14 +145,8 @@ public sealed class TerminalService(
             var slot = limiter.Acquire(actor.Id, environment.Id);
             try
             {
-                var session = await agents.OpenTerminalAsync(
-                    environment.Id,
-                    container.Id,
-                    new TerminalRequest(
-                        TerminalKind.Exec, request.Command, request.Tty, request.Stdin, request.User ?? "", request.WorkingDir ?? "",
-                        request.Cols, request.Rows),
-                    cancellationToken);
-                return new ContainerTerminal(session, slot, container.Name, target, audit, time);
+                var session = await agents.OpenTerminalAsync(environment.Id, container.Id, agentRequest, cancellationToken);
+                return new ContainerTerminal(session, slot, container.Name, target, audit, time, actions.Ended);
             }
             catch
             {
@@ -112,6 +155,8 @@ public sealed class TerminalService(
             }
         }, cancellationToken);
     }
+
+    private sealed record TerminalAudit(AuditAction Started, AuditAction Ended, string Details);
 
     /// <summary>The program and how many arguments follow it: the arguments may hold a secret.</summary>
     private static string Describe(ExecRequest request)
@@ -158,7 +203,13 @@ public sealed class TerminalService(
 
 /// <summary>An open terminal session; <see cref="EndAsync"/> records its end and gives its slot back.</summary>
 public sealed class ContainerTerminal(
-    ITerminalSession session, IDisposable slot, string containerName, AuditTarget target, IAuditTrail audit, TimeProvider time)
+    ITerminalSession session,
+    IDisposable slot,
+    string containerName,
+    AuditTarget target,
+    IAuditTrail audit,
+    TimeProvider time,
+    AuditAction endedAction = AuditAction.ContainerExecEnded)
 {
     private readonly long openedAt = time.GetTimestamp();
     private int ended;
@@ -188,7 +239,7 @@ public sealed class ContainerTerminal(
         var length = time.GetElapsedTime(openedAt);
         var details = exitCode is { } code ? $"{reason}, exit code {code}" : reason;
         await audit.RecordAsync(
-            AuditAction.ContainerExecEnded,
+            endedAction,
             AuditOutcome.Succeeded,
             target,
             $"{details}, after {length:hh\\:mm\\:ss}",

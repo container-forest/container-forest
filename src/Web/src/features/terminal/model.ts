@@ -47,6 +47,30 @@ function clampSize(value: number): number {
   return Math.max(1, Math.min(MAX_SIZE, Math.floor(value)));
 }
 
+/** Attach joins the main process; without input it only shows what the process prints. */
+export function attachUrl(
+  location: Pick<Location, "protocol" | "host">,
+  environmentId: string,
+  containerId: string,
+  options: { input: boolean; cols: number; rows: number },
+): string {
+  const query = new URLSearchParams({
+    input: String(options.input),
+    cols: String(clampSize(options.cols)),
+    rows: String(clampSize(options.rows)),
+  });
+  const scheme = location.protocol === "https:" ? "wss:" : "ws:";
+  const path = `/api/environments/${encodeURIComponent(environmentId)}/containers/${encodeURIComponent(containerId)}/attach`;
+  return `${scheme}//${location.host}${path}?${query.toString()}`;
+}
+
+export type TerminalMode = "exec" | "attach";
+
+/** The modes the user may open: exec needs canExec, watching the console canAttach. */
+export function availableModes(container: { canExec: boolean; canAttach: boolean }): TerminalMode[] {
+  return [...(container.canExec ? (["exec"] as const) : []), ...(container.canExec || container.canAttach ? (["attach"] as const) : [])];
+}
+
 const encoder = new TextEncoder();
 
 export function inputFrame(data: string | Uint8Array): Uint8Array<ArrayBuffer> {

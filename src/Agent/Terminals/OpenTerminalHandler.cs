@@ -10,7 +10,8 @@ namespace ContainerForest.Agent.Terminals;
 /// Starts a terminal session (ADR-0022): creates the exec, opens a Terminal call and says hello on it, starts the exec
 /// and answers TerminalStarted; <see cref="TerminalSession"/> then copies the bytes. Exec is the agent's only command
 /// with a user's argument vector: it runs inside the container through Docker's exec API, never privileged, and only
-/// while Agent:Exec:Enabled allows it.
+/// while Agent:Exec:Enabled allows it. Attach joins the main process instead; with input it needs the same switch,
+/// read-only it does not.
 /// </summary>
 public sealed class OpenTerminalHandler(
     IDockerGateway docker,
@@ -29,19 +30,24 @@ public sealed class OpenTerminalHandler(
     protected override async Task<CommandResult> ExecuteAsync(
         OpenTerminal command, ICommandProgress progress, CancellationToken cancellationToken)
     {
-        if (command.Kind != TerminalKind.Exec)
+        if (command.Kind is not (TerminalKind.Exec or TerminalKind.Attach))
         {
-            throw command.Kind == TerminalKind.Attach
-                ? new UnsupportedOptionException("attaching to a container's console")
-                : new InvalidCommandArgumentException("kind must be set.");
+            throw new InvalidCommandArgumentException("kind must be set.");
         }
 
-        if (!options.Value.Exec.Enabled)
+        // Read-only attach only shows what the process prints; anything that types into a container needs the switch.
+        if (!options.Value.Exec.Enabled && (command.Kind == TerminalKind.Exec || command.Stdin))
         {
             throw new ExecDisabledException();
         }
 
         var containerId = ContainerIds.Validate(command.ContainerId);
+        ValidateSession(command);
+        if (command.Kind == TerminalKind.Attach)
+        {
+            return await AttachAsync(command, containerId, cancellationToken);
+        }
+
         var spec = Validate(command);
 
         var execId = await docker.CreateExecAsync(containerId, spec, cancellationToken);
@@ -71,9 +77,46 @@ public sealed class OpenTerminalHandler(
         logger.LogInformation(
             "Exec {ExecId} started in container {ContainerId} ({ArgumentCount} arguments, tty {Tty})",
             execId, containerId, spec.Command.Count, spec.Tty);
-        var terminal = new TerminalSession(docker, call, stream, execId, spec.Tty, spec.Stdin, time, logger);
+        var terminal = new TerminalSession(call, stream, TerminalTarget.Exec(docker, execId), spec.Tty, spec.Stdin, time, logger);
         _ = Task.Run(() => terminal.RunAsync(session), CancellationToken.None);
         return new CommandResult { TerminalStarted = new TerminalStarted { ExecId = execId } };
+    }
+
+    private async Task<CommandResult> AttachAsync(OpenTerminal command, string containerId, CancellationToken cancellationToken)
+    {
+        if (command.Cols > MaxSize || command.Rows > MaxSize)
+        {
+            throw new InvalidCommandArgumentException($"cols and rows must be at most {MaxSize}.");
+        }
+
+        var (call, session) = link.Open();
+        ITerminalStream? stream = null;
+        bool tty;
+        try
+        {
+            await call.SendAsync(
+                new TerminalUp { Hello = new TerminalHello { SessionId = command.SessionId, SessionSecret = command.SessionSecret } },
+                cancellationToken);
+            (stream, tty) = await docker.AttachAsync(containerId, command.Stdin, cancellationToken);
+
+            // Only a session that may type may change the size: a read-only viewer would redraw someone else's screen.
+            if (tty && command.Stdin && command.Cols > 0 && command.Rows > 0)
+            {
+                await docker.ResizeContainerAsync(containerId, (int)command.Cols, (int)command.Rows, cancellationToken);
+            }
+        }
+        catch
+        {
+            stream?.Dispose();
+            call.Dispose();
+            throw;
+        }
+
+        logger.LogInformation("Attached to container {ContainerId} (input {Stdin}, tty {Tty})", containerId, command.Stdin, tty);
+        var terminal = new TerminalSession(
+            call, stream, TerminalTarget.Attach(docker, containerId), tty && command.Stdin, command.Stdin, time, logger);
+        _ = Task.Run(() => terminal.RunAsync(session), CancellationToken.None);
+        return new CommandResult { TerminalStarted = new TerminalStarted() };
     }
 
     private static ExecSpec Validate(OpenTerminal command)
@@ -99,12 +142,15 @@ public sealed class OpenTerminalHandler(
             throw new InvalidCommandArgumentException($"cols and rows must be at most {MaxSize}.");
         }
 
+        return new ExecSpec([.. command.Command], command.Tty, command.Stdin, command.User, command.WorkingDir);
+    }
+
+    private static void ValidateSession(OpenTerminal command)
+    {
         if (command.SessionId.Length == 0 || command.SessionSecret.Length != SecretLength)
         {
             throw new InvalidCommandArgumentException($"session_id must be set and session_secret {SecretLength} bytes.");
         }
-
-        return new ExecSpec([.. command.Command], command.Tty, command.Stdin, command.User, command.WorkingDir);
     }
 
     private static bool IsName(string value) => value.Length <= MaxNameLength && !value.Contains('\0');

@@ -58,6 +58,7 @@ internal static class ForestCli
                 new ContainerControlCommand(ContainerAction.Remove, "Remove a stopped container; its volumes stay (Editor)."),
                 new ContainerLogsCommand(),
                 new ContainerExecCommand(),
+                new ContainerAttachCommand(),
                 new ContainerStatsCommand()),
             new CommandGroup("unmanaged", "Unmanaged stacks: compose projects run by hand on the host (ADR-0016).",
                 new UnmanagedListCommand(),

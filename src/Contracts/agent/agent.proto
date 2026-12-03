@@ -88,6 +88,14 @@ message Hello {
   MetricsSource metrics_source = 5;
   // Seconds between MetricsSample messages; 0 when the agent sends none.
   int32 metrics_interval_seconds = 6;
+  // Which terminals (ADR-0022) the agent opens; TERMINAL_SUPPORT_UNSPECIFIED from agents without terminals.
+  TerminalSupport terminal_support = 7;
+}
+
+enum TerminalSupport {
+  TERMINAL_SUPPORT_UNSPECIFIED = 0;
+  TERMINAL_SUPPORT_WATCH_ONLY = 1;  // Agent:Exec:Enabled is off: only attach without input
+  TERMINAL_SUPPORT_FULL = 2;        // exec, and attach with or without input
 }
 
 enum MetricsSource {

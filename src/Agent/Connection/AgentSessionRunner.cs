@@ -98,6 +98,7 @@ public sealed class AgentSessionRunner(
             BootId = bootIds.GetBootId(),
             MetricsSource = metricsSource,
             MetricsIntervalSeconds = metricsSource == MetricsSource.Disabled ? 0 : (int)Math.Ceiling(options.Value.MetricsInterval.TotalSeconds),
+            TerminalSupport = options.Value.Exec.Enabled ? TerminalSupport.Full : TerminalSupport.WatchOnly,
         };
     }
 

@@ -41,13 +41,19 @@ Only what isn't visible from a screen's code. Paths are relative to `src/Web`. S
 
 ADR-0022, [containers.md](containers.md#terminals). The *Terminal* tab of a container (`/containers/$environmentId/$containerId/terminal`, in `ContainerTabs` only with `canExec` or `canAttach` from the containers list; `availableModes` gives *Exec* and *Attach*); `ContainerTerminal` in `src/components/terminal`, frames and parsing in `src/features/terminal/model.ts`.
 
-- **xterm.js** (`@xterm/xterm`, `@xterm/addon-fit`) is loaded only with this route's lazy chunk. The terminal is dark in both themes. `FitAddon` follows a `ResizeObserver` on its box, and each new size is sent as a resize frame.
+- **xterm.js** (`@xterm/xterm`, `@xterm/addon-fit`, `@xterm/addon-search`, `@xterm/addon-web-links`) is loaded only with this route's lazy chunk. The terminal is dark in both themes. `FitAddon` follows a `ResizeObserver` on its box, and each new size is sent as a resize frame.
 - **Nothing opens on its own:** the session starts with *Connect* (every session is audited). The command field is split by `parseCommand` (spaces, quotes, no shell expansion); empty means bash, or sh without bash (`DEFAULT_COMMAND`). *User* is optional.
 - **Refusals:** the socket asks for the subprotocol `cf-terminal`, so a refusal arrives as an error frame and the close code 4000 + status; `refusalMessageKey` gives the panel's own text, with the aggregator's English detail under it. An exit frame shows the exit code; an error frame before a close (idle, too long, the agent gone) is shown as the reason.
 - **Attach** joins the main process from now on; *Type into the console* is offered only with `canExec`, otherwise it is read-only (xterm's `disableStdin`, no resize frames). The screen says that Ctrl+C goes to that process. For a process without a TTY (the *started* frame) xterm gets `convertEol`, or bare `\n` line ends would draw a staircase.
+- **Idle warning:** the *idle warning* frame shows a banner counting down to the close, with *Stay connected* (a keep-alive frame); any input or output hides it. A session the server ended itself shows why from the close reason (`serverCloseKey`: idle, too long, closed by an administrator) instead of *The connection was lost*.
+- **Search and links:** *Search* (or Ctrl+Shift+F in the terminal; plain Ctrl+F belongs to the program) opens a field over the terminal: Enter and the arrows find the next and previous match in the scrollback, Esc closes it. URLs in the output are links (`WebLinksAddon`), opened in a new tab without `window.opener`.
 - **Touch keys:** below `md`, a bar with Ctrl (a toggle for the next letter, `withControl`), Esc, Tab, arrows, ^C and ^D.
 - The session's content lives only in xterm's buffer; leaving the page closes the socket and ends the shell.
 - **Tokens:** `TokenOptionsFields` has the exec box (cleared and disabled by *Read-only*, like *Decrypt secrets*); the CLI approval page ticks it when `execRequested`.
+
+## Open terminals
+
+`/terminals` (administrators; *Open terminals* under *Administration*): `openTerminalsQuery` polls every 5 s, with who holds each session, the container and environment, exec / attach with input / watching (`sessionKindKey`), the program as audited, when it was opened and how long it has been open (`sessionLength`, ticking every second). *Close* asks first (`ConfirmAction`) and calls `DELETE /api/terminals/{id}`.
 
 ## Resource usage
 

@@ -60,7 +60,15 @@ public sealed class AgentGatewayService(
             throw new RpcException(new Status(StatusCode.InvalidArgument, ex.Message));
         }
 
-        var session = new AgentSession(environmentId, responseStream, time.GetUtcNow(), logger);
+        var session = new AgentSession(environmentId, responseStream, time.GetUtcNow(), logger)
+        {
+            TerminalSupport = hello.TerminalSupport switch
+            {
+                TerminalSupport.Full => AgentTerminalSupport.Full,
+                TerminalSupport.WatchOnly => AgentTerminalSupport.WatchOnly,
+                _ => AgentTerminalSupport.None,
+            },
+        };
         registry.Open(session);
         metrics.SetSource(environmentId, MetricsMapper.ToSource(hello.MetricsSource), hello.MetricsIntervalSeconds);
         connectivity.Connected(environmentId, session.ConnectedAt);

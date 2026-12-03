@@ -131,6 +131,35 @@ public sealed class CliExecTests : IDisposable
         Assert.Equal("shutting down\n", Encoding.UTF8.GetString(stdout.ToArray()));
     }
 
+    [Fact]
+    public async Task The_idle_warning_goes_to_stderr()
+    {
+        await using var app = new AggregatorApp
+        {
+            Customize = b =>
+            {
+                b.UseSetting("Terminals:IdleTimeout", "00:00:02");
+                b.UseSetting("Terminals:IdleWarning", "00:00:01");
+            },
+        };
+        await using var agent = await app.EnrollAndConnectAsync();
+        var token = await CreateTokenAsync(app, exec: false);
+        var stderr = new MemoryStream();
+
+        var running = RunAsync(app, null, new MemoryStream(), stderr, "--url", "http://localhost", "--token", token,
+            "container", "attach", "--no-stdin", "web-app-1");
+        await TerminalEndpointsTests.AnswerListAsync(agent);
+        var open = await agent.ReceiveAsync();
+        using var call = await TerminalEndpointsTests.OpenCallAsync(app, agent, open.OpenTerminal);
+        await agent.SendAsync(new AgentMessage { Result = new CommandResult { RequestId = open.RequestId, TerminalStarted = new TerminalStarted() } });
+
+        var (code, _, error) = await running;
+
+        Assert.NotEqual(0, code);
+        Assert.Contains("the terminal closes in 1 s", Encoding.UTF8.GetString(stderr.ToArray()));
+        Assert.Contains("without input or output", error);
+    }
+
     private async Task<(int Code, string Output, string Error)> RunAsync(
         AggregatorApp app, Stream? stdin, Stream stdout, Stream stderr, params string[] args)
     {

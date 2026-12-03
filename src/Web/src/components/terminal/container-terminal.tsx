@@ -1,10 +1,12 @@
 import "@xterm/xterm/css/xterm.css";
 import { FitAddon } from "@xterm/addon-fit";
+import { SearchAddon } from "@xterm/addon-search";
+import { WebLinksAddon } from "@xterm/addon-web-links";
 import { Terminal } from "@xterm/xterm";
 import { cn } from "cn";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Loader2Icon, TerminalIcon } from "@/components/icons";
+import { ChevronDownIcon, ChevronUpIcon, Loader2Icon, SearchIcon, TerminalIcon, XIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -16,11 +18,13 @@ import {
   attachUrl,
   execUrl,
   inputFrame,
+  keepAliveFrame,
   parseCommand,
   parseServerFrame,
   refusalMessageKey,
   refusalStatus,
   resizeFrame,
+  serverCloseKey,
   touchKeys,
   withControl,
 } from "@/features/terminal/model";
@@ -32,6 +36,7 @@ type Status =
   | { kind: "open"; attach: boolean }
   | { kind: "exited"; exitCode: number | null }
   | { kind: "closed" }
+  | { kind: "ended"; key: MessageKey }
   | { kind: "refused"; key: MessageKey; detail: string }
   | { kind: "lost"; detail: string };
 
@@ -64,6 +69,8 @@ export function ContainerTerminal({
   const host = useRef<HTMLDivElement>(null);
   const terminal = useRef<Terminal>(null);
   const fit = useRef<FitAddon>(null);
+  const search = useRef<SearchAddon>(null);
+  const searchInput = useRef<HTMLInputElement>(null);
   const socket = useRef<WebSocket>(null);
   const control = useRef(false);
   const closedByUser = useRef(false);
@@ -75,6 +82,53 @@ export function ContainerTerminal({
   const [command, setCommand] = useState("");
   const [user, setUser] = useState("");
   const [ctrl, setCtrl] = useState(false);
+  // Seconds left before the server closes an idle session; null while there is no warning.
+  const [idleLeft, setIdleLeft] = useState<number | null>(null);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const [notFound, setNotFound] = useState(false);
+
+  // Counts the warning down; any input, output or "Stay connected" clears it.
+  useEffect(() => {
+    if (idleLeft === null || idleLeft <= 0) {
+      return;
+    }
+
+    const timer = window.setTimeout(() => setIdleLeft((left) => (left === null ? null : left - 1)), 1000);
+    return () => window.clearTimeout(timer);
+  }, [idleLeft]);
+
+  const keepAlive = () => {
+    if (socket.current?.readyState === WebSocket.OPEN) {
+      socket.current.send(keepAliveFrame());
+    }
+
+    setIdleLeft(null);
+    terminal.current?.focus();
+  };
+
+  const openSearch = () => {
+    setSearchOpen(true);
+    // The input exists after the next render.
+    window.setTimeout(() => searchInput.current?.select(), 0);
+  };
+
+  const closeSearch = () => {
+    setSearchOpen(false);
+    setNotFound(false);
+    search.current?.clearDecorations();
+    terminal.current?.clearSelection();
+    terminal.current?.focus();
+  };
+
+  const find = (backwards: boolean) => {
+    if (query === "") {
+      return;
+    }
+
+    const found = backwards ? search.current?.findPrevious(query) : search.current?.findNext(query);
+    setNotFound(found === false);
+  };
 
   const send = (data: string) => {
     const open = socket.current;
@@ -89,6 +143,7 @@ export function ContainerTerminal({
     }
 
     open.send(inputFrame(data));
+    setIdleLeft(null);
   };
 
   // The xterm instance lives as long as the screen; sessions come and go in it.
@@ -106,11 +161,26 @@ export function ContainerTerminal({
       theme,
     });
     const fitAddon = new FitAddon();
+    const searchAddon = new SearchAddon();
     term.loadAddon(fitAddon);
+    term.loadAddon(searchAddon);
+    // Links open in a new tab without access to the panel (the addon clears window.opener).
+    term.loadAddon(new WebLinksAddon());
+    // Ctrl+Shift+F searches; plain Ctrl+F belongs to the program in the terminal.
+    term.attachCustomKeyEventHandler((event) => {
+      if (event.type === "keydown" && event.ctrlKey && event.shiftKey && event.code === "KeyF") {
+        event.preventDefault();
+        openSearch();
+        return false;
+      }
+
+      return true;
+    });
     term.open(element);
     fitAddon.fit();
     terminal.current = term;
     fit.current = fitAddon;
+    search.current = searchAddon;
 
     const data = term.onData(send);
     const resize = term.onResize(({ cols, rows }) => {
@@ -129,8 +199,9 @@ export function ContainerTerminal({
       socket.current = null;
       term.dispose();
       terminal.current = null;
+      search.current = null;
     };
-    // `send` reads refs only.
+    // `send` and `openSearch` read refs and set state only.
   }, []);
 
   const connect = () => {
@@ -161,6 +232,7 @@ export function ContainerTerminal({
     ws.binaryType = "arraybuffer";
     socket.current = ws;
     setStatus({ kind: "connecting" });
+    setIdleLeft(null);
 
     let exited: number | null | undefined;
     let error = "";
@@ -177,6 +249,10 @@ export function ContainerTerminal({
       switch (message.kind) {
         case "output":
           term.write(message.data);
+          setIdleLeft(null);
+          break;
+        case "idleWarning":
+          setIdleLeft(message.seconds);
           break;
         case "exit":
           exited = message.exitCode;
@@ -196,11 +272,15 @@ export function ContainerTerminal({
       }
 
       socket.current = null;
+      setIdleLeft(null);
       const refused = refusalStatus(event.code);
+      const ended = serverCloseKey(event.reason);
       if (refused !== null) {
         setStatus({ kind: "refused", key: refusalMessageKey(refused), detail: error });
       } else if (exited !== undefined) {
         setStatus({ kind: "exited", exitCode: exited });
+      } else if (ended !== null) {
+        setStatus({ kind: "ended", key: ended });
       } else if (closedByUser.current) {
         setStatus({ kind: "closed" });
       } else {
@@ -309,6 +389,70 @@ export function ContainerTerminal({
 
       <StatusLine status={status} />
 
+      {idleLeft !== null && status.kind === "open" && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-500/50 bg-amber-500/10 px-3 py-2 text-sm"
+        >
+          <p>{t("terminal.idleWarning", { seconds: Math.max(idleLeft, 0) })}</p>
+          <Button type="button" size="sm" variant="outline" onClick={keepAlive}>
+            {t("terminal.stayConnected")}
+          </Button>
+        </div>
+      )}
+
+      <div className="flex flex-wrap items-center justify-end gap-1.5">
+        {searchOpen ? (
+          <form
+            role="search"
+            className="flex items-center gap-1.5"
+            onSubmit={(event) => {
+              event.preventDefault();
+              find(false);
+            }}
+          >
+            <Input
+              ref={searchInput}
+              aria-label={t("terminal.search")}
+              aria-invalid={notFound || undefined}
+              className="h-8 w-56 font-mono"
+              value={query}
+              placeholder={t("terminal.searchPlaceholder")}
+              autoComplete="off"
+              spellCheck={false}
+              onChange={(event) => {
+                setQuery(event.target.value);
+                setNotFound(false);
+              }}
+              onKeyDown={(event) => {
+                if (event.key === "Escape") {
+                  event.preventDefault();
+                  closeSearch();
+                } else if (event.key === "Enter" && event.shiftKey) {
+                  event.preventDefault();
+                  find(true);
+                }
+              }}
+            />
+            {notFound && <span className="text-muted-foreground text-xs">{t("terminal.notFound")}</span>}
+            <Button type="button" size="icon-sm" variant="ghost" aria-label={t("terminal.searchPrevious")} onClick={() => find(true)}>
+              <ChevronUpIcon />
+            </Button>
+            <Button type="submit" size="icon-sm" variant="ghost" aria-label={t("terminal.searchNext")}>
+              <ChevronDownIcon />
+            </Button>
+            <Button type="button" size="icon-sm" variant="ghost" aria-label={t("terminal.searchClose")} onClick={closeSearch}>
+              <XIcon />
+            </Button>
+          </form>
+        ) : (
+          <Button type="button" size="sm" variant="ghost" title={t("terminal.searchShortcut")} onClick={openSearch}>
+            <SearchIcon />
+            {t("terminal.search")}
+          </Button>
+        )}
+      </div>
+
       <div
         ref={host}
         className={cn("h-[60vh] min-h-64 overflow-hidden rounded-md border p-2", status.kind === "idle" && "opacity-60")}
@@ -372,6 +516,12 @@ function StatusLine({ status }: { status: Status }) {
       return (
         <p role="status" className="text-muted-foreground text-sm">
           {t("terminal.closed")}
+        </p>
+      );
+    case "ended":
+      return (
+        <p role="status" className="text-muted-foreground text-sm">
+          {t(status.key)}
         </p>
       );
     case "refused":

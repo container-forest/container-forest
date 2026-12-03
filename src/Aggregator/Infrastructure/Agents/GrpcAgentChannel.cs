@@ -30,6 +30,9 @@ internal sealed class GrpcAgentChannel(
 
     public bool IsOnline(EnvironmentId environmentId) => registry.IsOnline(environmentId);
 
+    public AgentTerminalSupport GetTerminalSupport(EnvironmentId environmentId) =>
+        registry.TryGet(environmentId, out var session) ? session.TerminalSupport : AgentTerminalSupport.None;
+
     public void Disconnect(EnvironmentId environmentId, string reason) => registry.Close(environmentId, reason);
 
     public async Task<IReadOnlyList<ContainerSnapshot>> ListContainersAsync(

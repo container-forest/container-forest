@@ -302,6 +302,10 @@ internal sealed class FakeAgentChannel : IAgentChannel
 
     public bool IsOnline(EnvironmentId environmentId) => Online;
 
+    public AgentTerminalSupport TerminalSupport { get; set; } = AgentTerminalSupport.Full;
+
+    public AgentTerminalSupport GetTerminalSupport(EnvironmentId environmentId) => Online ? TerminalSupport : AgentTerminalSupport.None;
+
     public List<EnvironmentId> Disconnected { get; } = [];
 
     public void Disconnect(EnvironmentId environmentId, string reason) => Disconnected.Add(environmentId);

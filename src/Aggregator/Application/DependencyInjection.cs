@@ -48,7 +48,7 @@ public static class DependencyInjection
         services.AddScoped<ContainerQueryService>();
         services.AddScoped<ContainerLogService>();
         services.AddScoped<TerminalService>();
-        services.AddSingleton<TerminalLimiter>();
+        services.AddSingleton<TerminalSessions>();
         services.AddSingleton<Metrics.MetricsBuffer>();
         services.AddScoped<Metrics.MetricsQueryService>();
         services.AddScoped<Metrics.MetricsSettingsService>();

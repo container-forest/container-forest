@@ -6118,6 +6118,105 @@
         }
       }
     },
+    "/api/terminals": {
+      "get": {
+        "tags": [
+          "Containers"
+        ],
+        "summary": "The terminals open on the aggregator; administrators only.",
+        "operationId": "ListOpenTerminals",
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/OpenTerminalResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/terminals/{terminalId}": {
+      "delete": {
+        "tags": [
+          "Containers"
+        ],
+        "summary": "Closes someone's terminal: an exec is hung up, an attach detaches; administrators only.",
+        "operationId": "CloseTerminal",
+        "parameters": [
+          {
+            "name": "terminalId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/environments/{id}/age-keys": {
       "get": {
         "tags": [
@@ -12177,6 +12276,7 @@
           "ContainerExecEnded",
           "ContainerAttachStarted",
           "ContainerAttachEnded",
+          "ContainerTerminalClosed",
           "SecretsDecrypted",
           "SecretRevealed",
           "SecretRevealedUnverified",
@@ -15713,6 +15813,57 @@
           "Expired"
         ]
       },
+      "OpenTerminalResponse": {
+        "required": [
+          "id",
+          "userId",
+          "userName",
+          "environmentId",
+          "environmentName",
+          "containerName",
+          "kind",
+          "input",
+          "details",
+          "startedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "userId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "userName": {
+            "type": "string"
+          },
+          "environmentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "environmentName": {
+            "type": "string"
+          },
+          "containerName": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "input": {
+            "type": "boolean"
+          },
+          "details": {
+            "type": "string"
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
       "PasskeyConfirmationResponse": {
         "required": [
           "required"
@@ -17575,6 +17726,9 @@
     },
     {
       "name": "Environments"
+    },
+    {
+      "name": "Containers"
     },
     {
       "name": "Age keys"

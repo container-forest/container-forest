@@ -1,6 +1,8 @@
 using System.Net;
+using System.Net.Http.Json;
 using System.Net.WebSockets;
 using System.Text;
+using ContainerForest.Aggregator.Api.Contracts;
 using ContainerForest.Contracts.Agent;
 using Google.Protobuf;
 
@@ -80,6 +82,104 @@ public class TerminalEndpointsTests
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(Ct);
         timeout.CancelAfter(TimeSpan.FromSeconds(5));
         Assert.False(await call.ResponseStream.MoveNext(timeout.Token));
+    }
+
+    [Fact]
+    public async Task An_idle_session_is_warned_and_a_keep_alive_postpones_the_close()
+    {
+        await using var app = new AggregatorApp
+        {
+            Customize = b =>
+            {
+                b.UseSetting("Terminals:IdleTimeout", "00:00:03");
+                b.UseSetting("Terminals:IdleWarning", "00:00:01");
+            },
+        };
+        await using var agent = await app.EnrollAndConnectAsync();
+        var (socket, call) = await OpenExecAsync(app, agent);
+        using var _ = socket;
+        using var __ = call;
+
+        Assert.Equal(new byte[] { 6, 0, 0, 0, 1 }, await ReceiveAsync(socket));
+        await socket.SendAsync(new byte[] { 3 }, WebSocketMessageType.Binary, true, Ct);
+
+        // Without the keep alive the idle close would come a second after the warning; instead the next warning does.
+        Assert.Equal(new byte[] { 6, 0, 0, 0, 1 }, await ReceiveAsync(socket));
+        var closed = await ReceiveAsync(socket);
+        Assert.Equal(4, closed[0]);
+        Assert.Contains("without input or output", Encoding.UTF8.GetString(closed.AsSpan(1)));
+    }
+
+    [Fact]
+    public async Task An_administrator_closes_someone_elses_terminal()
+    {
+        await using var app = new AggregatorApp();
+        await using var agent = await app.EnrollAndConnectAsync();
+        var (socket, call) = await OpenExecAsync(app, agent);
+        using var _ = socket;
+        using var __ = call;
+        using var http = app.CreateClient();
+
+        var open = await http.GetFromJsonAsync<List<OpenTerminalResponse>>("/api/terminals", AggregatorApp.Json, Ct);
+        var terminal = Assert.Single(open!);
+        Assert.Equal(("web-app-1", "exec", true, "sh, tty"), (terminal.ContainerName, terminal.Kind, terminal.Input, terminal.Details));
+
+        var response = await http.DeleteAsync($"/api/terminals/{terminal.Id}", Ct);
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        var error = await ReceiveAsync(socket);
+        Assert.Equal("An administrator closed the terminal.", Encoding.UTF8.GetString(error.AsSpan(1)));
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        timeout.CancelAfter(TimeSpan.FromSeconds(5));
+        Assert.False(await call.ResponseStream.MoveNext(timeout.Token));
+        Assert.Equal(HttpStatusCode.NotFound, (await http.DeleteAsync($"/api/terminals/{terminal.Id}", Ct)).StatusCode);
+    }
+
+    [Theory]
+    [InlineData(TerminalSupport.Full, true, true)]
+    [InlineData(TerminalSupport.WatchOnly, false, true)]
+    [InlineData(TerminalSupport.Unspecified, false, false)]
+    public async Task The_container_list_hides_terminals_the_agent_does_not_open(TerminalSupport terminals, bool canExec, bool canAttach)
+    {
+        await using var app = new AggregatorApp();
+        await using var agent = await app.EnrollAndConnectAsync(terminals: terminals);
+        using var http = app.CreateClient();
+
+        var listing = http.GetStringAsync($"/api/environments/{agent.EnvironmentId}/containers", Ct);
+        await AnswerListAsync(agent);
+        using var json = System.Text.Json.JsonDocument.Parse(await listing);
+
+        var container = json.RootElement.EnumerateArray().Single();
+        Assert.Equal((canExec, canAttach), (container.GetProperty("canExec").GetBoolean(), container.GetProperty("canAttach").GetBoolean()));
+    }
+
+    [Fact]
+    public async Task Only_administrators_list_open_terminals()
+    {
+        await using var app = new AggregatorApp();
+        await app.CreateUserAsync("olga", isAdmin: false);
+        using var http = app.CreateClientAs("olga");
+
+        var response = await http.GetAsync("/api/terminals", Ct);
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    /// <summary>Opens an exec in web-app-1 and reads the started frame.</summary>
+    private static async Task<(WebSocket Socket, global::Grpc.Core.AsyncDuplexStreamingCall<TerminalUp, TerminalDown> Call)> OpenExecAsync(
+        AggregatorApp app, FakeAgent agent)
+    {
+        var connecting = Socket(app).ConnectAsync(ExecUri(app, agent, "command=sh"), Ct);
+        await AnswerListAsync(agent);
+        var open = await agent.ReceiveAsync();
+        var call = await OpenCallAsync(app, agent, open.OpenTerminal);
+        await agent.SendAsync(new AgentMessage
+        {
+            Result = new CommandResult { RequestId = open.RequestId, TerminalStarted = new TerminalStarted { ExecId = "e1", Tty = true } },
+        });
+        var socket = await connecting;
+        Assert.Equal(new byte[] { 5, 1 }, await ReceiveAsync(socket));
+        return (socket, call);
     }
 
     [Fact]

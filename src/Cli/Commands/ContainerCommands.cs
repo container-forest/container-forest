@@ -2,6 +2,7 @@ using System.CommandLine;
 using ContainerForest.Cli.Api;
 using ContainerForest.Cli.Api.Generated.Models;
 using ContainerForest.Cli.Output;
+using ContainerForest.Cli.Terminals;
 
 namespace ContainerForest.Cli.Commands;
 
@@ -140,6 +141,84 @@ internal sealed class ContainerLogsCommand() : EnvironmentCommand("logs", "Show 
         }
 
         await context.Output.Out.FlushAsync(context.CancellationToken);
+    }
+}
+
+/// <summary>
+/// <c>forest container exec [-i] [-t] [-u USER] [-w DIR] NAME -- COMMAND...</c>: runs a command in a running container
+/// through the aggregator (ADR-0022), like <c>docker exec</c>; exits with the command's exit code.
+/// </summary>
+internal sealed class ContainerExecCommand() : EnvironmentCommand("exec", "Run a command in a running container (Editor; a token needs the exec right).")
+{
+    private readonly Argument<string> container = new("container") { Description = "Container name, id or unique id prefix." };
+
+    private readonly Argument<string[]> command = new("command")
+    {
+        Description = "The program and its arguments; put them after '--' when they start with '-'.",
+        Arity = ArgumentArity.OneOrMore,
+    };
+
+    private readonly Option<bool> interactive = new("--interactive", "-i") { Description = "Send standard input to the command." };
+    private readonly Option<bool> tty = new("--tty", "-t") { Description = "Give the command a terminal (with -i: an interactive shell)." };
+    private readonly Option<string?> user = new("--user", "-u") { Description = "Run as this user (name or uid[:gid]) instead of the container's." };
+    private readonly Option<string?> workdir = new("--workdir", "-w") { Description = "Run in this directory instead of the container's." };
+
+    protected override void Configure(Command command)
+    {
+        base.Configure(command);
+        command.Add(container);
+        command.Add(this.command);
+        command.Add(interactive);
+        command.Add(tty);
+        command.Add(user);
+        command.Add(workdir);
+    }
+
+    protected override async Task<int> ExecuteAsync(CommandContext context, EnvironmentResponse environment)
+    {
+        var withTty = context.Value(tty);
+        var withInput = context.Value(interactive);
+        var terminal = context.Host.Terminal;
+        var raw = withTty && withInput && terminal is { IsTerminal: true };
+        if (withTty && withInput && !raw && terminal is not null)
+        {
+            throw new CliException("-it needs a terminal: standard input or output is redirected. Leave out -t.", ExitCodes.Usage);
+        }
+
+        var size = withTty ? terminal?.Size : null;
+        var query = new List<string>();
+        query.AddRange(context.Value(this.command).Select(a => "command=" + Uri.EscapeDataString(a)));
+        query.Add("tty=" + (withTty ? "true" : "false"));
+        query.Add("stdin=" + (withInput ? "true" : "false"));
+        if (context.Value(user) is { Length: > 0 } name)
+        {
+            query.Add("user=" + Uri.EscapeDataString(name));
+        }
+
+        if (context.Value(workdir) is { Length: > 0 } directory)
+        {
+            query.Add("workdir=" + Uri.EscapeDataString(directory));
+        }
+
+        if (size is { } initial)
+        {
+            query.Add($"cols={initial.Cols}");
+            query.Add($"rows={initial.Rows}");
+        }
+
+        var path = $"api/environments/{environment.Id}/containers/{Uri.EscapeDataString(context.Value(container))}/exec?{string.Join('&', query)}";
+        using var socket = await context.Host.ApiFactory.ConnectSocketAsync(context.Connection, path, ExecSession.Subprotocol, context.CancellationToken);
+
+        var session = new ExecSession(
+            socket,
+            withInput ? context.Host.StandardInput : null,
+            context.Host.StandardOutput,
+            context.Host.StandardError,
+            context.Host.Time);
+
+        // In raw mode Ctrl+C is a byte for the command, not a signal for the CLI.
+        using var rawMode = raw ? terminal!.EnterRawMode() : null;
+        return await session.RunAsync(withTty && terminal is not null ? () => terminal.Size : null, context.CancellationToken);
     }
 }
 

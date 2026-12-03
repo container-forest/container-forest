@@ -129,7 +129,7 @@ public class TerminalEndpointsTests
     private static Uri ExecUri(AggregatorApp app, FakeAgent agent, string query) =>
         new(app.Server.BaseAddress, $"/api/environments/{agent.EnvironmentId}/containers/web-app-1/exec?{query}");
 
-    private static async Task<global::Grpc.Core.AsyncDuplexStreamingCall<TerminalUp, TerminalDown>> OpenCallAsync(
+    internal static async Task<global::Grpc.Core.AsyncDuplexStreamingCall<TerminalUp, TerminalDown>> OpenCallAsync(
         AggregatorApp app, FakeAgent agent, OpenTerminal open)
     {
         var call = app.Gateway.Terminal(FakeAgent.Credentials(agent.Enrollment.AgentId, agent.Enrollment.AgentSecret), cancellationToken: Ct);
@@ -138,7 +138,7 @@ public class TerminalEndpointsTests
         return call;
     }
 
-    private static async Task<TerminalDown> NextAsync(global::Grpc.Core.AsyncDuplexStreamingCall<TerminalUp, TerminalDown> call)
+    internal static async Task<TerminalDown> NextAsync(global::Grpc.Core.AsyncDuplexStreamingCall<TerminalUp, TerminalDown> call)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(Ct);
         timeout.CancelAfter(TimeSpan.FromSeconds(5));
@@ -158,7 +158,7 @@ public class TerminalEndpointsTests
 
     private static byte[] Frame(byte type, string text) => [type, .. Encoding.UTF8.GetBytes(text)];
 
-    private static async Task AnswerListAsync(FakeAgent agent, bool system = false)
+    internal static async Task AnswerListAsync(FakeAgent agent, bool system = false)
     {
         var list = await agent.ReceiveAsync();
         Assert.Equal(ControllerMessage.BodyOneofCase.ListContainers, list.BodyCase);

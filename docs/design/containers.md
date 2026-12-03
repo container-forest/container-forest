@@ -30,7 +30,7 @@ They go only through `ContainerCommandService`:
 
 ## Terminals
 
-Exec in containers (ADR-0022) from the panel's *Terminal* tab; attach and `forest container exec` follow. Aggregator paths are relative to `src/Aggregator`.
+Exec in containers (ADR-0022) from the panel's *Terminal* tab and `forest container exec`; attach follows. Aggregator paths are relative to `src/Aggregator`.
 
 **Access** (`TerminalService.OpenExecAsync`), checked before anything reaches the agent and audited (`ContainerExecStarted`, refusals too):
 
@@ -49,6 +49,8 @@ Exec in containers (ADR-0022) from the panel's *Terminal* tab; attach and `fores
 - Docker can't kill an exec: with a TTY the hang-up ends a shell; a process without a TTY that ignores its closed stdin runs until it ends.
 
 **Clients:** `GET /api/environments/{id}/containers/{container}/exec` is a WebSocket (`Api/Endpoints/TerminalEndpoints.cs`, not in the OpenAPI document; the frames are described there). An `Origin` other than the request's own scheme and host is a 403 (a cookie goes with a WebSocket from any site), and a request without the upgrade a 400; refusals come before the upgrade as problem responses. A browser can't read the status of a refused upgrade, so a client asking for the subprotocol `cf-terminal` (the panel) gets the refusal on the socket: an error frame with the detail, then the close code 4000 + the status (`ProblemDetailsExceptionHandler.Classify` maps the exception, as for a problem response). `UseWebSockets` keeps the socket alive every 30 s. The session ends when the process exits (an exit frame, then a normal close), after `Terminals:IdleTimeout` (15 min) without input or output, after `Terminals:MaxLength` (8 h), or when the agent goes away (an error frame first).
+
+**CLI:** `forest container exec [-i] [-t] [-u USER] [-w DIR] NAME -- CMD…` works like `docker exec`: `-i` sends standard input (its end becomes end of input), `-t` asks for a TTY, and the CLI exits with the command's exit code. It asks for the `cf-terminal` subprotocol too, so a refusal comes with the aggregator's detail. With `-it` at a terminal (`ConsoleTerminal`) it switches to raw mode (Unix: `cfmakeraw` through termios on an opaque buffer; Windows: console modes with VT input) and sends the size every time it changes (checked every 250 ms); `-it` with redirected input or output is a usage error. Without `-t`, the container's stderr goes to the CLI's stderr.
 
 ## Container events
 

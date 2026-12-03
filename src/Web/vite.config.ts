@@ -24,6 +24,16 @@ const proxy: ProxyOptions = {
   headers: devUser ? { "X-Dev-User": devUser } : undefined,
 };
 
+// /api carries the terminals' WebSockets too (ADR-0022). changeOrigin hands the aggregator its own host, so their
+// Origin check (a socket from another site is refused) gets the aggregator's origin as well, as behind Caddy.
+const api: ProxyOptions = {
+  ...proxy,
+  ws: true,
+  configure: (server) => {
+    server.on("proxyReqWs", (proxyReq) => proxyReq.setHeader("origin", new URL(aggregator).origin));
+  },
+};
+
 // The PWA service worker (pwa/sw.js) with the list of this build's files, so it can cache all of them at install
 // and every screen opens offline. Its cache is named after the list: a new build replaces the old cache.
 function pwaServiceWorker(): Plugin {
@@ -66,7 +76,7 @@ export default defineConfig({
     fs: { allow: [searchForWorkspaceRoot(process.cwd()), deploy] },
     // Same origin as in production, where Caddy proxies these paths: cookies stay SameSite=Strict, no CORS.
     proxy: {
-      "/api": proxy,
+      "/api": api,
       "/hubs": { ...proxy, ws: true },
     },
   },
@@ -74,7 +84,7 @@ export default defineConfig({
   preview: {
     port: 4173,
     proxy: {
-      "/api": proxy,
+      "/api": api,
       "/hubs": { ...proxy, ws: true },
     },
   },

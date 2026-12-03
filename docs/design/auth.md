@@ -38,7 +38,7 @@ Format, restriction rules and reasons are in ADR-0007.
 
 - **Code:** `Domain/Access/ApiToken.cs`, `Api/Access/ApiTokenAuthenticationHandler.cs`, `/api/me/tokens`, `/api/users/{id}/tokens`. The hint stored in the database is the first 6 characters after the prefix. The scheme skips a Bearer of another shape (the deploy hook) with `NoResult`.
 - **Restrictions** live in claims (`ApiTokenClaims`: `cf:api-token`, `cf:read-only`, `cf:restricted`, `cf:environment`, `cf:secrets`, `cf:exec`); `ClaimsCurrentUser` exposes them as `ICurrentUser.Scope` and `ApiTokenId`. `AccessPolicy` decides on an `Actor(User, AccessScope)`.
-- **Exec** (ADR-0022): a token opens terminals in containers only when created with `exec` (`ApiToken.CanExec`, `AccessScope.CanExec`), like `secrets`; never a read-only one. A session always may. The panel's token form doesn't offer it yet.
+- **Exec** (ADR-0022): a token opens terminals in containers only when created with `exec` (`ApiToken.CanExec`, `AccessScope.CanExec`), like `secrets`; never a read-only one. A session always may. The panel's token form has the *Open terminals in containers* box; `forest login --exec` asks for it (`CliAuthorization.ExecRequested`, the person decides, `TokenCanExec`).
 - **Read-only:** `ReadOnlyTokens` (middleware after authentication) answers 403 to any request other than GET/HEAD/OPTIONS, except endpoints with `AllowReadOnlyTokens()`.
 - **Session only:** a new service method that changes the account itself or issues credentials gets the user through `CurrentActor.GetSignedInUserAsync`. The live hub uses the `Session` policy.
 

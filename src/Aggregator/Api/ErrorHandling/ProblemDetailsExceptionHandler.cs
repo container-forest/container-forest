@@ -14,7 +14,30 @@ internal sealed class ProblemDetailsExceptionHandler(IProblemDetailsService prob
 {
     public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
     {
-        var (status, title) = exception switch
+        var (status, title) = Classify(exception);
+        if (status == 0)
+        {
+            return false;
+        }
+
+        httpContext.Response.StatusCode = status;
+        var context = new ProblemDetailsContext
+        {
+            HttpContext = httpContext,
+            Exception = exception,
+            ProblemDetails = { Status = status, Title = title, Detail = exception.Message },
+        };
+        if (exception is PasswordRejectedException rejected)
+        {
+            context.ProblemDetails.Extensions["errors"] = rejected.Reasons;
+        }
+
+        return await problemDetails.TryWriteAsync(context);
+    }
+
+    /// <summary>The status and title of a known exception; status 0 for any other.</summary>
+    public static (int Status, string? Title) Classify(Exception exception) =>
+        exception switch
         {
             DomainValidationException => (StatusCodes.Status400BadRequest, "Invalid request"),
             PasswordRejectedException => (StatusCodes.Status400BadRequest, "Password rejected"),
@@ -36,26 +59,6 @@ internal sealed class ProblemDetailsExceptionHandler(IProblemDetailsService prob
             BadHttpRequestException badRequest => (badRequest.StatusCode, "Bad request"),
             _ => (0, null),
         };
-
-        if (status == 0)
-        {
-            return false;
-        }
-
-        httpContext.Response.StatusCode = status;
-        var context = new ProblemDetailsContext
-        {
-            HttpContext = httpContext,
-            Exception = exception,
-            ProblemDetails = { Status = status, Title = title, Detail = exception.Message },
-        };
-        if (exception is PasswordRejectedException rejected)
-        {
-            context.ProblemDetails.Extensions["errors"] = rejected.Reasons;
-        }
-
-        return await problemDetails.TryWriteAsync(context);
-    }
 
     private static int StatusFor(AgentErrorKind kind) => kind switch
     {

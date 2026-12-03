@@ -266,7 +266,7 @@ The `forest` CLI authenticates with an API token (ADR-0007) and can get one thro
 
 Requests live 10 minutes, codes are stored as hashes, and unauthenticated endpoints are rate-limited per address. Only approve a sign-in you have just started yourself: the page shows the request's host and address for exactly that.
 
-`forest login --secrets` asks for a token that can decrypt secrets for the git filter (ADR-0010); the person keeps or clears the checkbox on the confirmation page.
+`forest login --secrets` asks for a token that can decrypt secrets for the git filter (ADR-0010), and `--exec` for one that can open terminals in containers (ADR-0022); the person keeps or clears each checkbox on the confirmation page.
 
 CLI binaries for Linux, macOS and Windows are attached to the GitHub Release of every system version (`vX.Y.Z`; before 0.8.0, the tag `cli-v<version>`). The CLI keeps the token in a context (`$XDG_CONFIG_HOME/container-forest/config.json`, owner-only) or takes it from `--token`, `--token-file` or `CF_TOKEN`. `forest logout` revokes it on the server. The permissions are the same as in the panel, with the token's restrictions; the CLI doesn't manage tokens, the password or Discord linking.
 

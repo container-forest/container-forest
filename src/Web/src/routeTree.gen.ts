@@ -39,6 +39,7 @@ import { Route as AuthedStacksStackIdIndexRouteImport } from './routes/_authed/s
 import { Route as AuthedStacksStackIdDeploymentsRouteImport } from './routes/_authed/stacks/$stackId/deployments'
 import { Route as AuthedContainersEnvironmentIdContainerIdLogsRouteImport } from './routes/_authed/containers_.$environmentId.$containerId.logs'
 import { Route as AuthedContainersEnvironmentIdContainerIdMetricsRouteImport } from './routes/_authed/containers_.$environmentId.$containerId.metrics'
+import { Route as AuthedContainersEnvironmentIdContainerIdTerminalRouteImport } from './routes/_authed/containers_.$environmentId.$containerId.terminal'
 import { Route as AuthedStacksUnmanagedEnvironmentIdStackNameRouteImport } from './routes/_authed/stacks/unmanaged.$environmentId.$stackName'
 
 const AuthedRoute = AuthedRouteImport.update({
@@ -201,6 +202,12 @@ const AuthedContainersEnvironmentIdContainerIdMetricsRoute =
     path: '/containers/$environmentId/$containerId/metrics',
     getParentRoute: () => AuthedRoute,
   } as any)
+const AuthedContainersEnvironmentIdContainerIdTerminalRoute =
+  AuthedContainersEnvironmentIdContainerIdTerminalRouteImport.update({
+    id: '/containers_/$environmentId/$containerId/terminal',
+    path: '/containers/$environmentId/$containerId/terminal',
+    getParentRoute: () => AuthedRoute,
+  } as any)
 const AuthedStacksUnmanagedEnvironmentIdStackNameRoute =
   AuthedStacksUnmanagedEnvironmentIdStackNameRouteImport.update({
     id: '/stacks/unmanaged/$environmentId/$stackName',
@@ -238,6 +245,7 @@ export interface FileRoutesByFullPath {
   '/stacks/$stackId/': typeof AuthedStacksStackIdIndexRoute
   '/containers/$environmentId/$containerId/logs': typeof AuthedContainersEnvironmentIdContainerIdLogsRoute
   '/containers/$environmentId/$containerId/metrics': typeof AuthedContainersEnvironmentIdContainerIdMetricsRoute
+  '/containers/$environmentId/$containerId/terminal': typeof AuthedContainersEnvironmentIdContainerIdTerminalRoute
   '/stacks/unmanaged/$environmentId/$stackName': typeof AuthedStacksUnmanagedEnvironmentIdStackNameRoute
 }
 export interface FileRoutesByTo {
@@ -269,6 +277,7 @@ export interface FileRoutesByTo {
   '/stacks/$stackId': typeof AuthedStacksStackIdIndexRoute
   '/containers/$environmentId/$containerId/logs': typeof AuthedContainersEnvironmentIdContainerIdLogsRoute
   '/containers/$environmentId/$containerId/metrics': typeof AuthedContainersEnvironmentIdContainerIdMetricsRoute
+  '/containers/$environmentId/$containerId/terminal': typeof AuthedContainersEnvironmentIdContainerIdTerminalRoute
   '/stacks/unmanaged/$environmentId/$stackName': typeof AuthedStacksUnmanagedEnvironmentIdStackNameRoute
 }
 export interface FileRoutesById {
@@ -303,6 +312,7 @@ export interface FileRoutesById {
   '/_authed/stacks/$stackId/': typeof AuthedStacksStackIdIndexRoute
   '/_authed/containers_/$environmentId/$containerId/logs': typeof AuthedContainersEnvironmentIdContainerIdLogsRoute
   '/_authed/containers_/$environmentId/$containerId/metrics': typeof AuthedContainersEnvironmentIdContainerIdMetricsRoute
+  '/_authed/containers_/$environmentId/$containerId/terminal': typeof AuthedContainersEnvironmentIdContainerIdTerminalRoute
   '/_authed/stacks/unmanaged/$environmentId/$stackName': typeof AuthedStacksUnmanagedEnvironmentIdStackNameRoute
 }
 export interface FileRouteTypes {
@@ -337,6 +347,7 @@ export interface FileRouteTypes {
     | '/stacks/$stackId/'
     | '/containers/$environmentId/$containerId/logs'
     | '/containers/$environmentId/$containerId/metrics'
+    | '/containers/$environmentId/$containerId/terminal'
     | '/stacks/unmanaged/$environmentId/$stackName'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -368,6 +379,7 @@ export interface FileRouteTypes {
     | '/stacks/$stackId'
     | '/containers/$environmentId/$containerId/logs'
     | '/containers/$environmentId/$containerId/metrics'
+    | '/containers/$environmentId/$containerId/terminal'
     | '/stacks/unmanaged/$environmentId/$stackName'
   id:
     | '__root__'
@@ -401,6 +413,7 @@ export interface FileRouteTypes {
     | '/_authed/stacks/$stackId/'
     | '/_authed/containers_/$environmentId/$containerId/logs'
     | '/_authed/containers_/$environmentId/$containerId/metrics'
+    | '/_authed/containers_/$environmentId/$containerId/terminal'
     | '/_authed/stacks/unmanaged/$environmentId/$stackName'
   fileRoutesById: FileRoutesById
 }
@@ -621,6 +634,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedContainersEnvironmentIdContainerIdMetricsRouteImport
       parentRoute: typeof AuthedRoute
     }
+    '/_authed/containers_/$environmentId/$containerId/terminal': {
+      id: '/_authed/containers_/$environmentId/$containerId/terminal'
+      path: '/containers/$environmentId/$containerId/terminal'
+      fullPath: '/containers/$environmentId/$containerId/terminal'
+      preLoaderRoute: typeof AuthedContainersEnvironmentIdContainerIdTerminalRouteImport
+      parentRoute: typeof AuthedRoute
+    }
     '/_authed/stacks/unmanaged/$environmentId/$stackName': {
       id: '/_authed/stacks/unmanaged/$environmentId/$stackName'
       path: '/stacks/unmanaged/$environmentId/$stackName'
@@ -678,6 +698,7 @@ interface AuthedRouteChildren {
   AuthedStacksStackIdIndexRoute: typeof AuthedStacksStackIdIndexRoute
   AuthedContainersEnvironmentIdContainerIdLogsRoute: typeof AuthedContainersEnvironmentIdContainerIdLogsRoute
   AuthedContainersEnvironmentIdContainerIdMetricsRoute: typeof AuthedContainersEnvironmentIdContainerIdMetricsRoute
+  AuthedContainersEnvironmentIdContainerIdTerminalRoute: typeof AuthedContainersEnvironmentIdContainerIdTerminalRoute
   AuthedStacksUnmanagedEnvironmentIdStackNameRoute: typeof AuthedStacksUnmanagedEnvironmentIdStackNameRoute
 }
 
@@ -708,6 +729,8 @@ const AuthedRouteChildren: AuthedRouteChildren = {
     AuthedContainersEnvironmentIdContainerIdLogsRoute,
   AuthedContainersEnvironmentIdContainerIdMetricsRoute:
     AuthedContainersEnvironmentIdContainerIdMetricsRoute,
+  AuthedContainersEnvironmentIdContainerIdTerminalRoute:
+    AuthedContainersEnvironmentIdContainerIdTerminalRoute,
   AuthedStacksUnmanagedEnvironmentIdStackNameRoute:
     AuthedStacksUnmanagedEnvironmentIdStackNameRoute,
 }

@@ -10,7 +10,7 @@ import { toggleEnvironment } from "@/features/git-connections/model";
 import { type CreateTokenForm, TOKEN_LIFETIMES } from "@/features/tokens/model";
 
 /**
- * The limits of a new API token: lifetime, read-only, decrypting secrets and environments. Shared by "New token" and the CLI login
+ * The limits of a new API token: lifetime, read-only, decrypting secrets, terminals and environments. Shared by "New token" and the CLI login
  * approval, which both create a token of the signed-in user.
  */
 export function TokenOptionsFields({
@@ -64,9 +64,10 @@ export function TokenOptionsFields({
                 checked={field.value}
                 onCheckedChange={(checked) => {
                   field.onChange(checked === true);
-                  // A read-only token never decrypts secrets: the aggregator refuses the combination.
+                  // A read-only token never decrypts secrets or opens terminals: the aggregator refuses the combination.
                   if (checked === true) {
                     form.setValue("secrets", false);
+                    form.setValue("exec", false);
                   }
                 }}
                 onBlur={field.onBlur}
@@ -103,6 +104,30 @@ export function TokenOptionsFields({
         </div>
         <p className="text-muted-foreground text-sm">{t("tokens.form.secretsHint")}</p>
         <FieldError id={`${idPrefix}-secrets-error`} message={errors.secrets?.message} />
+      </div>
+
+      <div className="grid gap-1">
+        <div className="flex items-center gap-2">
+          <Controller
+            control={form.control}
+            name="exec"
+            render={({ field }) => (
+              <Checkbox
+                id={`${idPrefix}-exec`}
+                checked={field.value}
+                disabled={readOnly}
+                onCheckedChange={(checked) => field.onChange(checked === true)}
+                onBlur={field.onBlur}
+                ref={field.ref}
+              />
+            )}
+          />
+          <Label htmlFor={`${idPrefix}-exec`} className="font-normal">
+            {t("tokens.form.exec")}
+          </Label>
+        </div>
+        <p className="text-muted-foreground text-sm">{t("tokens.form.execHint")}</p>
+        <FieldError id={`${idPrefix}-exec-error`} message={errors.exec?.message} />
       </div>
 
       <fieldset className="grid gap-2">

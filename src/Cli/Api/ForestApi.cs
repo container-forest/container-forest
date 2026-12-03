@@ -22,11 +22,12 @@ public sealed partial class ForestApi(ForestApiClient client, Uri server)
         Api.Me.Tokens.Current.DeleteAsync(cancellationToken: cancellationToken);
 
     /// <param name="secrets">Ask for a token that may decrypt secrets; the person decides on the approval page.</param>
+    /// <param name="exec">Ask for a token that may open terminals in containers; the person decides on the approval page.</param>
     public async Task<CliAuthorizationStartedResponse> StartLoginAsync(
-        string clientName, string hostName, bool secrets, CancellationToken cancellationToken) =>
+        string clientName, string hostName, bool secrets, bool exec, CancellationToken cancellationToken) =>
         Required(
             await Api.Cli.Authorizations.PostAsync(
-                new StartCliAuthorizationRequest { ClientName = clientName, HostName = hostName, Secrets = secrets },
+                new StartCliAuthorizationRequest { ClientName = clientName, HostName = hostName, Secrets = secrets, Exec = exec },
                 cancellationToken: cancellationToken),
             "the started login");
 

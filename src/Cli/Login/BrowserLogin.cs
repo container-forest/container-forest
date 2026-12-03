@@ -15,10 +15,12 @@ internal sealed class BrowserLogin(ForestApi api, IBrowser browser, TimeProvider
     private static readonly TimeSpan SlowDownStep = TimeSpan.FromSeconds(5);
 
     /// <param name="secrets">Ask for a token that may decrypt secrets (the git filter, ADR-0010).</param>
+    /// <param name="exec">Ask for a token that may open terminals in containers (ADR-0022).</param>
     /// <exception cref="CliException">The person denied the login, or it expired.</exception>
-    public async Task<CliTokenResponse> RunAsync(bool device, bool openBrowser, CancellationToken cancellationToken, bool secrets = false)
+    public async Task<CliTokenResponse> RunAsync(
+        bool device, bool openBrowser, CancellationToken cancellationToken, bool secrets = false, bool exec = false)
     {
-        var started = await api.StartLoginAsync($"forest {CliVersion.Current}", Environment.MachineName, secrets, cancellationToken);
+        var started = await api.StartLoginAsync($"forest {CliVersion.Current}", Environment.MachineName, secrets, exec, cancellationToken);
         var deviceCode = ForestApi.Required(started.DeviceCode, "device code");
         var userCode = ForestApi.Required(started.UserCode, "user code");
 

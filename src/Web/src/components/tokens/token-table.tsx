@@ -57,6 +57,7 @@ export function TokenTable({
                     {token.readOnly ? t("tokens.access.readOnly") : t("tokens.access.full")}
                   </Badge>
                   {token.secrets && <Badge variant="secondary">{t("tokens.access.secrets")}</Badge>}
+                  {token.exec && <Badge variant="secondary">{t("tokens.access.exec")}</Badge>}
                   {names === null ? (
                     <Badge variant="outline">{t("tokens.access.allEnvironments")}</Badge>
                   ) : names.length === 0 ? (

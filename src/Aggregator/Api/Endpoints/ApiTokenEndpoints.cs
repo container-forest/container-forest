@@ -28,7 +28,8 @@ internal static class ApiTokenEndpoints
                     request.EnvironmentIds?.Select(EnvironmentId.From).ToList(),
                     request.ExpiresAt,
                     ct,
-                    request.Secrets);
+                    request.Secrets,
+                    request.Exec);
                 return TypedResults.Created(
                     $"/api/me/tokens/{created.Token.Id}",
                     new CreatedApiTokenResponse(ToResponse(created.Token, time.GetUtcNow()), created.Secret));
@@ -85,5 +86,6 @@ internal static class ApiTokenEndpoints
         token.ExpiresAt,
         token.LastUsedAt,
         token.IsExpired(now),
-        token.CanDecryptSecrets);
+        token.CanDecryptSecrets,
+        token.CanExec);
 }

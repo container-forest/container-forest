@@ -25,6 +25,9 @@ namespace ContainerForest.Aggregator.Infrastructure.Persistence.Migrations
                     b.Property<bool>("CanDecryptSecrets")
                         .HasColumnType("INTEGER");
 
+                    b.Property<bool>("CanExec")
+                        .HasColumnType("INTEGER");
+
                     b.Property<long>("CreatedAt")
                         .HasColumnType("INTEGER");
 

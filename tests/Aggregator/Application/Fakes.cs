@@ -417,6 +417,18 @@ internal sealed class FakeAgentChannel : IAgentChannel
         return Task.FromResult<IReadOnlyList<ContainerLogLine>>(LogLines.ToList());
     }
 
+    public TerminalRequest? LastTerminal { get; private set; }
+
+    public FakeTerminalSession Terminal { get; } = new();
+
+    public Task<ITerminalSession> OpenTerminalAsync(
+        EnvironmentId environmentId, string containerId, TerminalRequest request, CancellationToken cancellationToken)
+    {
+        Calls.Add($"terminal {containerId}");
+        LastTerminal = request;
+        return Task.FromResult<ITerminalSession>(Terminal);
+    }
+
     /// <summary>Whether the last stack command got a token that can be cancelled.</summary>
     public bool? LastStackTokenCancellable { get; private set; }
 
@@ -590,4 +602,28 @@ internal sealed class InMemoryImagePolicies : InMemoryRepository<ImagePolicy, Im
 
     public Task<IReadOnlyList<ImagePolicy>> ListPolledAsync(CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<ImagePolicy>>(Items.Where(p => p.Poll && !p.IsPinned).ToList());
+}
+
+internal sealed class FakeTerminalSession : ITerminalSession
+{
+    public bool Disposed { get; private set; }
+
+    public async IAsyncEnumerable<TerminalEvent> ReadAllAsync(
+        [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        await Task.Yield();
+        yield break;
+    }
+
+    public Task SendInputAsync(ReadOnlyMemory<byte> data, CancellationToken cancellationToken) => Task.CompletedTask;
+
+    public Task ResizeAsync(int cols, int rows, CancellationToken cancellationToken) => Task.CompletedTask;
+
+    public Task CloseInputAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+    public ValueTask DisposeAsync()
+    {
+        Disposed = true;
+        return ValueTask.CompletedTask;
+    }
 }

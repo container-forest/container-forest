@@ -110,9 +110,35 @@ internal sealed class FakeDockerGateway : IDockerGateway
         }
     }
 
+    /// <summary>The exec the next StartExecAsync returns.</summary>
+    public FakeTerminalStream ExecStream { get; set; } = new();
+
+    public int? ExecExitCode { get; set; } = 0;
+
+    public ExecSpec? LastExec { get; private set; }
+
+    public Task<string> CreateExecAsync(string containerId, ExecSpec spec, CancellationToken cancellationToken)
+    {
+        LastExec = spec;
+        return Run($"exec create {containerId}", "exec-1");
+    }
+
+    public Task<ITerminalStream> StartExecAsync(string execId, bool tty, CancellationToken cancellationToken) =>
+        Run<ITerminalStream>($"exec start {execId} tty={tty}", ExecStream);
+
+    public Task ResizeExecAsync(string execId, int cols, int rows, CancellationToken cancellationToken) =>
+        Run($"exec resize {execId} {cols}x{rows}", true);
+
+    public Task<int?> GetExecExitCodeAsync(string execId, CancellationToken cancellationToken) =>
+        Run($"exec inspect {execId}", ExecExitCode);
+
     private Task<T> Run<T>(string call, T result)
     {
-        Calls.Add(call);
+        lock (Calls)
+        {
+            Calls.Add(call);
+        }
+
         return Failure is null ? Task.FromResult(result) : Task.FromException<T>(Failure);
     }
 }
@@ -440,4 +466,60 @@ internal sealed class SteppedTimeProvider(DateTimeOffset start) : TimeProvider
     public override long GetTimestamp() => now.UtcTicks;
 
     public void Advance(TimeSpan by) => now += by;
+}
+
+/// <summary>An exec's connection: output is what the test writes to <see cref="Output"/>; input is recorded.</summary>
+internal sealed class FakeTerminalStream : ITerminalStream
+{
+    private readonly Channel<(byte[] Data, bool Stderr)> output = Channel.CreateUnbounded<(byte[], bool)>();
+    private readonly List<byte> input = [];
+
+    public bool InputClosed { get; private set; }
+
+    public bool Disposed { get; private set; }
+
+    public byte[] Input
+    {
+        get
+        {
+            lock (input)
+            {
+                return [.. input];
+            }
+        }
+    }
+
+    public void Write(string text, bool stderr = false) => output.Writer.TryWrite((System.Text.Encoding.UTF8.GetBytes(text), stderr));
+
+    /// <summary>The process ends its output.</summary>
+    public void End() => output.Writer.TryComplete();
+
+    public async Task<TerminalChunk?> ReadAsync(byte[] buffer, CancellationToken cancellationToken)
+    {
+        if (!await output.Reader.WaitToReadAsync(cancellationToken) || !output.Reader.TryRead(out var piece))
+        {
+            return null;
+        }
+
+        piece.Data.CopyTo(buffer, 0);
+        return new TerminalChunk(piece.Data.Length, piece.Stderr);
+    }
+
+    public Task WriteAsync(ReadOnlyMemory<byte> data, CancellationToken cancellationToken)
+    {
+        lock (input)
+        {
+            input.AddRange(data.ToArray());
+        }
+
+        return Task.CompletedTask;
+    }
+
+    public void CloseInput() => InputClosed = true;
+
+    public void Dispose()
+    {
+        Disposed = true;
+        output.Writer.TryComplete();
+    }
 }

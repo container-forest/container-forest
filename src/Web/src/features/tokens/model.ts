@@ -67,6 +67,8 @@ export function toCreateTokenRequest(form: CreateTokenForm, now: Date): CreateAp
     environmentIds: form.allEnvironments ? null : form.environmentIds,
     expiresAt: expiryOf(form.lifetime, now),
     secrets: form.secrets,
+    // The exec right (ADR-0022) gets its checkbox with the panel's terminal.
+    exec: false,
   };
 }
 

@@ -74,6 +74,8 @@ export const auditActions = [
   "ContainerStopped",
   "ContainerRestarted",
   "ContainerRemoved",
+  "ContainerExecStarted",
+  "ContainerExecEnded",
   "SecretsDecrypted",
   "SecretRevealed",
   "SecretRevealedUnverified",

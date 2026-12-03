@@ -19,6 +19,7 @@ public sealed class AgentGatewayService(
     ContainerIncidentWatch containerIncidents,
     MetricsBuffer metrics,
     ResourceAlertWatch resourceAlerts,
+    TerminalBroker terminals,
     IOptions<AgentGatewayOptions> options,
     TimeProvider time,
     ILogger<AgentGatewayService> logger) : AgentGateway.AgentGatewayBase
@@ -86,6 +87,44 @@ public sealed class AgentGatewayService(
                 await RecordDisconnectedAsync(session);
             }
         }
+    }
+
+    /// <summary>
+    /// A terminal session's call (ADR-0022): the agent proves which pending session it is with the session's secret; the
+    /// environment comes from its credentials. The call lives as long as the session.
+    /// </summary>
+    public override async Task Terminal(
+        IAsyncStreamReader<TerminalUp> requestStream, IServerStreamWriter<TerminalDown> responseStream, ServerCallContext context)
+    {
+        var environmentId = await AuthenticateAsync(context);
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(context.CancellationToken);
+        timeout.CancelAfter(options.Value.HelloTimeout);
+        TerminalHello? hello = null;
+        try
+        {
+            if (await requestStream.MoveNext(timeout.Token) && requestStream.Current.BodyCase == TerminalUp.BodyOneofCase.Hello)
+            {
+                hello = requestStream.Current.Hello;
+            }
+        }
+        catch (OperationCanceledException) when (!context.CancellationToken.IsCancellationRequested)
+        {
+            throw new RpcException(new Status(StatusCode.DeadlineExceeded, "Agent did not send TerminalHello in time."));
+        }
+
+        if (hello is null)
+        {
+            throw new RpcException(new Status(StatusCode.InvalidArgument, "The first message must be TerminalHello."));
+        }
+
+        var terminal = new AgentTerminal(requestStream, responseStream);
+        if (terminals.Claim(environmentId, hello) is not { } pending || !pending.Claimed.TrySetResult(terminal))
+        {
+            // Unknown, of another environment, a wrong secret, or given up on: never says which.
+            throw new RpcException(new Status(StatusCode.PermissionDenied, "No such terminal session."));
+        }
+
+        await terminal.RunAsync(context.CancellationToken);
     }
 
     private async Task<EnvironmentId> AuthenticateAsync(ServerCallContext context)

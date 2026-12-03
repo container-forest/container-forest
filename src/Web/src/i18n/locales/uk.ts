@@ -2031,6 +2031,8 @@ const uk: Translation = {
       ContainerStopped: "Зупинка контейнера",
       ContainerRestarted: "Перезапуск контейнера",
       ContainerRemoved: "Видалення контейнера",
+      ContainerExecStarted: "Відкриття термінала в контейнері",
+      ContainerExecEnded: "Закриття термінала в контейнері",
       UnmanagedStackStarted: "Підняття некерованого стеку",
       UnmanagedStackPulled: "Pull некерованого стеку",
       UnmanagedStackRestarted: "Перезапуск некерованого стеку",

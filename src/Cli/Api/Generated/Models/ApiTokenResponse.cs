@@ -24,6 +24,8 @@ namespace ContainerForest.Cli.Api.Generated.Models
 #else
         public List<Guid?> EnvironmentIds { get; set; }
 #endif
+        /// <summary>The exec property</summary>
+        public bool? Exec { get; set; }
         /// <summary>The expired property</summary>
         public bool? Expired { get; set; }
         /// <summary>The expiresAt property</summary>
@@ -79,6 +81,7 @@ namespace ContainerForest.Cli.Api.Generated.Models
             {
                 { "createdAt", n => { CreatedAt = n.GetDateTimeOffsetValue(); } },
                 { "environmentIds", n => { EnvironmentIds = n.GetCollectionOfPrimitiveValues<Guid?>()?.AsList(); } },
+                { "exec", n => { Exec = n.GetBoolValue(); } },
                 { "expired", n => { Expired = n.GetBoolValue(); } },
                 { "expiresAt", n => { ExpiresAt = n.GetDateTimeOffsetValue(); } },
                 { "hint", n => { Hint = n.GetStringValue(); } },
@@ -98,6 +101,7 @@ namespace ContainerForest.Cli.Api.Generated.Models
             if(ReferenceEquals(writer, null)) throw new ArgumentNullException(nameof(writer));
             writer.WriteDateTimeOffsetValue("createdAt", CreatedAt);
             writer.WriteCollectionOfPrimitiveValues<Guid?>("environmentIds", EnvironmentIds);
+            writer.WriteBoolValue("exec", Exec);
             writer.WriteBoolValue("expired", Expired);
             writer.WriteDateTimeOffsetValue("expiresAt", ExpiresAt);
             writer.WriteStringValue("hint", Hint);

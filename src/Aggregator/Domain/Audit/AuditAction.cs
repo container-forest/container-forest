@@ -77,6 +77,8 @@ public enum AuditAction
     ContainerStopped,
     ContainerRestarted,
     ContainerRemoved,
+    ContainerExecStarted,
+    ContainerExecEnded,
 
     // Secrets.
     SecretsDecrypted,
@@ -143,7 +145,8 @@ public static class AuditActions
             or AuditAction.UnmanagedStackTakenDown => AuditCategory.Stacks,
         AuditAction.DeploymentQueued => AuditCategory.Deployments,
         AuditAction.ContainerStarted or AuditAction.ContainerStopped or AuditAction.ContainerRestarted
-            or AuditAction.ContainerRemoved => AuditCategory.Containers,
+            or AuditAction.ContainerRemoved or AuditAction.ContainerExecStarted
+            or AuditAction.ContainerExecEnded => AuditCategory.Containers,
         AuditAction.SecretsDecrypted or AuditAction.SecretRevealed or AuditAction.SecretRevealedUnverified
             or AuditAction.SecretEdited => AuditCategory.Secrets,
         AuditAction.IdentityConfirmed or AuditAction.SettingsChanged or AuditAction.BackupRequested

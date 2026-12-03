@@ -15,8 +15,8 @@ namespace ContainerForest.Aggregator.Application.Containers;
 /// </param>
 /// <param name="CanRemove">Whether the user may remove it once it is stopped (Deploy); for hiding buttons only.</param>
 /// <param name="CanExec">
-/// Whether the user may open a terminal in it (ADR-0022): Editor, a token with the exec right, not a system container.
-/// For hiding buttons only.
+/// Whether the user may open a terminal in it (ADR-0022): Editor, a token with the exec right, not a system container,
+/// and an agent with exec turned on. For hiding buttons only.
 /// </param>
 /// <param name="CanAttach">Whether the user may watch its console (attach without input, Operator); for hiding buttons only.</param>
 /// <param name="IsSystem">
@@ -49,6 +49,7 @@ public sealed class ContainerQueryService(
         }
 
         var containers = await agents.ListContainersAsync(environment.Id, cancellationToken);
+        var terminals = agents.GetTerminalSupport(environment.Id);
         var managedStacks = (await stacks.ListByEnvironmentAsync(environment.Id, cancellationToken))
             .ToDictionary(s => s.Name.Value, StringComparer.Ordinal);
 
@@ -64,8 +65,10 @@ public sealed class ContainerQueryService(
                     Can(user, environment, stack, assignments, Permission.ControlContainers),
                     isSystem,
                     Can(user, environment, stack, assignments, Permission.Deploy),
-                    !isSystem && user.Scope.CanExec && Can(user, environment, stack, assignments, Permission.Exec),
-                    !isSystem && Can(user, environment, stack, assignments, Permission.AttachReadOnly)));
+                    !isSystem && terminals == AgentTerminalSupport.Full && user.Scope.CanExec
+                        && Can(user, environment, stack, assignments, Permission.Exec),
+                    !isSystem && terminals != AgentTerminalSupport.None
+                        && Can(user, environment, stack, assignments, Permission.AttachReadOnly)));
             }
         }
 

@@ -15,6 +15,9 @@ public interface IAgentChannel
 {
     bool IsOnline(EnvironmentId environmentId);
 
+    /// <summary>Which terminals the connected agent opens; <see cref="AgentTerminalSupport.None"/> when it is offline.</summary>
+    AgentTerminalSupport GetTerminalSupport(EnvironmentId environmentId);
+
     /// <summary>
     /// Closes the agent's live connection, if there is one; its waiting commands fail with
     /// <see cref="AgentDisconnectedException"/>. Used after revoking its credentials, which a live connection would outlast.

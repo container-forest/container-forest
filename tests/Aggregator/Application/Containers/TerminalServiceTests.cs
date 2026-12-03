@@ -21,7 +21,7 @@ public class TerminalServiceTests
     private readonly InMemoryRoleAssignments roleAssignments = new();
     private readonly FakeAgentChannel agent = new();
     private readonly FakeCurrentUser currentUser = new();
-    private readonly TerminalLimiter limiter = new(new TerminalOptions { MaxSessionsPerUser = 2 });
+    private readonly TerminalSessions limiter = new(new TerminalOptions { MaxSessionsPerUser = 2 });
     private readonly TerminalService service;
 
     private readonly User alice = User.Create("alice", Now);
@@ -202,6 +202,49 @@ public class TerminalServiceTests
         await Assert.ThrowsAsync<DomainConflictException>(
             () => service.OpenAttachAsync(environment.Id, "c1", new AttachRequest(Input: false, 0, 0), Ct));
     }
+
+    [Fact]
+    public async Task An_administrator_lists_open_terminals_and_closes_one_with_an_audit_entry()
+    {
+        Grant(Role.Editor);
+        AddContainer("web-app-1");
+        var terminal = await service.OpenExecAsync(environment.Id, "c1", Exec("psql", "-c", "select 1"), Ct);
+        var root = User.CreateAdministrator("root", Now);
+        users.Add(root);
+        currentUser.Id = root.Id;
+        var admin = NewService();
+
+        var open = Assert.Single(await admin.ListOpenAsync(Ct));
+        Assert.Equal(("alice", "prod", "web-app-1", TerminalKind.Exec, true), (open.UserName, open.EnvironmentName, open.ContainerName, open.Kind, open.Input));
+        Assert.Equal("psql (+2 argument(s)), tty", open.Details);
+
+        await admin.CloseAsync(open.Id, Ct);
+
+        Assert.True(terminal.CloseRequested.IsCancellationRequested);
+        var entry = audit.Entries[^1];
+        Assert.Equal((AuditAction.ContainerTerminalClosed, AuditOutcome.Succeeded, "terminal of alice"), (entry.Action, entry.Outcome, entry.Details));
+
+        await terminal.EndAsync(null, "closed by an administrator");
+        Assert.Empty(await admin.ListOpenAsync(Ct));
+        await Assert.ThrowsAsync<NotFoundException>(() => admin.CloseAsync(open.Id, Ct));
+    }
+
+    [Fact]
+    public async Task Only_administrators_see_or_close_open_terminals()
+    {
+        Grant(Role.EnvironmentAdmin);
+        AddContainer("web-app-1");
+        var terminal = await service.OpenAttachAsync(environment.Id, "c1", new AttachRequest(Input: false, 0, 0), Ct);
+        var id = Assert.Single(limiter.List()).Id;
+
+        await Assert.ThrowsAsync<AccessDeniedException>(() => service.ListOpenAsync(Ct));
+        await Assert.ThrowsAsync<AccessDeniedException>(() => service.CloseAsync(id, Ct));
+
+        Assert.False(terminal.CloseRequested.IsCancellationRequested);
+    }
+
+    private TerminalService NewService() =>
+        new(new CurrentActor(currentUser, users), environments, stacks, roleAssignments, agent, audit, limiter, TimeProvider.System);
 
     private static ExecRequest Exec(params string[] command) => new(command, Tty: true, Stdin: true, null, null, 80, 24);
 

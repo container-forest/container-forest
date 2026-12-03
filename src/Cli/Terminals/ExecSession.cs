@@ -31,6 +31,7 @@ internal sealed class ExecSession(
     public const byte ExitFrame = 3;
     public const byte ErrorFrame = 4;
     public const byte StartedFrame = 5;
+    public const byte IdleWarningFrame = 6;
 
     private const int RefusalCloseBase = 4000;
     private const int MaxSize = 1000;
@@ -140,6 +141,13 @@ internal sealed class ExecSession(
                     break;
                 case StartedFrame:
                     onStarted?.Invoke(payload.Length > 0 && payload.Span[0] == 1);
+                    break;
+                case IdleWarningFrame when payload.Length == 4:
+                    // \r\n: the terminal may be in raw mode.
+                    var seconds = BinaryPrimitives.ReadUInt32BigEndian(payload.Span);
+                    var notice = $"\r\nforest: no input or output for a while; the terminal closes in {seconds} s unless something happens.\r\n";
+                    await error.WriteAsync(Encoding.UTF8.GetBytes(notice), cancellationToken);
+                    await error.FlushAsync(cancellationToken);
                     break;
             }
         }

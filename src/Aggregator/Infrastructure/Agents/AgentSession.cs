@@ -41,6 +41,9 @@ public sealed class AgentSession
 
     public DateTimeOffset ConnectedAt { get; }
 
+    /// <summary>Which terminals the agent opens, from its hello (ADR-0022).</summary>
+    public AgentTerminalSupport TerminalSupport { get; init; }
+
     public DateTimeOffset LastMessageAt { get; private set; }
 
     /// <summary>Cancelled when the session is closed, e.g. replaced by a newer connection of the same agent.</summary>

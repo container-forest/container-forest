@@ -1,5 +1,18 @@
 namespace ContainerForest.Aggregator.Application.Agents;
 
+/// <summary>Which terminals an agent opens (ADR-0022), from its hello.</summary>
+public enum AgentTerminalSupport
+{
+    /// <summary>An agent without terminals, or one that is offline.</summary>
+    None,
+
+    /// <summary>Exec is turned off on the host (Agent:Exec:Enabled): only attach without input.</summary>
+    WatchOnly,
+
+    /// <summary>Exec, and attach with or without input.</summary>
+    Full,
+}
+
 public enum TerminalKind
 {
     /// <summary>docker exec: a new process in the container.</summary>

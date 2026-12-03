@@ -33,7 +33,7 @@ public sealed class TerminalService(
     IRoleAssignmentRepository roleAssignments,
     IAgentChannel agents,
     IAuditTrail audit,
-    TerminalLimiter limiter,
+    TerminalSessions sessions,
     TimeProvider time)
 {
     public const int MaxArguments = 256;
@@ -142,17 +142,64 @@ public sealed class TerminalService(
                 throw new DomainConflictException($"'{container.Name}' is not running.");
             }
 
-            var slot = limiter.Acquire(actor.Id, environment.Id);
+            var slot = sessions.Acquire(new OpenTerminal(
+                Guid.CreateVersion7(),
+                actor.Id,
+                actor.User.UserName,
+                environment.Id,
+                environment.Name,
+                stack?.Id,
+                container.Name,
+                agentRequest.Kind,
+                input,
+                actions.Details,
+                time.GetUtcNow()));
             try
             {
                 var session = await agents.OpenTerminalAsync(environment.Id, container.Id, agentRequest, cancellationToken);
-                return new ContainerTerminal(session, slot, container.Name, target, audit, time, actions.Ended);
+                return new ContainerTerminal(session, slot, target, audit, time, actions.Ended);
             }
             catch
             {
                 slot.Dispose();
                 throw;
             }
+        }, cancellationToken);
+    }
+
+    /// <summary>The terminals open on this aggregator, for administrators.</summary>
+    /// <exception cref="AccessDeniedException">Not an administrator.</exception>
+    public async Task<IReadOnlyList<OpenTerminal>> ListOpenAsync(CancellationToken cancellationToken)
+    {
+        await currentActor.GetAdministratorAsync(cancellationToken);
+        return sessions.List();
+    }
+
+    /// <summary>
+    /// Closes someone's terminal: the process of an exec is hung up, an attach detaches. Audited, with whose session it was.
+    /// </summary>
+    /// <exception cref="AccessDeniedException">Not an administrator, or a read-only API token.</exception>
+    /// <exception cref="NotFoundException">No such terminal is open (it may have just ended).</exception>
+    public async Task CloseAsync(Guid id, CancellationToken cancellationToken)
+    {
+        var actor = await currentActor.GetAdministratorAsync(cancellationToken);
+        if (actor.Scope.IsReadOnly)
+        {
+            throw new AccessDeniedException("A read-only API token cannot close terminals.");
+        }
+
+        var terminal = sessions.Find(id) ?? throw new NotFoundException("Terminal", id);
+        var target = new ContainerAuditTarget(terminal.ContainerName, terminal.EnvironmentId, terminal.StackId);
+        var kind = terminal.Kind == TerminalKind.Exec ? "terminal" : terminal.Input ? "console (with input)" : "console (read-only)";
+        var draft = new AuditDraft(AuditAction.ContainerTerminalClosed, target) { Details = $"{kind} of {terminal.UserName}" };
+        await audit.RunAsync(draft, () =>
+        {
+            if (!sessions.RequestClose(id))
+            {
+                throw new NotFoundException("Terminal", id);
+            }
+
+            return Task.FromResult(true);
         }, cancellationToken);
     }
 
@@ -204,8 +251,7 @@ public sealed class TerminalService(
 /// <summary>An open terminal session; <see cref="EndAsync"/> records its end and gives its slot back.</summary>
 public sealed class ContainerTerminal(
     ITerminalSession session,
-    IDisposable slot,
-    string containerName,
+    TerminalSlot slot,
     AuditTarget target,
     IAuditTrail audit,
     TimeProvider time,
@@ -216,7 +262,10 @@ public sealed class ContainerTerminal(
 
     public ITerminalSession Session => session;
 
-    public string ContainerName => containerName;
+    public string ContainerName => slot.Terminal.ContainerName;
+
+    /// <summary>Cancelled when an administrator closes the session.</summary>
+    public CancellationToken CloseRequested { get; } = slot.CloseRequested;
 
     /// <summary>Ends the session on the agent and records how long it lasted and how it ended.</summary>
     /// <param name="reason">E.g. "exited", "closed by the user", "idle"; never the session's content.</param>

@@ -112,14 +112,15 @@ The rules no PR may break: [security-invariants.md](security-invariants.md).
 
 ## Permissions
 
-| Role | Sees stacks and state | Logs | start / stop / restart | exec / console | Edit stacks, deploy |
-|---|---|---|---|---|---|
-| Viewer | ✓ | ✓ | – | – | – |
-| Operator | ✓ | ✓ | ✓ | – | – |
-| Editor | ✓ | ✓ | ✓ | ✓ | ✓ |
-| Environment administrator | everything an Editor can, plus administering their environment (ADR-0012) | | | | |
-| Admin | everything in the system, including user management | | | | |
+| Role | Sees stacks and state | Logs | start / stop / restart | console, output only | exec / console with input | Edit stacks, deploy |
+|---|---|---|---|---|---|---|
+| Viewer | ✓ | ✓ | – | – | – | – |
+| Operator | ✓ | ✓ | ✓ | ✓ | – | – |
+| Editor | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Environment administrator | everything an Editor can, plus administering their environment (ADR-0012) | | | | | |
+| Admin | everything in the system, including user management | | | | | |
 
+- **Terminals** (ADR-0022): no exec or attach in system containers; an API token needs the exec right for exec and attach with input, and a switch on the agent can turn both off on a host.
 - **The environment administrator** (`EnvironmentAdmin`, ADR-0012) is granted only on a whole environment and only by an administrator: it records that the person is root on that host anyway. They manage the environment's compose policy, the Viewer–Editor roles of existing users on it and its stacks, the age keys of the environment and its stacks, registry credentials, the enrollment token and revoking the agent, the name and privacy. Users, environments, git connections, notifications, the audit log and the environment administrator role itself stay with the administrator.
 
 - A role is granted on an environment or on a single stack. **The effective role on a stack is the higher of the environment role and the stack role.** There are no explicit denies, to keep the model simple.

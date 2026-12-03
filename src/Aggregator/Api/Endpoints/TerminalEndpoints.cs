@@ -35,6 +35,9 @@ internal static class TerminalEndpoints
 {
     public const int MaxFrameBytes = 64 * 1024;
 
+    /// <summary>How long the end of a session waits for a send to finish and for the client to answer the close.</summary>
+    private static readonly TimeSpan CloseTimeout = TimeSpan.FromSeconds(5);
+
     /// <summary>The subprotocol of a client that wants refusals on the socket (the panel).</summary>
     public const string Subprotocol = "cf-terminal";
 
@@ -209,10 +212,14 @@ internal static class TerminalEndpoints
         private readonly TimeSpan warnAfter = options.IdleTimeout - options.IdleWarningBefore;
         private ITimer? warning;
         private CancellationToken stopping;
+        private CancellationToken socketToken;
 
         /// <param name="closeRequested">Cancelled when an administrator closes the session.</param>
         public async Task<(int? ExitCode, string Reason)> RunAsync(CancellationToken requestAborted, CancellationToken closeRequested)
         {
+            // Cancelling a pending send or receive aborts a WebSocket on Kestrel, and then the client never learns why the
+            // session ended. So socket calls only stop when the request is gone; ending the session is a close handshake.
+            socketToken = requestAborted;
             using var lifetime = new CancellationTokenSource(options.MaxLength, time);
             using var stop = CancellationTokenSource.CreateLinkedTokenSource(requestAborted, lifetime.Token, idle.Token, closeRequested);
             stopping = stop.Token;
@@ -223,8 +230,14 @@ internal static class TerminalEndpoints
             await Task.WhenAny(output, input);
             await stop.CancelAsync();
 
+            // A send blocked on a client that doesn't read can only end by aborting the socket.
+            if (!await FinishesAsync(output))
+            {
+                socket.Abort();
+            }
+
             var (exited, exitCode) = await Quietly(output);
-            var closedByClient = await Quietly(input);
+            var closedByClient = input.IsCompletedSuccessfully && input.Result;
             var reason = exited ? "exited"
                 : idle.IsCancellationRequested ? "idle"
                 : lifetime.IsCancellationRequested ? "too long"
@@ -232,34 +245,60 @@ internal static class TerminalEndpoints
                 : closedByClient || requestAborted.IsCancellationRequested ? "closed by the user"
                 : "ended by the agent";
 
-            if (socket.State == WebSocketState.Open)
+            var message = reason switch
             {
-                var message = reason switch
+                "idle" => $"The terminal was closed after {options.IdleTimeout.TotalMinutes:0} minutes without input or output.",
+                "too long" => $"The terminal was closed after {options.MaxLength.TotalHours:0.#} hours.",
+                "closed by an administrator" => "An administrator closed the terminal.",
+                "ended by the agent" => "The agent ended the session: it may have disconnected.",
+                _ => null,
+            };
+            using var closing = new CancellationTokenSource(CloseTimeout);
+            try
+            {
+                if (socket.State == WebSocketState.Open && message is not null)
                 {
-                    "idle" => $"The terminal was closed after {options.IdleTimeout.TotalMinutes:0} minutes without input or output.",
-                    "too long" => $"The terminal was closed after {options.MaxLength.TotalHours:0.#} hours.",
-                    "closed by an administrator" => "An administrator closed the terminal.",
-                    "ended by the agent" => "The agent ended the session: it may have disconnected.",
-                    _ => null,
-                };
-                using var closing = new CancellationTokenSource(TimeSpan.FromSeconds(5));
-                try
-                {
-                    if (message is not null)
-                    {
-                        await SendAsync(ErrorFrame, Encoding.UTF8.GetBytes(message), closing.Token);
-                    }
-
-                    await socket.CloseAsync(WebSocketCloseStatus.NormalClosure, reason, closing.Token);
+                    await SendAsync(ErrorFrame, Encoding.UTF8.GetBytes(message), closing.Token);
                 }
-                catch (Exception ex) when (ex is WebSocketException or OperationCanceledException)
+
+                if (socket.State is WebSocketState.Open or WebSocketState.CloseReceived)
                 {
-                    // The client is gone already.
+                    await socket.CloseOutputAsync(WebSocketCloseStatus.NormalClosure, reason, closing.Token);
                 }
             }
+            catch (Exception ex) when (ex is WebSocketException or OperationCanceledException)
+            {
+                // The client is gone already.
+            }
 
+            // The input pump reads the client's answer to the close; a client that never answers is cut off.
+            if (!await FinishesAsync(input))
+            {
+                socket.Abort();
+            }
+
+            await Quietly(input);
             idle.Dispose();
             return (exitCode, reason);
+        }
+
+        private async Task<bool> FinishesAsync(Task task)
+        {
+            using var timeout = new CancellationTokenSource(CloseTimeout, time);
+            try
+            {
+                await task.WaitAsync(timeout.Token);
+            }
+            catch (OperationCanceledException) when (timeout.IsCancellationRequested)
+            {
+                return false;
+            }
+            catch
+            {
+                // Its result is read later.
+            }
+
+            return true;
         }
 
         /// <returns>Whether the process exited, and its exit code.</returns>
@@ -298,7 +337,7 @@ internal static class TerminalEndpoints
                 ValueWebSocketReceiveResult received;
                 do
                 {
-                    received = await socket.ReceiveAsync(buffer.AsMemory(length), cancellationToken);
+                    received = await socket.ReceiveAsync(buffer.AsMemory(length), socketToken);
                     length += received.Count;
                     if (received.MessageType == WebSocketMessageType.Close)
                     {
@@ -307,7 +346,7 @@ internal static class TerminalEndpoints
 
                     if (length > MaxFrameBytes)
                     {
-                        await socket.CloseAsync(WebSocketCloseStatus.MessageTooBig, "frame too big", cancellationToken);
+                        await socket.CloseOutputAsync(WebSocketCloseStatus.MessageTooBig, "frame too big", socketToken);
                         return true;
                     }
                 }
@@ -315,11 +354,12 @@ internal static class TerminalEndpoints
 
                 if (received.MessageType == WebSocketMessageType.Text)
                 {
-                    await socket.CloseAsync(WebSocketCloseStatus.InvalidMessageType, "binary frames only", cancellationToken);
+                    await socket.CloseOutputAsync(WebSocketCloseStatus.InvalidMessageType, "binary frames only", socketToken);
                     return true;
                 }
 
-                if (length == 0)
+                // Once the session is ending, frames are only read until the client answers the close.
+                if (length == 0 || cancellationToken.IsCancellationRequested)
                 {
                     continue;
                 }
@@ -387,7 +427,7 @@ internal static class TerminalEndpoints
             await sendLock.WaitAsync(cancellationToken);
             try
             {
-                await socket.SendAsync(frame, WebSocketMessageType.Binary, endOfMessage: true, cancellationToken);
+                await socket.SendAsync(frame, WebSocketMessageType.Binary, endOfMessage: true, socketToken);
             }
             finally
             {

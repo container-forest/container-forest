@@ -22,7 +22,7 @@ A technical description of the system: components, protocols, the security and p
 2. Sign-in with a user name and password, with an authenticator app code after the password when two-factor is on (TOTP, ADR-0019), passwordless sign-in with passkeys (WebAuthn, ADR-0009) and Discord OAuth2. External sign-in through OIDC (e.g. Google) is planned.
 3. The aggregator holds the private and public keys for SOPS.
 4. A deployment pipeline of steps. Roughly: aggregator: git fetch → sops decrypt → verify images → resolve registry auth → build bundle → send to agent; agent: update stack files and secrets → docker pull → docker compose up; aggregator: logging, notifications.
-5. Managing stacks in the panel: up / down / restart / redeploy / redeploy with pull, container logs, container state, and managing each container separately (start / stop / restart / remove). Resource usage graphs for containers, stacks and servers. Exec in containers (ADR-0022; the API so far), an attached console is planned.
+5. Managing stacks in the panel: up / down / restart / redeploy / redeploy with pull, container logs, container state, and managing each container separately (start / stop / restart / remove). Resource usage graphs for containers, stacks and servers. Exec in containers from the panel and `forest container exec` (ADR-0022); an attached console is planned.
    - `restart`: `docker compose restart`, restarting the processes in the existing containers;
    - `redeploy`: `docker compose up -d --pull missing`;
    - `redeploy with pull`: `docker compose up -d --pull always`;

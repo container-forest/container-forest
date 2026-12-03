@@ -433,6 +433,32 @@ internal sealed class FakeAgentChannel : IAgentChannel
         return Task.FromResult<ITerminalSession>(Terminal);
     }
 
+    /// <summary>Chunks a follow yields; it then ends, as when the container stops.</summary>
+    public List<ContainerLogChunk> FollowChunks { get; } = [];
+
+    public Task<IContainerLogFollow> FollowContainerLogsAsync(
+        EnvironmentId environmentId, string containerId, ContainerLogQuery query, CancellationToken cancellationToken)
+    {
+        Calls.Add($"follow {containerId}");
+        LastLogQuery = query;
+        return Task.FromResult<IContainerLogFollow>(new FakeLogFollow(FollowChunks.ToList()));
+    }
+
+    private sealed class FakeLogFollow(List<ContainerLogChunk> chunks) : IContainerLogFollow
+    {
+        public async IAsyncEnumerable<ContainerLogChunk> ReadAllAsync(
+            [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken)
+        {
+            foreach (var chunk in chunks)
+            {
+                await Task.Yield();
+                yield return chunk;
+            }
+        }
+
+        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+    }
+
     /// <summary>Whether the last stack command got a token that can be cancelled.</summary>
     public bool? LastStackTokenCancellable { get; private set; }
 

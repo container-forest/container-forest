@@ -268,6 +268,51 @@ internal sealed class GrpcAgentChannel(
         }
     }
 
+    public async Task<IContainerLogFollow> FollowContainerLogsAsync(
+        EnvironmentId environmentId, string containerId, ContainerLogQuery query, CancellationToken cancellationToken)
+    {
+        var command = new StreamContainerLogs
+        {
+            ContainerId = containerId,
+            TailLines = query.TailLines,
+            Follow = true,
+            SinceUnixMs = query.Since?.ToUnixTimeMilliseconds() ?? 0,
+        };
+
+        var follow = new ContainerLogFollow();
+
+        // No time limit: the follow lasts until the reader disposes it, the container stops or the agent goes away.
+        follow.Start(() => SendAsync(
+            environmentId,
+            new ControllerMessage { StreamContainerLogs = command },
+            Timeout.InfiniteTimeSpan,
+            follow.Stopping,
+            onLogs: follow.Add));
+
+        try
+        {
+            // Opening the log is one Docker request: the ordinary command budget applies to it.
+            await Task.WhenAny(follow.Opened, follow.Completion).WaitAsync(options.Value.CommandTimeout, cancellationToken);
+            if (!follow.Opened.IsCompletedSuccessfully)
+            {
+                // An error (or an old agent's Unsupported) is thrown here; a follow that ended at once is still a follow.
+                await follow.Completion;
+            }
+
+            return follow;
+        }
+        catch (TimeoutException)
+        {
+            await follow.DisposeAsync();
+            throw new AgentTimeoutException(environmentId, options.Value.CommandTimeout);
+        }
+        catch
+        {
+            await follow.DisposeAsync();
+            throw;
+        }
+    }
+
     // Forgetting first: a call that claims the session after this is refused, so nothing is left running unowned.
     private void Abandon(PendingTerminal pending)
     {

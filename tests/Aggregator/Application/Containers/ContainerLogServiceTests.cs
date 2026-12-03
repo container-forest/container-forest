@@ -19,6 +19,7 @@ public class ContainerLogServiceTests
     private readonly InMemoryRoleAssignments roleAssignments = new();
     private readonly FakeAgentChannel agent = new();
     private readonly FakeCurrentUser currentUser = new();
+    private readonly LogFollowLimiter limiter = new();
     private readonly ContainerLogService service;
 
     private readonly User alice = User.Create("alice", Now);
@@ -26,7 +27,7 @@ public class ContainerLogServiceTests
 
     public ContainerLogServiceTests()
     {
-        service = new ContainerLogService(new CurrentActor(currentUser, users), environments, stacks, roleAssignments, agent);
+        service = new ContainerLogService(new CurrentActor(currentUser, users), environments, stacks, roleAssignments, agent, limiter);
         users.Add(alice);
         currentUser.Id = alice.Id;
         environments.Add(environment);
@@ -46,6 +47,51 @@ public class ContainerLogServiceTests
         Assert.Equal("listening on :80", Assert.Single(lines).Text);
         Assert.Equal(["list", "logs c1"], agent.Calls);
         Assert.Equal(new ContainerLogQuery(ContainerLogService.DefaultTailLines, null), agent.LastLogQuery);
+    }
+
+    [Fact]
+    public async Task Viewer_follows_a_log_and_the_follow_takes_a_slot_until_disposed()
+    {
+        Grant(Role.Viewer);
+        AddContainer("c1", "web-app-1");
+        agent.FollowChunks.Add(new ContainerLogChunk([new ContainerLogLine(Now, LogStream.Stdout, "ready")], 0));
+
+        var follow = await service.FollowAsync(environment.Id, "web-app-1", tailLines: 10, since: null, Ct);
+        var chunks = await follow.ReadAllAsync(Ct).ToListAsync(Ct);
+
+        Assert.Equal("ready", Assert.Single(Assert.Single(chunks).Lines).Text);
+        Assert.Equal(["list", "follow c1"], agent.Calls);
+        Assert.Equal(1, limiter.OpenFor(alice.Id));
+        await follow.DisposeAsync();
+        Assert.Equal(0, limiter.OpenFor(alice.Id));
+    }
+
+    [Fact]
+    public async Task Follows_beyond_the_limit_are_a_conflict()
+    {
+        Grant(Role.Viewer);
+        AddContainer("c1", "web-app-1");
+        var follows = new List<IContainerLogFollow>();
+        for (var i = 0; i < LogFollowLimiter.MaxPerUser; i++)
+        {
+            follows.Add(await service.FollowAsync(environment.Id, "c1", tailLines: null, since: null, Ct));
+        }
+
+        await Assert.ThrowsAsync<DomainConflictException>(() => service.FollowAsync(environment.Id, "c1", tailLines: null, since: null, Ct));
+
+        await follows[0].DisposeAsync();
+        await using var again = await service.FollowAsync(environment.Id, "c1", tailLines: null, since: null, Ct);
+    }
+
+    [Fact]
+    public async Task Follow_without_a_role_never_reaches_the_agent()
+    {
+        AddContainer("c1", "web-app-1");
+
+        await Assert.ThrowsAsync<NotFoundException>(() => service.FollowAsync(environment.Id, "c1", tailLines: null, since: null, Ct));
+
+        Assert.DoesNotContain("follow c1", agent.Calls);
+        Assert.Equal(0, limiter.OpenFor(alice.Id));
     }
 
     [Fact]

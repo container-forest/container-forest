@@ -95,10 +95,17 @@ internal sealed class FakeDockerGateway : IDockerGateway
         string containerId,
         int tailLines,
         DateTimeOffset? since,
+        bool follow,
+        Func<CancellationToken, Task>? onOpened,
         Func<LogLine, CancellationToken, Task> onLine,
         CancellationToken cancellationToken)
     {
-        await Run($"logs {containerId} tail={tailLines} since={since?.ToUnixTimeMilliseconds()}", true);
+        await Run($"logs {containerId} tail={tailLines} since={since?.ToUnixTimeMilliseconds()}{(follow ? " follow" : "")}", true);
+        if (onOpened is not null)
+        {
+            await onOpened(cancellationToken);
+        }
+
         foreach (var line in LogLines)
         {
             await onLine(line, cancellationToken);
@@ -289,6 +296,7 @@ internal sealed class RecordingProgress : ICommandProgress, ILogSink
 {
     private readonly List<string> lines = [];
     private readonly List<IReadOnlyList<LogLine>> batches = [];
+    private readonly List<long> dropped = [];
 
     public IReadOnlyList<IReadOnlyList<LogLine>> Batches
     {
@@ -301,11 +309,24 @@ internal sealed class RecordingProgress : ICommandProgress, ILogSink
         }
     }
 
-    public Task SendAsync(IReadOnlyCollection<LogLine> lines, CancellationToken cancellationToken)
+    /// <summary>LogBatch.dropped_lines of every batch, in order.</summary>
+    public IReadOnlyList<long> Dropped
+    {
+        get
+        {
+            lock (batches)
+            {
+                return [.. dropped];
+            }
+        }
+    }
+
+    public Task SendAsync(IReadOnlyCollection<LogLine> lines, long droppedLines, CancellationToken cancellationToken)
     {
         lock (batches)
         {
             batches.Add([.. lines]);
+            dropped.Add(droppedLines);
         }
 
         return Task.CompletedTask;

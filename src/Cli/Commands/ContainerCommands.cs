@@ -96,6 +96,9 @@ internal sealed class ContainerLogsCommand() : EnvironmentCommand("logs", "Show 
 {
     private static readonly TimeSpan FollowInterval = TimeSpan.FromSeconds(2);
 
+    /// <summary>The aggregator's upper bound for one read: enough to catch up after a reconnect or a poll.</summary>
+    private const int MaxTail = 5000;
+
     private readonly Argument<string> container = new("container") { Description = "Container name, id or unique id prefix." };
     private readonly Option<int> tail = new("--tail", "-n") { Description = "Lines from the end (1-5000).", DefaultValueFactory = _ => 200 };
     private readonly Option<DateTimeOffset?> since = new("--since") { Description = "Only lines from this time on (ISO 8601)." };
@@ -117,17 +120,59 @@ internal sealed class ContainerLogsCommand() : EnvironmentCommand("logs", "Show 
         var environmentId = environment.Id!.Value;
         var name = context.Value(container);
         var follower = new LogFollower();
-        var lines = await context.Api.GetContainerLogsAsync(environmentId, name, context.Value(tail), context.Value(since), context.CancellationToken);
-        await WriteAsync(context, follower.Accept(lines));
-
-        while (context.Value(follow))
+        if (!context.Value(follow))
         {
-            await Task.Delay(FollowInterval, context.Host.Time, context.CancellationToken);
-            lines = await context.Api.GetContainerLogsAsync(environmentId, name, 5000, follower.Since, context.CancellationToken);
-            await WriteAsync(context, follower.Accept(lines));
+            var once = await context.Api.GetContainerLogsAsync(environmentId, name, context.Value(tail), context.Value(since), context.CancellationToken);
+            await WriteAsync(context, follower.Accept(once));
+            return ExitCodes.Ok;
         }
 
-        return ExitCodes.Ok;
+        try
+        {
+            await StreamAsync(context, environmentId, name, follower);
+            return ExitCodes.Ok;
+        }
+        catch (ServerProblemException ex) when (ContainerLogEvents.IsUnsupported(ex))
+        {
+            // An aggregator or agent from before ADR-0022: ask again every few seconds.
+        }
+
+        var lines = await context.Api.GetContainerLogsAsync(
+            environmentId, name, follower.Since is null ? context.Value(tail) : MaxTail, follower.Since ?? context.Value(since), context.CancellationToken);
+        await WriteAsync(context, follower.Accept(lines));
+        while (true)
+        {
+            await Task.Delay(FollowInterval, context.Host.Time, context.CancellationToken);
+            lines = await context.Api.GetContainerLogsAsync(environmentId, name, MaxTail, follower.Since, context.CancellationToken);
+            await WriteAsync(context, follower.Accept(lines));
+        }
+    }
+
+    /// <summary>
+    /// Follows the log until the container stops. The aggregator ends a follow every few minutes so the token is
+    /// checked again; the CLI then reconnects from the newest line it has shown.
+    /// </summary>
+    private async Task StreamAsync(CommandContext context, Guid environmentId, string name, LogFollower follower)
+    {
+        while (true)
+        {
+            var (tailLines, from) = follower.Since is { } newest
+                ? (MaxTail, newest)
+                : (context.Value(tail), context.Value(since));
+            await foreach (var e in context.Api.FollowContainerLogsAsync(environmentId, name, tailLines, from, context.CancellationToken))
+            {
+                if (e.DroppedLines > 0)
+                {
+                    await context.Output.Error.WriteLineAsync($"[forest: {e.DroppedLines} lines skipped, the container writes faster than a follow sends]");
+                }
+
+                await WriteAsync(context, follower.Accept(e.Lines));
+                if (e.End)
+                {
+                    return;
+                }
+            }
+        }
     }
 
     private async Task WriteAsync(CommandContext context, IReadOnlyList<ContainerLogLineResponse> lines)

@@ -186,6 +186,8 @@ public sealed partial class DockerDotNetGateway : IDockerGateway, IDockerMetrics
         string containerId,
         int tailLines,
         DateTimeOffset? since,
+        bool follow,
+        Func<CancellationToken, Task>? onOpened,
         Func<LogLine, CancellationToken, Task> onLine,
         CancellationToken cancellationToken)
     {
@@ -194,7 +196,7 @@ public sealed partial class DockerDotNetGateway : IDockerGateway, IDockerMetrics
             ShowStdout = true,
             ShowStderr = true,
             Timestamps = true,
-            Follow = false,
+            Follow = follow,
             Tail = tailLines > 0 ? tailLines.ToString(CultureInfo.InvariantCulture) : "all",
             Since = since is { } from ? FormatSince(from) : null,
         };
@@ -205,6 +207,11 @@ public sealed partial class DockerDotNetGateway : IDockerGateway, IDockerMetrics
             RequestTimeout,
             ct => client.Containers.GetContainerLogsAsync(containerId, parameters, ct),
             cancellationToken);
+
+        if (onOpened is not null)
+        {
+            await onOpened(cancellationToken);
+        }
 
         // The whole log may take longer than one request budget; the aggregator cancels the read when it stops waiting.
         await CallAsync(

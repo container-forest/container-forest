@@ -302,6 +302,9 @@ message DownStack {
 
 // Streams container logs as LogBatch messages. Without follow the stream ends with a
 // successful CommandResult; with follow it runs until CancelRequest or the container stops.
+// With follow, the agent sends a first LogBatch (possibly empty) as soon as Docker has opened the log, so the
+// aggregator can tell a started follow from one still waiting for its first line, and sends at most
+// Agent:LogFollowLinesPerSecond lines a second (beyond the tail): the rest are counted in dropped_lines.
 message StreamContainerLogs {
   string container_id = 1;
   int32 tail_lines = 2;       // 0 = all
@@ -312,6 +315,8 @@ message StreamContainerLogs {
 message LogBatch {
   string request_id = 1;
   repeated LogLine lines = 2;
+  // Lines a follow skipped since the previous batch because the container wrote faster than the agent sends.
+  int64 dropped_lines = 3;
 }
 
 // text is decoded as UTF-8 with invalid bytes replaced.

@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using ContainerForest.Cli.Api.Generated.Models;
 
 namespace ContainerForest.Cli.Api;
@@ -76,5 +77,39 @@ public sealed partial class ForestApi
             },
             cancellationToken);
         return response?.Lines ?? [];
+    }
+}
+
+public sealed partial class ForestApi
+{
+    /// <summary>
+    /// Follows a container's log (ADR-0022): the tail, then new lines, until the container stops ("end") or the
+    /// aggregator ends the stream after a few minutes, when the caller reconnects from its last line.
+    /// </summary>
+    /// <exception cref="ServerProblemException">
+    /// 501 from an agent that can't follow, or a 404 without a detail from an aggregator that has no such endpoint:
+    /// see <see cref="ContainerLogEvents.IsUnsupported"/>.
+    /// </exception>
+    public async IAsyncEnumerable<ContainerLogEvent> FollowContainerLogsAsync(
+        Guid environmentId,
+        string container,
+        int tail,
+        DateTimeOffset? since,
+        [EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        await using var stream = Required(
+            await Api.Environments[environmentId].Containers[container].Logs.Follow.GetAsync(
+                c =>
+                {
+                    c.QueryParameters.Tail = tail;
+                    c.QueryParameters.Since = since;
+                },
+                cancellationToken),
+            "the log stream");
+
+        await foreach (var item in ContainerLogEvents.ReadAsync(stream, cancellationToken))
+        {
+            yield return item;
+        }
     }
 }

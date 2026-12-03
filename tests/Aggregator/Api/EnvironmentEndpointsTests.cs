@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Net.ServerSentEvents;
 using System.Text.Json;
 using ContainerForest.Contracts.Agent;
 
@@ -130,6 +131,71 @@ public class EnvironmentEndpointsTests
     }
 
     [Fact]
+    public async Task Followed_log_streams_as_server_sent_events_until_the_container_stops()
+    {
+        await using var app = new AggregatorApp();
+        await using var agent = await app.EnrollAndConnectAsync();
+
+        var response = app.CreateClient().GetAsync(
+            $"/api/environments/{agent.EnvironmentId}/containers/web-app-1/logs/follow?tail=5",
+            HttpCompletionOption.ResponseHeadersRead,
+            Ct);
+        await AnswerListAsync(agent);
+        var command = await agent.ReceiveAsync();
+        Assert.Equal(("c1", 5, true), (command.StreamContainerLogs.ContainerId, command.StreamContainerLogs.TailLines, command.StreamContainerLogs.Follow));
+
+        // The agent's first batch says Docker has opened the log; only then does the response start.
+        await agent.SendAsync(new AgentMessage { LogBatch = new LogBatch { RequestId = command.RequestId } });
+        using var answer = await response;
+        Assert.Equal(HttpStatusCode.OK, answer.StatusCode);
+        Assert.Equal("text/event-stream", answer.Content.Headers.ContentType?.MediaType);
+
+        await agent.SendAsync(new AgentMessage
+        {
+            LogBatch = new LogBatch
+            {
+                RequestId = command.RequestId,
+                DroppedLines = 3,
+                Lines = { new LogLine { Stream = LogStream.Stdout, TimestampUnixMs = 1_000, Text = "ready" } },
+            },
+        });
+        await agent.SendAsync(new AgentMessage { Result = new CommandResult { RequestId = command.RequestId } });
+
+        var events = new List<(string Type, string Id, LogEventView Data)>();
+        var parser = SseParser.Create(await answer.Content.ReadAsStreamAsync(Ct));
+        await foreach (var item in parser.EnumerateAsync(Ct))
+        {
+            events.Add((item.EventType, parser.LastEventId, JsonSerializer.Deserialize<LogEventView>(item.Data, AggregatorApp.Json)!));
+        }
+
+        Assert.Equal(["lines", "lines", "end"], events.Select(e => e.Type));
+        Assert.Empty(events[0].Data.Lines);
+        Assert.Equal(("ready", 3L, "1000"), (Assert.Single(events[1].Data.Lines).Text, events[1].Data.DroppedLines, events[1].Id));
+    }
+
+    [Fact]
+    public async Task Following_on_an_agent_that_cannot_is_not_implemented()
+    {
+        await using var app = new AggregatorApp();
+        await using var agent = await app.EnrollAndConnectAsync();
+
+        var response = app.CreateClient().GetAsync(
+            $"/api/environments/{agent.EnvironmentId}/containers/web-app-1/logs/follow", HttpCompletionOption.ResponseHeadersRead, Ct);
+        await AnswerListAsync(agent);
+        var command = await agent.ReceiveAsync();
+        await agent.SendAsync(new AgentMessage
+        {
+            Result = new CommandResult
+            {
+                RequestId = command.RequestId,
+                Error = new CommandError { Code = ErrorCode.Unsupported, Message = "following container logs is not supported" },
+            },
+        });
+
+        await HttpAssert.StatusAsync(HttpStatusCode.NotImplemented, response);
+    }
+
+    [Fact]
     public async Task Removed_environment_takes_its_keys_logins_and_roles_along()
     {
         await using var app = new AggregatorApp();
@@ -214,6 +280,8 @@ public class EnvironmentEndpointsTests
     }
 
     private sealed record LogsView(LogLineView[] Lines);
+
+    private sealed record LogEventView(LogLineView[] Lines, long DroppedLines);
 
     private sealed record LogLineView(DateTimeOffset? At, string Stream, string Text);
 

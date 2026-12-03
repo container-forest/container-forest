@@ -63,6 +63,12 @@ public sealed class AgentOptions
     /// <summary>Terminals in containers (ADR-0022).</summary>
     public ExecOptions Exec { get; set; } = new();
 
+    /// <summary>
+    /// Lines a second one log follow sends beyond its tail (ADR-0022); the rest are counted as dropped, so a noisy
+    /// container can't take the stream from heartbeats and other commands.
+    /// </summary>
+    public int LogFollowLinesPerSecond { get; set; } = 1000;
+
     public string StacksRoot => StacksDirectory ?? Path.Combine(DataDirectory, "stacks");
 
     public static string DefaultDataDirectory() =>
@@ -112,7 +118,8 @@ public sealed class AgentOptions
         && ComposeTimeout > TimeSpan.Zero
         && HeartbeatInterval > TimeSpan.Zero
         && (MetricsInterval == TimeSpan.Zero || MetricsInterval >= TimeSpan.FromSeconds(1))
-        && DiskUsageInterval >= TimeSpan.FromMinutes(1);
+        && DiskUsageInterval >= TimeSpan.FromMinutes(1)
+        && LogFollowLinesPerSecond >= 1;
 }
 
 /// <summary>Section "Agent:Exec" (env: CF_AGENT__EXEC__...).</summary>

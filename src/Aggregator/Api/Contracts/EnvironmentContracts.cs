@@ -12,6 +12,11 @@ namespace ContainerForest.Aggregator.Api.Contracts;
 //   POST /api/environments/{id}/containers/{container}/restart   -> 204; ?timeoutSeconds=0..300, default 10
 //   POST /api/environments/{id}/containers/{container}/remove    -> 204; Editor; stopped containers only, volumes stay
 //   GET  /api/environments/{id}/containers/{container}/logs      -> ContainerLogsResponse; ?tail=1..5000 (default 200), ?since=<ISO 8601>
+//   GET  /api/environments/{id}/containers/{container}/logs/follow -> text/event-stream (ADR-0022): "lines" events
+//                                                                 (ContainerLogEventResponse, id = the last line's Unix ms; the first one
+//                                                                 at once and empty), then
+//                                                                 "end" when the container stops; ends after 5 minutes without
+//                                                                 "end", and a reconnect with Last-Event-ID resumes from there
 //
 // Unmanaged stacks (ADR-0016): compose projects the host's administrator runs by hand in the agent's
 // unmanaged stack roots. They have no stack record: every permission is the role on the whole environment.
@@ -105,6 +110,11 @@ public sealed record UnmanagedStackResponse(
 
 /// <param name="Lines">Oldest first.</param>
 public sealed record ContainerLogsResponse(IReadOnlyList<ContainerLogLineResponse> Lines);
+
+/// <summary>One event of a log follow.</summary>
+/// <param name="Lines">Oldest first; empty in the "end" event and when only lines were dropped.</param>
+/// <param name="DroppedLines">Lines skipped just before these: the container wrote faster than a follow sends.</param>
+public sealed record ContainerLogEventResponse(IReadOnlyList<ContainerLogLineResponse> Lines, long DroppedLines);
 
 /// <param name="At">When Docker received the line; null when the agent did not report it.</param>
 public sealed record ContainerLogLineResponse(DateTimeOffset? At, LogStream Stream, string Text);

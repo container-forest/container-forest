@@ -17,7 +17,7 @@ const MAX_SIZE = 1000;
 export const DEFAULT_COMMAND = ["/bin/sh", "-c", "command -v bash >/dev/null && exec bash -l || exec sh -l"];
 
 export const ClientFrame = { input: 0, resize: 1, endOfInput: 2 } as const;
-export const ServerFrame = { stdout: 0, stderr: 1, exit: 3, error: 4 } as const;
+export const ServerFrame = { stdout: 0, stderr: 1, exit: 3, error: 4, started: 5 } as const;
 
 export function execUrl(
   location: Pick<Location, "protocol" | "host">,
@@ -47,6 +47,30 @@ function clampSize(value: number): number {
   return Math.max(1, Math.min(MAX_SIZE, Math.floor(value)));
 }
 
+/** Attach joins the main process; without input it only shows what the process prints. */
+export function attachUrl(
+  location: Pick<Location, "protocol" | "host">,
+  environmentId: string,
+  containerId: string,
+  options: { input: boolean; cols: number; rows: number },
+): string {
+  const query = new URLSearchParams({
+    input: String(options.input),
+    cols: String(clampSize(options.cols)),
+    rows: String(clampSize(options.rows)),
+  });
+  const scheme = location.protocol === "https:" ? "wss:" : "ws:";
+  const path = `/api/environments/${encodeURIComponent(environmentId)}/containers/${encodeURIComponent(containerId)}/attach`;
+  return `${scheme}//${location.host}${path}?${query.toString()}`;
+}
+
+export type TerminalMode = "exec" | "attach";
+
+/** The modes the user may open: exec needs canExec, watching the console canAttach. */
+export function availableModes(container: { canExec: boolean; canAttach: boolean }): TerminalMode[] {
+  return [...(container.canExec ? (["exec"] as const) : []), ...(container.canExec || container.canAttach ? (["attach"] as const) : [])];
+}
+
 const encoder = new TextEncoder();
 
 export function inputFrame(data: string | Uint8Array): Uint8Array<ArrayBuffer> {
@@ -70,6 +94,7 @@ export type ServerMessage =
   | { kind: "output"; data: Uint8Array }
   | { kind: "exit"; exitCode: number | null }
   | { kind: "error"; message: string }
+  | { kind: "started"; tty: boolean }
   | { kind: "unknown" };
 
 export function parseServerFrame(frame: ArrayBuffer): ServerMessage {
@@ -90,6 +115,8 @@ export function parseServerFrame(frame: ArrayBuffer): ServerMessage {
       };
     case ServerFrame.error:
       return { kind: "error", message: new TextDecoder().decode(payload) };
+    case ServerFrame.started:
+      return { kind: "started", tty: payload[0] === 1 };
     default:
       return { kind: "unknown" };
   }

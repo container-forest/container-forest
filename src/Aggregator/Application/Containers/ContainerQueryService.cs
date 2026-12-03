@@ -18,10 +18,11 @@ namespace ContainerForest.Aggregator.Application.Containers;
 /// Whether the user may open a terminal in it (ADR-0022): Editor, a token with the exec right, not a system container.
 /// For hiding buttons only.
 /// </param>
+/// <param name="CanAttach">Whether the user may watch its console (attach without input, Operator); for hiding buttons only.</param>
 /// <param name="IsSystem">
 /// A part of container-forest itself: labelled so, or in a system stack. Only starting it is allowed.
 /// </param>
-public sealed record VisibleContainer(ContainerSnapshot Container, bool CanControl, bool IsSystem, bool CanRemove = false, bool CanExec = false);
+public sealed record VisibleContainer(ContainerSnapshot Container, bool CanControl, bool IsSystem, bool CanRemove = false, bool CanExec = false, bool CanAttach = false);
 
 /// <summary>Containers of an environment, limited to what the current user may see.</summary>
 public sealed class ContainerQueryService(
@@ -63,7 +64,8 @@ public sealed class ContainerQueryService(
                     Can(user, environment, stack, assignments, Permission.ControlContainers),
                     isSystem,
                     Can(user, environment, stack, assignments, Permission.Deploy),
-                    !isSystem && user.Scope.CanExec && Can(user, environment, stack, assignments, Permission.Exec)));
+                    !isSystem && user.Scope.CanExec && Can(user, environment, stack, assignments, Permission.Exec),
+                    !isSystem && Can(user, environment, stack, assignments, Permission.AttachReadOnly)));
             }
         }
 

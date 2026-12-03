@@ -247,9 +247,11 @@ internal sealed class GrpcAgentChannel(
                 SessionId = pending.Id,
                 SessionSecret = ByteString.CopyFrom(pending.Secret),
             };
-            await SendAsync(
+            var started = await SendAsync(
                 environmentId, new ControllerMessage { OpenTerminal = command }, options.Value.CommandTimeout, cancellationToken);
-            return await pending.Claimed.Task.WaitAsync(TerminalClaimTimeout, cancellationToken);
+            var session = await pending.Claimed.Task.WaitAsync(TerminalClaimTimeout, cancellationToken);
+            session.Tty = started.TerminalStarted?.Tty ?? false;
+            return session;
         }
         catch (TimeoutException)
         {

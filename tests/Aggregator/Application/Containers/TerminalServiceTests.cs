@@ -147,6 +147,62 @@ public class TerminalServiceTests
         Assert.Empty(agent.Calls);
     }
 
+    [Fact]
+    public async Task Operator_watches_a_console_read_only_and_it_is_audited()
+    {
+        Grant(Role.Operator);
+        AddContainer("web-app-1");
+
+        var terminal = await service.OpenAttachAsync(environment.Id, "web-app-1", new AttachRequest(Input: false, 80, 24), Ct);
+        await terminal.EndAsync(null, "closed by the user");
+
+        Assert.Equal((TerminalKind.Attach, false), (agent.LastTerminal!.Kind, agent.LastTerminal.Stdin));
+        Assert.Equal([AuditAction.ContainerAttachStarted, AuditAction.ContainerAttachEnded], audit.Entries.Select(e => e.Action));
+        Assert.Contains("read-only", audit.Entries[0].Details);
+    }
+
+    [Fact]
+    public async Task Operator_may_not_type_into_a_console()
+    {
+        Grant(Role.Operator);
+        AddContainer("web-app-1");
+
+        await Assert.ThrowsAsync<AccessDeniedException>(
+            () => service.OpenAttachAsync(environment.Id, "c1", new AttachRequest(Input: true, 80, 24), Ct));
+        Assert.Equal((AuditAction.ContainerAttachStarted, AuditOutcome.Denied), (audit.Entries[0].Action, audit.Entries[0].Outcome));
+    }
+
+    [Fact]
+    public async Task Viewer_may_not_watch_a_console()
+    {
+        Grant(Role.Viewer);
+        AddContainer("web-app-1");
+
+        await Assert.ThrowsAsync<AccessDeniedException>(
+            () => service.OpenAttachAsync(environment.Id, "c1", new AttachRequest(Input: false, 0, 0), Ct));
+    }
+
+    [Fact]
+    public async Task A_read_only_token_may_not_watch_a_console()
+    {
+        Grant(Role.Editor);
+        AddContainer("web-app-1");
+        var (token, _) = ApiToken.Create(alice.Id, "ro", readOnly: true, null, null, Now);
+        currentUser.UseToken(token);
+        await Assert.ThrowsAsync<AccessDeniedException>(
+            () => service.OpenAttachAsync(environment.Id, "c1", new AttachRequest(Input: false, 0, 0), Ct));
+    }
+
+    [Fact]
+    public async Task System_containers_cannot_be_watched()
+    {
+        Grant(Role.Editor);
+        AddContainer("forest-aggregator-1", isSystem: true);
+
+        await Assert.ThrowsAsync<DomainConflictException>(
+            () => service.OpenAttachAsync(environment.Id, "c1", new AttachRequest(Input: false, 0, 0), Ct));
+    }
+
     private static ExecRequest Exec(params string[] command) => new(command, Tty: true, Stdin: true, null, null, 80, 24);
 
     private void Grant(Role role) => roleAssignments.Add(RoleAssignment.ForEnvironment(alice.Id, environment.Id, role, Now));

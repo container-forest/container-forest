@@ -29,9 +29,10 @@ public class TerminalEndpointsTests
         using var call = await OpenCallAsync(app, agent, open.OpenTerminal);
         await agent.SendAsync(new AgentMessage
         {
-            Result = new CommandResult { RequestId = open.RequestId, TerminalStarted = new TerminalStarted { ExecId = "e1" } },
+            Result = new CommandResult { RequestId = open.RequestId, TerminalStarted = new TerminalStarted { ExecId = "e1", Tty = true } },
         });
         using var socket = await connecting;
+        Assert.Equal(new byte[] { 5, 1 }, await ReceiveAsync(socket));
 
         await socket.SendAsync(Frame(0, "ls\n"), WebSocketMessageType.Binary, true, Ct);
         await socket.SendAsync(new byte[] { 1, 0, 120, 0, 40 }, WebSocketMessageType.Binary, true, Ct);
@@ -45,6 +46,40 @@ public class TerminalEndpointsTests
         Assert.Equal(new byte[] { 3, 0, 0, 0, 2 }, await ReceiveAsync(socket));
         var closing = await socket.ReceiveAsync(new byte[16], Ct);
         Assert.Equal(WebSocketMessageType.Close, closing.MessageType);
+    }
+
+    [Fact]
+    public async Task Read_only_attach_shows_output_and_drops_every_client_frame()
+    {
+        await using var app = new AggregatorApp();
+        await using var agent = await app.EnrollAndConnectAsync();
+
+        var connecting = Socket(app).ConnectAsync(
+            new Uri(app.Server.BaseAddress, $"/api/environments/{agent.EnvironmentId}/containers/web-app-1/attach?input=false&cols=80&rows=24"), Ct);
+        await AnswerListAsync(agent);
+        var open = await agent.ReceiveAsync();
+        Assert.Equal((TerminalKind.Attach, false), (open.OpenTerminal.Kind, open.OpenTerminal.Stdin));
+
+        using var call = await OpenCallAsync(app, agent, open.OpenTerminal);
+        await agent.SendAsync(new AgentMessage
+        {
+            Result = new CommandResult { RequestId = open.RequestId, TerminalStarted = new TerminalStarted() },
+        });
+        using var socket = await connecting;
+
+        // No TTY: the client has to turn bare \n line ends into \r\n itself.
+        Assert.Equal(new byte[] { 5, 0 }, await ReceiveAsync(socket));
+
+        await socket.SendAsync(Frame(0, "rm -rf /\n"), WebSocketMessageType.Binary, true, Ct);
+        await socket.SendAsync(new byte[] { 1, 0, 120, 0, 40 }, WebSocketMessageType.Binary, true, Ct);
+        await call.RequestStream.WriteAsync(new TerminalUp { Output = new TerminalOutput { Stream = TerminalStream.Stdout, Data = ByteString.CopyFromUtf8("tick\n") } }, Ct);
+        Assert.Equal(Frame(0, "tick\n"), await ReceiveAsync(socket));
+
+        // Closing the socket detaches: the agent's call ends without having received a single frame.
+        await socket.CloseOutputAsync(WebSocketCloseStatus.NormalClosure, null, Ct);
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        timeout.CancelAfter(TimeSpan.FromSeconds(5));
+        Assert.False(await call.ResponseStream.MoveNext(timeout.Token));
     }
 
     [Fact]

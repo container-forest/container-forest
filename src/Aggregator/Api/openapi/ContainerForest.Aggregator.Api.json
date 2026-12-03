@@ -12175,6 +12175,8 @@
           "ContainerRemoved",
           "ContainerExecStarted",
           "ContainerExecEnded",
+          "ContainerAttachStarted",
+          "ContainerAttachEnded",
           "SecretsDecrypted",
           "SecretRevealed",
           "SecretRevealedUnverified",
@@ -12893,7 +12895,8 @@
           "canControl",
           "isSystem",
           "canRemove",
-          "canExec"
+          "canExec",
+          "canAttach"
         ],
         "type": "object",
         "properties": {
@@ -12941,6 +12944,9 @@
             "type": "boolean"
           },
           "canExec": {
+            "type": "boolean"
+          },
+          "canAttach": {
             "type": "boolean"
           }
         }

@@ -606,6 +606,8 @@ internal sealed class InMemoryImagePolicies : InMemoryRepository<ImagePolicy, Im
 
 internal sealed class FakeTerminalSession : ITerminalSession
 {
+    public bool Tty { get; set; } = true;
+
     public bool Disposed { get; private set; }
 
     public async IAsyncEnumerable<TerminalEvent> ReadAllAsync(

@@ -12,13 +12,18 @@ namespace ContainerForest.Aggregator.Api.Endpoints;
 // Terminals in containers (ADR-0022), a WebSocket each, so they are not in the OpenAPI document:
 //
 //   GET /api/environments/{id}/containers/{container}/exec?command=sh&command=-l&tty=true&stdin=true&user=&workdir=&cols=&rows=
+//   GET /api/environments/{id}/containers/{container}/attach?input=true|false&cols=&rows=
 //
+// Attach joins the container's main process; detaching (closing the socket) leaves it running. Without input the
+// server ignores every client frame, so a watcher can neither type nor resize.
 // Every check (role, token right, system container, state, limits) happens before the upgrade, so a refusal is an
 // ordinary problem response. A browser cannot read the status of a refused upgrade, so a client that asks for the
 // subprotocol "cf-terminal" gets the refusal on the socket instead: an error frame with the detail, then the close
 // code 4000 + the HTTP status (4403, 4409, 4501, ...). Frames are binary: one type byte, then the payload.
 //   client -> server: 0 input (bytes), 1 resize (cols, rows: big-endian uint16 each), 2 end of input
-//   server -> client: 0 stdout, 1 stderr, 3 exit (big-endian int32; absent when Docker could not tell), 4 error (UTF-8 text)
+//   server -> client: 0 stdout, 1 stderr, 3 exit (big-endian int32; absent when Docker could not tell), 4 error (UTF-8 text),
+//                     5 started, sent first (one byte: 1 when the process has a TTY; without one its line ends are a
+//                     bare \n, which a terminal emulator must turn into \r\n itself)
 // A text frame or a frame over 64 KB closes the socket. The server closes it when the process exits, after
 // Terminals:IdleTimeout without input or output, after Terminals:MaxLength, and when the agent goes away.
 internal static class TerminalEndpoints
@@ -38,23 +43,55 @@ internal static class TerminalEndpoints
     public const byte StderrFrame = 1;
     public const byte ExitFrame = 3;
     public const byte ErrorFrame = 4;
+    public const byte StartedFrame = 5;
 
     public static IEndpointRouteBuilder MapTerminalEndpoints(this IEndpointRouteBuilder app)
     {
         app.MapGet("/api/environments/{id:guid}/containers/{containerId}/exec", ExecAsync)
             .WithName("ExecInContainer")
             .ExcludeFromDescription();
+        app.MapGet("/api/environments/{id:guid}/containers/{containerId}/attach", AttachAsync)
+            .WithName("AttachToContainer")
+            .ExcludeFromDescription();
         return app;
     }
 
-    private static async Task ExecAsync(
-        Guid id,
-        string containerId,
-        HttpContext http,
-        TerminalService terminals,
-        TerminalOptions options,
-        TimeProvider time,
-        ILoggerFactory loggers)
+    private static Task ExecAsync(
+        Guid id, string containerId, HttpContext http, TerminalService terminals, TerminalOptions options, TimeProvider time, ILoggerFactory loggers) =>
+        RunAsync(http, input: true, options, time, loggers, () =>
+        {
+            var query = http.Request.Query;
+            var request = new ExecRequest(
+                [.. query["command"].Where(a => a is not null).Select(a => a!)],
+                Flag(query["tty"], true),
+                Flag(query["stdin"], true),
+                query["user"].FirstOrDefault(),
+                query["workdir"].FirstOrDefault(),
+                Number(query["cols"]),
+                Number(query["rows"]));
+            return terminals.OpenExecAsync(EnvironmentId.From(id), containerId, request, http.RequestAborted);
+        });
+
+    private static Task AttachAsync(
+        Guid id, string containerId, HttpContext http, TerminalService terminals, TerminalOptions options, TimeProvider time, ILoggerFactory loggers)
+    {
+        var query = http.Request.Query;
+        var input = query["input"].Count == 0 || bool.TryParse(query["input"][0], out var parsed) && parsed;
+        return RunAsync(http, input, options, time, loggers, () =>
+        {
+            if (query["input"] is [{ } value] && !bool.TryParse(value, out _))
+            {
+                throw new DomainValidationException("input is true or false.");
+            }
+
+            var request = new AttachRequest(input, Number(query["cols"]), Number(query["rows"]));
+            return terminals.OpenAttachAsync(EnvironmentId.From(id), containerId, request, http.RequestAborted);
+        });
+    }
+
+    /// <param name="input">Whether the client's input, resize and end-of-input frames go to the session.</param>
+    private static async Task RunAsync(
+        HttpContext http, bool input, TerminalOptions options, TimeProvider time, ILoggerFactory loggers, Func<Task<ContainerTerminal>> open)
     {
         // A browser sends the session cookie with a WebSocket from any site: only the panel's own origin may open one.
         if (http.Request.Headers.Origin is [{ } origin] && !IsOwnOrigin(origin, http.Request))
@@ -71,16 +108,7 @@ internal static class TerminalEndpoints
         ContainerTerminal terminal;
         try
         {
-            var query = http.Request.Query;
-            var request = new ExecRequest(
-                [.. query["command"].Where(a => a is not null).Select(a => a!)],
-                Flag(query["tty"], true),
-                Flag(query["stdin"], true),
-                query["user"].FirstOrDefault(),
-                query["workdir"].FirstOrDefault(),
-                Number(query["cols"]),
-                Number(query["rows"]));
-            terminal = await terminals.OpenExecAsync(EnvironmentId.From(id), containerId, request, http.RequestAborted);
+            terminal = await open();
         }
         catch (Exception ex) when (subprotocol is not null && ProblemDetailsExceptionHandler.Classify(ex) is ({ } status and > 0, _))
         {
@@ -92,7 +120,7 @@ internal static class TerminalEndpoints
         try
         {
             using var socket = await http.WebSockets.AcceptWebSocketAsync(subprotocol);
-            (exitCode, reason) = await new TerminalPump(socket, terminal.Session, options, time).RunAsync(http.RequestAborted);
+            (exitCode, reason) = await new TerminalPump(socket, terminal.Session, input, options, time).RunAsync(http.RequestAborted);
         }
         catch (Exception ex) when (ex is WebSocketException or OperationCanceledException)
         {
@@ -137,7 +165,7 @@ internal static class TerminalEndpoints
         : throw new DomainValidationException("cols and rows are whole numbers.");
 
     /// <summary>Copies frames between a WebSocket and a terminal session until one of them ends.</summary>
-    private sealed class TerminalPump(WebSocket socket, ITerminalSession session, TerminalOptions options, TimeProvider time)
+    private sealed class TerminalPump(WebSocket socket, ITerminalSession session, bool input, TerminalOptions options, TimeProvider time)
     {
         private readonly SemaphoreSlim sendLock = new(1, 1);
         private readonly CancellationTokenSource idle = new(options.IdleTimeout, time);
@@ -146,6 +174,7 @@ internal static class TerminalEndpoints
         {
             using var lifetime = new CancellationTokenSource(options.MaxLength, time);
             using var stop = CancellationTokenSource.CreateLinkedTokenSource(requestAborted, lifetime.Token, idle.Token);
+            await SendAsync(StartedFrame, new[] { session.Tty ? (byte)1 : (byte)0 }, stop.Token);
             var output = PumpOutputAsync(stop.Token);
             var input = PumpInputAsync(stop.Token);
             await Task.WhenAny(output, input);
@@ -246,6 +275,11 @@ internal static class TerminalEndpoints
                 }
 
                 if (length == 0)
+                {
+                    continue;
+                }
+
+                if (!input)
                 {
                     continue;
                 }

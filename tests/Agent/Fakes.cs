@@ -132,6 +132,22 @@ internal sealed class FakeDockerGateway : IDockerGateway
     public Task<int?> GetExecExitCodeAsync(string execId, CancellationToken cancellationToken) =>
         Run($"exec inspect {execId}", ExecExitCode);
 
+    /// <summary>The connection the next AttachAsync returns.</summary>
+    public FakeTerminalStream AttachStream { get; set; } = new();
+
+    public bool AttachTty { get; set; } = true;
+
+    public int? ContainerExitCode { get; set; }
+
+    public Task<(ITerminalStream Stream, bool Tty)> AttachAsync(string containerId, bool stdin, CancellationToken cancellationToken) =>
+        Run<(ITerminalStream, bool)>($"attach {containerId} stdin={stdin}", (AttachStream, AttachTty));
+
+    public Task ResizeContainerAsync(string containerId, int cols, int rows, CancellationToken cancellationToken) =>
+        Run($"resize {containerId} {cols}x{rows}", true);
+
+    public Task<int?> GetContainerExitCodeAsync(string containerId, CancellationToken cancellationToken) =>
+        Run($"inspect {containerId}", ContainerExitCode);
+
     private Task<T> Run<T>(string call, T result)
     {
         lock (Calls)

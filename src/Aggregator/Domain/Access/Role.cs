@@ -28,7 +28,13 @@ public enum Permission
     /// <summary>Start, stop and restart containers; restart a stack.</summary>
     ControlContainers,
 
-    /// <summary>Exec into a container or attach to its console.</summary>
+    /// <summary>
+    /// Watch a container's console: attach without input (ADR-0022). More than its log, since a program may print to
+    /// its terminal what it never logs, so a read-only token doesn't have it.
+    /// </summary>
+    AttachReadOnly,
+
+    /// <summary>Exec into a container or attach to its console with input.</summary>
     Exec,
 
     /// <summary>Edit a stack, deploy it, take it down or remove it. Effectively root on the host.</summary>
@@ -43,7 +49,7 @@ public static class RolePermissions
     public static Role MinimumRole(Permission permission) => permission switch
     {
         Permission.View or Permission.ViewLogs => Role.Viewer,
-        Permission.ControlContainers => Role.Operator,
+        Permission.ControlContainers or Permission.AttachReadOnly => Role.Operator,
         Permission.Exec or Permission.Deploy => Role.Editor,
         Permission.AdministerEnvironment => Role.EnvironmentAdmin,
         _ => throw new ArgumentOutOfRangeException(nameof(permission), permission, null),

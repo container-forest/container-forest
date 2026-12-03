@@ -27,7 +27,7 @@ public class OpenTerminalHandlerTests
         var result = await Handler().HandleAsync(Message(Exec("sh")), progress, Ct);
 
         Assert.Null(result.Error);
-        Assert.Equal("exec-1", result.TerminalStarted.ExecId);
+        Assert.Equal(("exec-1", true), (result.TerminalStarted.ExecId, result.TerminalStarted.Tty));
         Assert.Equal("s1", (await link.Call.SentAsync()).Hello.SessionId);
         Assert.Equal(["exec create web-1", "exec start exec-1 tty=True", "exec resize exec-1 120x40"], docker.Calls);
         Assert.Equal(new[] { "sh" }, docker.LastExec!.Command);
@@ -107,14 +107,62 @@ public class OpenTerminalHandlerTests
     }
 
     [Fact]
-    public async Task Attach_is_not_supported_yet()
+    public async Task Attach_with_input_joins_the_main_process_and_resizes_it()
     {
-        var command = Exec("sh");
-        command.Kind = TerminalKind.Attach;
+        var result = await Handler().HandleAsync(Message(Attach(stdin: true)), progress, Ct);
 
-        var result = await Handler().HandleAsync(Message(command), progress, Ct);
+        Assert.Null(result.Error);
+        Assert.True(result.TerminalStarted.Tty);
+        Assert.Equal("s1", (await link.Call.SentAsync()).Hello.SessionId);
+        Assert.Equal(["attach web-1 stdin=True", "resize web-1 120x40"], docker.Calls);
 
-        Assert.Equal(ErrorCode.Unsupported, result.Error.Code);
+        link.Call.Receive(new TerminalDown { Input = new TerminalInput { Data = ByteString.CopyFromUtf8("q") } });
+        link.Call.Receive(new TerminalDown { Close = new TerminalClose() });
+        link.Call.Receive(new TerminalDown { Resize = new TerminalResize { Cols = 80, Rows = 24 } });
+        await Eventually(() => docker.Calls.Contains("resize web-1 80x24"));
+        Assert.Equal("q", Encoding.UTF8.GetString(docker.AttachStream.Input));
+
+        // End of input would end the main process: attach never closes its stdin.
+        Assert.False(docker.AttachStream.InputClosed);
+    }
+
+    [Fact]
+    public async Task Read_only_attach_neither_types_nor_resizes()
+    {
+        await Handler().HandleAsync(Message(Attach(stdin: false)), progress, Ct);
+        await link.Call.SentAsync();
+
+        link.Call.Receive(new TerminalDown { Input = new TerminalInput { Data = ByteString.CopyFromUtf8("rm -rf /\n") } });
+        link.Call.Receive(new TerminalDown { Resize = new TerminalResize { Cols = 80, Rows = 24 } });
+        link.Call.EndFromAggregator();
+
+        await Eventually(() => docker.AttachStream.Disposed);
+        Assert.Empty(docker.AttachStream.Input);
+        Assert.Equal(["attach web-1 stdin=False"], docker.Calls);
+    }
+
+    [Fact]
+    public async Task Read_only_attach_works_with_exec_turned_off_but_input_does_not()
+    {
+        options.Exec.Enabled = false;
+
+        Assert.Null((await Handler().HandleAsync(Message(Attach(stdin: false)), progress, Ct)).Error);
+        Assert.Equal(ErrorCode.Unsupported, (await Handler().HandleAsync(Message(Attach(stdin: true)), progress, Ct)).Error.Code);
+    }
+
+    [Fact]
+    public async Task Attach_ends_with_the_containers_exit_code()
+    {
+        await Handler().HandleAsync(Message(Attach(stdin: false)), progress, Ct);
+        await link.Call.SentAsync();
+
+        docker.AttachStream.Write("bye\n");
+        docker.ContainerExitCode = 137;
+        docker.AttachStream.End();
+
+        Assert.Equal("bye\n", (await link.Call.SentAsync()).Output.Data.ToStringUtf8());
+        var exit = (await link.Call.SentAsync()).Exit;
+        Assert.Equal((true, 137), (exit.HasExitCode, exit.ExitCode));
     }
 
     public static TheoryData<string, Action<OpenTerminal>> InvalidCommands => new()
@@ -163,6 +211,18 @@ public class OpenTerminalHandlerTests
         Command = { command },
         Tty = true,
         Stdin = true,
+        Cols = 120,
+        Rows = 40,
+        SessionId = "s1",
+        SessionSecret = Secret,
+    };
+
+    private static OpenTerminal Attach(bool stdin) => new()
+    {
+        Kind = TerminalKind.Attach,
+        ContainerId = "web-1",
+        Tty = true,
+        Stdin = stdin,
         Cols = 120,
         Rows = 40,
         SessionId = "s1",

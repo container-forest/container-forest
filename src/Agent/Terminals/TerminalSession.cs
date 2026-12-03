@@ -4,15 +4,37 @@ using Google.Protobuf;
 
 namespace ContainerForest.Agent.Terminals;
 
+/// <summary>What a session resizes and asks for the exit code: an exec, or the container itself for attach.</summary>
+/// <param name="Name">For the agent's log, e.g. "exec 1a2b" or "attach to c1".</param>
+/// <param name="CanCloseInput">
+/// Whether end of input closes the process's stdin. Not for attach: the main process would see EOF and may exit with
+/// the container, while detaching must leave it running.
+/// </param>
+public sealed record TerminalTarget(
+    string Name,
+    Func<int, int, CancellationToken, Task> ResizeAsync,
+    Func<CancellationToken, Task<int?>> GetExitCodeAsync,
+    bool CanCloseInput = true)
+{
+    public static TerminalTarget Exec(IDockerGateway docker, string execId) =>
+        new($"exec {execId}", (cols, rows, ct) => docker.ResizeExecAsync(execId, cols, rows, ct), ct => docker.GetExecExitCodeAsync(execId, ct));
+
+    public static TerminalTarget Attach(IDockerGateway docker, string containerId) =>
+        new(
+            $"attach to {containerId}",
+            (cols, rows, ct) => docker.ResizeContainerAsync(containerId, cols, rows, ct),
+            ct => docker.GetContainerExitCodeAsync(containerId, ct),
+            CanCloseInput: false);
+}
+
 /// <summary>
-/// Copies one exec's bytes between Docker and its Terminal call (ADR-0022) until the process ends its output, the
-/// aggregator ends the call, or the Connect session ends. The content never reaches the agent's log.
+/// Copies one exec's or attach's bytes between Docker and its Terminal call (ADR-0022) until the process ends its
+/// output, the aggregator ends the call, or the Connect session ends. The content never reaches the agent's log.
 /// </summary>
 public sealed class TerminalSession(
-    IDockerGateway docker,
     ITerminalCall call,
     ITerminalStream stream,
-    string execId,
+    TerminalTarget target,
     bool tty,
     bool stdin,
     TimeProvider time,
@@ -36,16 +58,16 @@ public sealed class TerminalSession(
                 new TerminalUp { Exit = new TerminalExit { HasExitCode = exitCode is not null, ExitCode = exitCode ?? 0 } },
                 stop.Token);
             await call.CompleteAsync();
-            logger.LogInformation("Exec {ExecId} ended with code {ExitCode}", execId, exitCode?.ToString() ?? "unknown");
+            logger.LogInformation("Terminal ({Target}) ended with code {ExitCode}", target.Name, exitCode?.ToString() ?? "unknown");
         }
         catch (Exception ex) when (stop.IsCancellationRequested || ex is OperationCanceledException)
         {
             // The aggregator or the session ended it; hanging up below ends a shell with a TTY.
-            logger.LogInformation("Exec {ExecId} closed by the aggregator", execId);
+            logger.LogInformation("Terminal ({Target}) closed by the aggregator", target.Name);
         }
         catch (Exception ex)
         {
-            logger.LogWarning("Exec {ExecId} failed: {Reason}", execId, ex.Message);
+            logger.LogWarning("Terminal ({Target}) failed: {Reason}", target.Name, ex.Message);
         }
         finally
         {
@@ -92,9 +114,9 @@ public sealed class TerminalSession(
                         await stream.WriteAsync(message.Input.Data.Memory, stop.Token);
                         break;
                     case TerminalDown.BodyOneofCase.Resize when tty && message.Resize is { Cols: > 0, Rows: > 0 } size:
-                        await docker.ResizeExecAsync(execId, (int)size.Cols, (int)size.Rows, stop.Token);
+                        await target.ResizeAsync((int)size.Cols, (int)size.Rows, stop.Token);
                         break;
-                    case TerminalDown.BodyOneofCase.Close when stdin:
+                    case TerminalDown.BodyOneofCase.Close when stdin && target.CanCloseInput:
                         stream.CloseInput();
                         break;
                 }
@@ -102,7 +124,7 @@ public sealed class TerminalSession(
         }
         catch (Exception ex) when (!stop.IsCancellationRequested && ex is not OperationCanceledException)
         {
-            logger.LogDebug("Input of exec {ExecId} ended: {Reason}", execId, ex.Message);
+            logger.LogDebug("Input of the terminal ({Target}) ended: {Reason}", target.Name, ex.Message);
         }
         catch (Exception)
         {
@@ -114,7 +136,7 @@ public sealed class TerminalSession(
         }
     }
 
-    // The output ends a moment before Docker records the exit code.
+    // The output ends a moment before Docker records the exit code. After a detach the container still runs: no code.
     private async Task<int?> WaitForExitCodeAsync(CancellationToken cancellationToken)
     {
         var start = time.GetTimestamp();
@@ -122,7 +144,7 @@ public sealed class TerminalSession(
         {
             try
             {
-                if (await docker.GetExecExitCodeAsync(execId, cancellationToken) is { } code)
+                if (await target.GetExitCodeAsync(cancellationToken) is { } code)
                 {
                     return code;
                 }

@@ -22,6 +22,7 @@ import { Route as AuthedGitConnectionsRouteImport } from './routes/_authed/git-c
 import { Route as AuthedKeysRouteImport } from './routes/_authed/keys'
 import { Route as AuthedNotificationsRouteRouteImport } from './routes/_authed/notifications/route'
 import { Route as AuthedRepositoriesRouteImport } from './routes/_authed/repositories'
+import { Route as AuthedTerminalsRouteImport } from './routes/_authed/terminals'
 import { Route as AuthedTokensRouteImport } from './routes/_authed/tokens'
 import { Route as AuthedCliAuthorizeRouteImport } from './routes/_authed/cli/authorize'
 import { Route as AuthedCliDeviceRouteImport } from './routes/_authed/cli/device'
@@ -105,6 +106,11 @@ const AuthedNotificationsRouteRoute =
 const AuthedRepositoriesRoute = AuthedRepositoriesRouteImport.update({
   id: '/repositories',
   path: '/repositories',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedTerminalsRoute = AuthedTerminalsRouteImport.update({
+  id: '/terminals',
+  path: '/terminals',
   getParentRoute: () => AuthedRoute,
 } as any)
 const AuthedTokensRoute = AuthedTokensRouteImport.update({
@@ -228,6 +234,7 @@ export interface FileRoutesByFullPath {
   '/git-connections': typeof AuthedGitConnectionsRoute
   '/keys': typeof AuthedKeysRoute
   '/repositories': typeof AuthedRepositoriesRoute
+  '/terminals': typeof AuthedTerminalsRoute
   '/tokens': typeof AuthedTokensRoute
   '/cli/authorize': typeof AuthedCliAuthorizeRoute
   '/cli/device': typeof AuthedCliDeviceRoute
@@ -259,6 +266,7 @@ export interface FileRoutesByTo {
   '/git-connections': typeof AuthedGitConnectionsRoute
   '/keys': typeof AuthedKeysRoute
   '/repositories': typeof AuthedRepositoriesRoute
+  '/terminals': typeof AuthedTerminalsRoute
   '/tokens': typeof AuthedTokensRoute
   '/': typeof AuthedIndexRoute
   '/cli/authorize': typeof AuthedCliAuthorizeRoute
@@ -294,6 +302,7 @@ export interface FileRoutesById {
   '/_authed/git-connections': typeof AuthedGitConnectionsRoute
   '/_authed/keys': typeof AuthedKeysRoute
   '/_authed/repositories': typeof AuthedRepositoriesRoute
+  '/_authed/terminals': typeof AuthedTerminalsRoute
   '/_authed/tokens': typeof AuthedTokensRoute
   '/_authed/': typeof AuthedIndexRoute
   '/_authed/cli/authorize': typeof AuthedCliAuthorizeRoute
@@ -330,6 +339,7 @@ export interface FileRouteTypes {
     | '/git-connections'
     | '/keys'
     | '/repositories'
+    | '/terminals'
     | '/tokens'
     | '/cli/authorize'
     | '/cli/device'
@@ -361,6 +371,7 @@ export interface FileRouteTypes {
     | '/git-connections'
     | '/keys'
     | '/repositories'
+    | '/terminals'
     | '/tokens'
     | '/'
     | '/cli/authorize'
@@ -395,6 +406,7 @@ export interface FileRouteTypes {
     | '/_authed/git-connections'
     | '/_authed/keys'
     | '/_authed/repositories'
+    | '/_authed/terminals'
     | '/_authed/tokens'
     | '/_authed/'
     | '/_authed/cli/authorize'
@@ -513,6 +525,13 @@ declare module '@tanstack/react-router' {
       path: '/repositories'
       fullPath: '/repositories'
       preLoaderRoute: typeof AuthedRepositoriesRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/terminals': {
+      id: '/_authed/terminals'
+      path: '/terminals'
+      fullPath: '/terminals'
+      preLoaderRoute: typeof AuthedTerminalsRouteImport
       parentRoute: typeof AuthedRoute
     }
     '/_authed/tokens': {
@@ -684,6 +703,7 @@ interface AuthedRouteChildren {
   AuthedGitConnectionsRoute: typeof AuthedGitConnectionsRoute
   AuthedKeysRoute: typeof AuthedKeysRoute
   AuthedRepositoriesRoute: typeof AuthedRepositoriesRoute
+  AuthedTerminalsRoute: typeof AuthedTerminalsRoute
   AuthedTokensRoute: typeof AuthedTokensRoute
   AuthedIndexRoute: typeof AuthedIndexRoute
   AuthedCliAuthorizeRoute: typeof AuthedCliAuthorizeRoute
@@ -713,6 +733,7 @@ const AuthedRouteChildren: AuthedRouteChildren = {
   AuthedGitConnectionsRoute: AuthedGitConnectionsRoute,
   AuthedKeysRoute: AuthedKeysRoute,
   AuthedRepositoriesRoute: AuthedRepositoriesRoute,
+  AuthedTerminalsRoute: AuthedTerminalsRoute,
   AuthedTokensRoute: AuthedTokensRoute,
   AuthedIndexRoute: AuthedIndexRoute,
   AuthedCliAuthorizeRoute: AuthedCliAuthorizeRoute,

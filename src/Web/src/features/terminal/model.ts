@@ -16,8 +16,8 @@ const MAX_SIZE = 1000;
 /** The shell started when the user does not type a command: bash where there is one, sh otherwise. */
 export const DEFAULT_COMMAND = ["/bin/sh", "-c", "command -v bash >/dev/null && exec bash -l || exec sh -l"];
 
-export const ClientFrame = { input: 0, resize: 1, endOfInput: 2 } as const;
-export const ServerFrame = { stdout: 0, stderr: 1, exit: 3, error: 4, started: 5 } as const;
+export const ClientFrame = { input: 0, resize: 1, endOfInput: 2, keepAlive: 3 } as const;
+export const ServerFrame = { stdout: 0, stderr: 1, exit: 3, error: 4, started: 5, idleWarning: 6 } as const;
 
 export function execUrl(
   location: Pick<Location, "protocol" | "host">,
@@ -90,11 +90,17 @@ export function resizeFrame(cols: number, rows: number): Uint8Array<ArrayBuffer>
   return frame;
 }
 
+/** Resets the server's idle timer without reaching the process; allowed while only watching, too. */
+export function keepAliveFrame(): Uint8Array<ArrayBuffer> {
+  return new Uint8Array([ClientFrame.keepAlive]);
+}
+
 export type ServerMessage =
   | { kind: "output"; data: Uint8Array }
   | { kind: "exit"; exitCode: number | null }
   | { kind: "error"; message: string }
   | { kind: "started"; tty: boolean }
+  | { kind: "idleWarning"; seconds: number }
   | { kind: "unknown" };
 
 export function parseServerFrame(frame: ArrayBuffer): ServerMessage {
@@ -117,8 +123,27 @@ export function parseServerFrame(frame: ArrayBuffer): ServerMessage {
       return { kind: "error", message: new TextDecoder().decode(payload) };
     case ServerFrame.started:
       return { kind: "started", tty: payload[0] === 1 };
+    case ServerFrame.idleWarning:
+      return payload.length === 4 ? { kind: "idleWarning", seconds: new DataView(frame, 1, 4).getUint32(0) } : { kind: "unknown" };
     default:
       return { kind: "unknown" };
+  }
+}
+
+/**
+ * The panel's text for a session the server ended on its own, from the close frame's reason (TerminalPump): null when
+ * the reason is not one of those (the process exited, the user disconnected, the connection broke).
+ */
+export function serverCloseKey(reason: string): MessageKey | null {
+  switch (reason) {
+    case "idle":
+      return "terminal.endedIdle";
+    case "too long":
+      return "terminal.endedTooLong";
+    case "closed by an administrator":
+      return "terminal.endedByAdministrator";
+    default:
+      return null;
   }
 }
 
@@ -211,4 +236,22 @@ export function parseCommand(text: string): string[] {
 /** The container a page's address names: by name, as the panel links it, or by id. */
 export function findContainer(containers: readonly Container[], nameOrId: string): Container | undefined {
   return containers.find((c) => c.name === nameOrId) ?? containers.find((c) => c.id === nameOrId);
+}
+
+/** How long an open session has lasted, as h:mm:ss: the list of open terminals refreshes it. */
+export function sessionLength(startedAt: string, now: Date): string {
+  const total = Math.max(0, Math.floor((now.getTime() - new Date(startedAt).getTime()) / 1000));
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const seconds = total % 60;
+  return `${hours}:${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
+}
+
+/** The translation key of an open session's kind: exec, attach with input, or watching. */
+export function sessionKindKey(terminal: { kind: string; input: boolean }): MessageKey {
+  return terminal.kind === "exec"
+    ? "openTerminals.kinds.exec"
+    : terminal.input
+      ? "openTerminals.kinds.attachInput"
+      : "openTerminals.kinds.attachReadOnly";
 }

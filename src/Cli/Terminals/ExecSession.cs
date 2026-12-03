@@ -12,7 +12,9 @@ namespace ContainerForest.Cli.Terminals;
 /// Attach: Ctrl-P Ctrl-Q in the input detaches (as in docker attach), and the end of input never closes the main
 /// process's stdin.
 /// </param>
-internal sealed class ExecSession(WebSocket socket, Stream? input, Stream output, Stream error, TimeProvider time, bool attach = false)
+/// <param name="onStarted">Called with whether the process has a TTY, once the server says (before any output).</param>
+internal sealed class ExecSession(
+    WebSocket socket, Stream? input, Stream output, Stream error, TimeProvider time, bool attach = false, Action<bool>? onStarted = null)
 {
     /// <summary>Ctrl-P, then Ctrl-Q: detach.</summary>
     public const byte DetachFirst = 0x10;
@@ -28,6 +30,7 @@ internal sealed class ExecSession(WebSocket socket, Stream? input, Stream output
     public const byte StderrFrame = 1;
     public const byte ExitFrame = 3;
     public const byte ErrorFrame = 4;
+    public const byte StartedFrame = 5;
 
     private const int RefusalCloseBase = 4000;
     private const int MaxSize = 1000;
@@ -134,6 +137,9 @@ internal sealed class ExecSession(WebSocket socket, Stream? input, Stream output
                     break;
                 case ErrorFrame:
                     message = Encoding.UTF8.GetString(payload.Span);
+                    break;
+                case StartedFrame:
+                    onStarted?.Invoke(payload.Length > 0 && payload.Span[0] == 1);
                     break;
             }
         }

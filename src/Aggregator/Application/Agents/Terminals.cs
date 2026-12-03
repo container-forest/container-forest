@@ -28,6 +28,9 @@ public sealed record TerminalRequest(
 /// <summary>A running terminal session on an agent. Disposing it ends the session there.</summary>
 public interface ITerminalSession : IAsyncDisposable
 {
+    /// <summary>Whether the process has a terminal; without one its line ends are a bare \n (an older agent: false).</summary>
+    bool Tty { get; }
+
     /// <summary>
     /// What the process prints, then <see cref="TerminalExitEvent"/> when it ends. Ends without an exit when the
     /// agent goes away or the session is disposed. Read by one reader.

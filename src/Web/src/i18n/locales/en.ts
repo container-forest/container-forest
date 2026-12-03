@@ -431,6 +431,7 @@ const en = {
     idle: "Press Connect to start a shell in the container.",
     connecting: "Connecting…",
     open: "Connected. Closing the page ends the shell.",
+    openAttach: "Attached. Disconnecting or closing the page leaves the process running.",
     exited: "The process exited with code {{code}}.",
     exitedUnknown: "The process exited.",
     closed: "Disconnected.",

@@ -29,9 +29,10 @@ public class TerminalEndpointsTests
         using var call = await OpenCallAsync(app, agent, open.OpenTerminal);
         await agent.SendAsync(new AgentMessage
         {
-            Result = new CommandResult { RequestId = open.RequestId, TerminalStarted = new TerminalStarted { ExecId = "e1" } },
+            Result = new CommandResult { RequestId = open.RequestId, TerminalStarted = new TerminalStarted { ExecId = "e1", Tty = true } },
         });
         using var socket = await connecting;
+        Assert.Equal(new byte[] { 5, 1 }, await ReceiveAsync(socket));
 
         await socket.SendAsync(Frame(0, "ls\n"), WebSocketMessageType.Binary, true, Ct);
         await socket.SendAsync(new byte[] { 1, 0, 120, 0, 40 }, WebSocketMessageType.Binary, true, Ct);
@@ -65,6 +66,9 @@ public class TerminalEndpointsTests
             Result = new CommandResult { RequestId = open.RequestId, TerminalStarted = new TerminalStarted() },
         });
         using var socket = await connecting;
+
+        // No TTY: the client has to turn bare \n line ends into \r\n itself.
+        Assert.Equal(new byte[] { 5, 0 }, await ReceiveAsync(socket));
 
         await socket.SendAsync(Frame(0, "rm -rf /\n"), WebSocketMessageType.Binary, true, Ct);
         await socket.SendAsync(new byte[] { 1, 0, 120, 0, 40 }, WebSocketMessageType.Binary, true, Ct);

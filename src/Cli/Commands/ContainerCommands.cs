@@ -263,17 +263,25 @@ internal sealed class ContainerAttachCommand()
             context.Output.Note("Attached: your keys go to the main process (Ctrl-C too). Ctrl-P Ctrl-Q detaches.");
         }
 
+        // Raw mode only for a process with a TTY, as docker attach does: raw output has no \n → \r\n, and a process
+        // without a TTY ends its lines with a bare \n.
+        IDisposable? rawMode = null;
         var session = new ExecSession(
             socket,
             withInput ? context.Host.StandardInput : null,
             context.Host.StandardOutput,
             context.Host.StandardError,
             context.Host.Time,
-            attach: true);
+            attach: true,
+            onStarted: tty => rawMode = raw && tty ? terminal!.EnterRawMode() : null);
         int code;
-        using (raw ? terminal!.EnterRawMode() : null)
+        try
         {
             code = await session.RunAsync(raw ? () => terminal!.Size : null, context.CancellationToken);
+        }
+        finally
+        {
+            rawMode?.Dispose();
         }
 
         if (session.Detached)

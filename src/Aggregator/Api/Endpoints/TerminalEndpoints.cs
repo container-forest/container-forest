@@ -21,7 +21,9 @@ namespace ContainerForest.Aggregator.Api.Endpoints;
 // subprotocol "cf-terminal" gets the refusal on the socket instead: an error frame with the detail, then the close
 // code 4000 + the HTTP status (4403, 4409, 4501, ...). Frames are binary: one type byte, then the payload.
 //   client -> server: 0 input (bytes), 1 resize (cols, rows: big-endian uint16 each), 2 end of input
-//   server -> client: 0 stdout, 1 stderr, 3 exit (big-endian int32; absent when Docker could not tell), 4 error (UTF-8 text)
+//   server -> client: 0 stdout, 1 stderr, 3 exit (big-endian int32; absent when Docker could not tell), 4 error (UTF-8 text),
+//                     5 started, sent first (one byte: 1 when the process has a TTY; without one its line ends are a
+//                     bare \n, which a terminal emulator must turn into \r\n itself)
 // A text frame or a frame over 64 KB closes the socket. The server closes it when the process exits, after
 // Terminals:IdleTimeout without input or output, after Terminals:MaxLength, and when the agent goes away.
 internal static class TerminalEndpoints
@@ -41,6 +43,7 @@ internal static class TerminalEndpoints
     public const byte StderrFrame = 1;
     public const byte ExitFrame = 3;
     public const byte ErrorFrame = 4;
+    public const byte StartedFrame = 5;
 
     public static IEndpointRouteBuilder MapTerminalEndpoints(this IEndpointRouteBuilder app)
     {
@@ -171,6 +174,7 @@ internal static class TerminalEndpoints
         {
             using var lifetime = new CancellationTokenSource(options.MaxLength, time);
             using var stop = CancellationTokenSource.CreateLinkedTokenSource(requestAborted, lifetime.Token, idle.Token);
+            await SendAsync(StartedFrame, new[] { session.Tty ? (byte)1 : (byte)0 }, stop.Token);
             var output = PumpOutputAsync(stop.Token);
             var input = PumpInputAsync(stop.Token);
             await Task.WhenAny(output, input);

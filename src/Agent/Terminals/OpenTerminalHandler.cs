@@ -79,7 +79,7 @@ public sealed class OpenTerminalHandler(
             execId, containerId, spec.Command.Count, spec.Tty);
         var terminal = new TerminalSession(call, stream, TerminalTarget.Exec(docker, execId), spec.Tty, spec.Stdin, time, logger);
         _ = Task.Run(() => terminal.RunAsync(session), CancellationToken.None);
-        return new CommandResult { TerminalStarted = new TerminalStarted { ExecId = execId } };
+        return new CommandResult { TerminalStarted = new TerminalStarted { ExecId = execId, Tty = spec.Tty } };
     }
 
     private async Task<CommandResult> AttachAsync(OpenTerminal command, string containerId, CancellationToken cancellationToken)
@@ -116,7 +116,7 @@ public sealed class OpenTerminalHandler(
         var terminal = new TerminalSession(
             call, stream, TerminalTarget.Attach(docker, containerId), tty && command.Stdin, command.Stdin, time, logger);
         _ = Task.Run(() => terminal.RunAsync(session), CancellationToken.None);
-        return new CommandResult { TerminalStarted = new TerminalStarted() };
+        return new CommandResult { TerminalStarted = new TerminalStarted { Tty = tty } };
     }
 
     private static ExecSpec Validate(OpenTerminal command)

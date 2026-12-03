@@ -27,7 +27,7 @@ public class OpenTerminalHandlerTests
         var result = await Handler().HandleAsync(Message(Exec("sh")), progress, Ct);
 
         Assert.Null(result.Error);
-        Assert.Equal("exec-1", result.TerminalStarted.ExecId);
+        Assert.Equal(("exec-1", true), (result.TerminalStarted.ExecId, result.TerminalStarted.Tty));
         Assert.Equal("s1", (await link.Call.SentAsync()).Hello.SessionId);
         Assert.Equal(["exec create web-1", "exec start exec-1 tty=True", "exec resize exec-1 120x40"], docker.Calls);
         Assert.Equal(new[] { "sh" }, docker.LastExec!.Command);
@@ -112,6 +112,7 @@ public class OpenTerminalHandlerTests
         var result = await Handler().HandleAsync(Message(Attach(stdin: true)), progress, Ct);
 
         Assert.Null(result.Error);
+        Assert.True(result.TerminalStarted.Tty);
         Assert.Equal("s1", (await link.Call.SentAsync()).Hello.SessionId);
         Assert.Equal(["attach web-1 stdin=True", "resize web-1 120x40"], docker.Calls);
 

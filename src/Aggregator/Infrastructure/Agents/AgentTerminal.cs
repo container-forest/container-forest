@@ -15,6 +15,8 @@ public sealed class AgentTerminal : ITerminalSession
     /// <summary>Output messages waiting for the reader; a full buffer slows the agent through gRPC flow control.</summary>
     public const int Capacity = 64;
 
+    public bool Tty { get; set; }
+
     private readonly IAsyncStreamReader<TerminalUp> fromAgent;
     private readonly IAsyncStreamWriter<TerminalDown> toAgent;
     private readonly SemaphoreSlim writeLock = new(1, 1);

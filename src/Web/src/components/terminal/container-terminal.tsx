@@ -29,7 +29,7 @@ import type { MessageKey } from "@/i18n";
 type Status =
   | { kind: "idle" }
   | { kind: "connecting" }
-  | { kind: "open" }
+  | { kind: "open"; attach: boolean }
   | { kind: "exited"; exitCode: number | null }
   | { kind: "closed" }
   | { kind: "refused"; key: MessageKey; detail: string }
@@ -142,6 +142,7 @@ export function ContainerTerminal({
     socket.current?.close();
     closedByUser.current = false;
     term.reset();
+    term.options.convertEol = false;
     fit.current?.fit();
     const typed = parseCommand(command);
     const withInput = mode === "exec" || (attachInput && canType);
@@ -164,7 +165,7 @@ export function ContainerTerminal({
     let exited: number | null | undefined;
     let error = "";
     ws.onopen = () => {
-      setStatus({ kind: "open" });
+      setStatus({ kind: "open", attach: mode === "attach" });
       term.focus();
     };
     ws.onmessage = (event: MessageEvent<ArrayBuffer | string>) => {
@@ -182,6 +183,10 @@ export function ContainerTerminal({
           break;
         case "error":
           error = message.message;
+          break;
+        case "started":
+          // Without a TTY the process ends lines with a bare \n, which a real terminal's driver turns into \r\n.
+          term.options.convertEol = !message.tty;
           break;
       }
     };
@@ -256,7 +261,7 @@ export function ContainerTerminal({
                 onChange={(event) => setCommand(event.target.value)}
               />
             </div>
-            <div className="grid w-36 gap-1.5">
+            <div className="grid w-48 gap-1.5">
               <Label htmlFor="terminal-user">{t("terminal.user")}</Label>
               <Input
                 id="terminal-user"
@@ -356,7 +361,7 @@ function StatusLine({ status }: { status: Status }) {
     case "connecting":
       return <p className="text-muted-foreground text-sm">{t("terminal.connecting")}</p>;
     case "open":
-      return <p className="text-muted-foreground text-sm">{t("terminal.open")}</p>;
+      return <p className="text-muted-foreground text-sm">{t(status.attach ? "terminal.openAttach" : "terminal.open")}</p>;
     case "exited":
       return (
         <p role="status" className="text-muted-foreground text-sm">

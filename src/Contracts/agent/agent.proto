@@ -492,6 +492,7 @@ enum TerminalKind {
 
 message TerminalStarted {
   string exec_id = 1;            // exec only
+  bool tty = 2;                  // the process has a terminal; without one its line ends are a bare \n
 }
 
 // Agent -> aggregator on a Terminal call.

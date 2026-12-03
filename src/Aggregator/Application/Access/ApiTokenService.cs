@@ -44,6 +44,7 @@ public sealed class ApiTokenService(
 
     /// <param name="environmentIds">Null for every environment; otherwise environments the user can see.</param>
     /// <param name="canDecryptSecrets">The token may have the aggregator decrypt SOPS files (ADR-0010).</param>
+    /// <param name="canExec">The token may exec in containers (ADR-0022).</param>
     /// <exception cref="NotFoundException">An environment does not exist or the user cannot see it.</exception>
     /// <exception cref="DomainConflictException">The user already has <see cref="MaxTokensPerUser"/> tokens.</exception>
     public Task<CreatedApiToken> CreateAsync(
@@ -52,15 +53,16 @@ public sealed class ApiTokenService(
         IReadOnlyCollection<EnvironmentId>? environmentIds,
         DateTimeOffset? expiresAt,
         CancellationToken cancellationToken,
-        bool canDecryptSecrets = false)
+        bool canDecryptSecrets = false,
+        bool canExec = false)
     {
         var draft = new AuditDraft(AuditAction.ApiTokenCreated, new ApiTokenAuditTarget(null, name.Trim()))
         {
-            Details = LimitsOf(readOnly, environmentIds, expiresAt, canDecryptSecrets),
+            Details = LimitsOf(readOnly, environmentIds, expiresAt, canDecryptSecrets, canExec),
         };
         return audit.RunAsync(draft, async () =>
         {
-            var created = await CreateTokenAsync(name, readOnly, environmentIds, expiresAt, canDecryptSecrets, cancellationToken);
+            var created = await CreateTokenAsync(name, readOnly, environmentIds, expiresAt, canDecryptSecrets, canExec, cancellationToken);
             draft.Target = new ApiTokenAuditTarget(created.Token.Id, created.Token.Name);
             return created;
         }, cancellationToken);
@@ -72,6 +74,7 @@ public sealed class ApiTokenService(
         IReadOnlyCollection<EnvironmentId>? environmentIds,
         DateTimeOffset? expiresAt,
         bool canDecryptSecrets,
+        bool canExec,
         CancellationToken cancellationToken)
     {
         var user = await currentActor.GetSignedInUserAsync(cancellationToken);
@@ -79,7 +82,7 @@ public sealed class ApiTokenService(
         await EnsureEnvironmentsVisibleAsync(user, environmentIds, cancellationToken);
 
         var (token, secret) = ApiToken.Create(
-            user.Id, name, readOnly, environmentIds, expiresAt, time.GetUtcNow(), canDecryptSecrets);
+            user.Id, name, readOnly, environmentIds, expiresAt, time.GetUtcNow(), canDecryptSecrets, canExec);
         tokens.Add(token);
         await unitOfWork.SaveChangesAsync(cancellationToken);
         return new CreatedApiToken(token, secret);
@@ -170,7 +173,7 @@ public sealed class ApiTokenService(
     }
 
     private static string LimitsOf(
-        bool readOnly, IReadOnlyCollection<EnvironmentId>? environmentIds, DateTimeOffset? expiresAt, bool canDecryptSecrets)
+        bool readOnly, IReadOnlyCollection<EnvironmentId>? environmentIds, DateTimeOffset? expiresAt, bool canDecryptSecrets, bool canExec)
     {
         var limits = new List<string> { readOnly ? "read-only" : "full access" };
         if (environmentIds is not null)
@@ -181,6 +184,11 @@ public sealed class ApiTokenService(
         if (canDecryptSecrets)
         {
             limits.Add("decrypts secrets");
+        }
+
+        if (canExec)
+        {
+            limits.Add("execs in containers");
         }
 
         limits.Add(expiresAt is { } at ? $"expires {at:yyyy-MM-dd}" : "no expiry");

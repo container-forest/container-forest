@@ -47,7 +47,9 @@ internal static class EnvironmentEndpoints
                         v.Container.CreatedAt,
                         v.CanControl,
                         v.IsSystem,
-                        v.CanRemove && !v.IsSystem))
+                        v.CanRemove && !v.IsSystem,
+                        v.CanExec,
+                        v.CanAttach))
                     .ToList())
             .WithName("ListContainers")
             .ProducesProblem(StatusCodes.Status404NotFound)

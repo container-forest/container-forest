@@ -94,8 +94,14 @@ function ApproveForm({
   const deny = useDenyCliAuthorizationMutation(code);
   const form = useForm<CreateTokenForm>({
     resolver: zodResolver(createTokenSchema),
-    // The CLI may ask for the right to decrypt secrets (forest login --secrets); the box is ticked, the person decides.
-    defaultValues: { ...emptyCreateTokenForm, name: defaultTokenName(request.hostName), secrets: request.secretsRequested },
+    // The CLI may ask for the rights to decrypt secrets and open terminals (forest login --secrets --exec); the boxes are
+    // ticked, the person decides.
+    defaultValues: {
+      ...emptyCreateTokenForm,
+      name: defaultTokenName(request.hostName),
+      secrets: request.secretsRequested,
+      exec: request.execRequested,
+    },
   });
   const errors = form.formState.errors;
   const busy = approve.isPending || deny.isPending;
@@ -136,6 +142,7 @@ function ApproveForm({
           <CardTitle>{t("cliLogin.token.title")}</CardTitle>
           <CardDescription>{t("cliLogin.token.description")}</CardDescription>
           {request.secretsRequested && <CardDescription>{t("cliLogin.token.secretsRequested")}</CardDescription>}
+          {request.execRequested && <CardDescription>{t("cliLogin.token.execRequested")}</CardDescription>}
         </CardHeader>
         <CardContent>
           <form className="grid gap-4" noValidate onSubmit={onSubmit}>

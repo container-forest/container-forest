@@ -65,6 +65,9 @@ public sealed class ApiToken : Entity<ApiTokenId>
     /// </summary>
     public bool CanDecryptSecrets { get; private init; }
 
+    /// <summary>May exec in containers and type into their consoles (ADR-0022). Off unless asked for; never read-only.</summary>
+    public bool CanExec { get; private init; }
+
     /// <summary>
     /// The environments a restricted token reaches. An environment removed later disappears from here; a restricted
     /// token whose environments are all gone reaches nothing, never everything.
@@ -78,12 +81,13 @@ public sealed class ApiToken : Entity<ApiTokenId>
 
     public DateTimeOffset? LastUsedAt { get; private set; }
 
-    public AccessScope Scope => new(IsRestricted ? Environments : null, IsReadOnly, CanDecryptSecrets);
+    public AccessScope Scope => new(IsRestricted ? Environments : null, IsReadOnly, CanDecryptSecrets, CanExec);
 
     /// <summary>Creates a token and returns it with its secret, which is not kept anywhere.</summary>
     /// <param name="environmentIds">Null for every environment; otherwise at least one.</param>
     /// <param name="expiresAt">Null for a token that does not expire; otherwise in the future.</param>
     /// <param name="canDecryptSecrets">May have the aggregator decrypt SOPS files; not with <paramref name="readOnly"/>.</param>
+    /// <param name="canExec">May exec in containers (ADR-0022); not with <paramref name="readOnly"/>.</param>
     /// <exception cref="DomainValidationException">The name is empty or too long, the environment list is empty, the expiry has passed, or a read-only token asks to decrypt secrets.</exception>
     public static (ApiToken Token, string Secret) Create(
         UserId userId,
@@ -92,9 +96,10 @@ public sealed class ApiToken : Entity<ApiTokenId>
         IEnumerable<EnvironmentId>? environmentIds,
         DateTimeOffset? expiresAt,
         DateTimeOffset now,
-        bool canDecryptSecrets = false)
+        bool canDecryptSecrets = false,
+        bool canExec = false)
     {
-        var normalizedName = ValidateOptions(name, readOnly, canDecryptSecrets, environmentIds, expiresAt, now);
+        var normalizedName = ValidateOptions(name, readOnly, canDecryptSecrets, environmentIds, expiresAt, now, canExec);
         var restrictedTo = environmentIds?.ToHashSet();
 
         var secret = Prefix + SecretToken.Generate();
@@ -103,6 +108,7 @@ public sealed class ApiToken : Entity<ApiTokenId>
             IsReadOnly = readOnly,
             IsRestricted = restrictedTo is not null,
             CanDecryptSecrets = canDecryptSecrets,
+            CanExec = canExec,
             ExpiresAt = expiresAt,
         };
 
@@ -125,13 +131,19 @@ public sealed class ApiToken : Entity<ApiTokenId>
         bool canDecryptSecrets,
         IEnumerable<EnvironmentId>? environmentIds,
         DateTimeOffset? expiresAt,
-        DateTimeOffset now)
+        DateTimeOffset now,
+        bool canExec = false)
     {
         var normalizedName = NormalizeName(name);
         if (readOnly && canDecryptSecrets)
         {
             // Decrypting is for those who may change the secrets: the right is an Editor's, and a read-only token is none.
             throw new DomainValidationException("A read-only token cannot decrypt secrets.");
+        }
+
+        if (readOnly && canExec)
+        {
+            throw new DomainValidationException("A read-only token cannot exec in containers.");
         }
 
         if (expiresAt is { } expiry && expiry <= now)

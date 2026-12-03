@@ -20,6 +20,7 @@ namespace ContainerForest.Aggregator.Api.Contracts;
 /// <param name="ExpiresAt">Null when the token does not expire.</param>
 /// <param name="LastUsedAt">Precise to about a minute; null when never used.</param>
 /// <param name="Secrets">May have the aggregator decrypt SOPS files of the environments where its user is an Editor.</param>
+/// <param name="Exec">May exec in containers and type into their consoles where its user is an Editor (ADR-0022).</param>
 public sealed record ApiTokenResponse(
     Guid Id,
     string Name,
@@ -30,13 +31,15 @@ public sealed record ApiTokenResponse(
     DateTimeOffset? ExpiresAt,
     DateTimeOffset? LastUsedAt,
     bool Expired,
-    bool Secrets);
+    bool Secrets,
+    bool Exec);
 
 /// <param name="EnvironmentIds">Null for every environment; otherwise at least one environment the user can see.</param>
 /// <param name="ExpiresAt">Null for a token that does not expire; otherwise in the future.</param>
 /// <param name="Secrets">May decrypt SOPS files (ADR-0010); false when omitted, not with ReadOnly.</param>
+/// <param name="Exec">May exec in containers (ADR-0022); false when omitted, not with ReadOnly.</param>
 public sealed record CreateApiTokenRequest(
-    string Name, bool ReadOnly, IReadOnlyList<Guid>? EnvironmentIds, DateTimeOffset? ExpiresAt, bool Secrets = false);
+    string Name, bool ReadOnly, IReadOnlyList<Guid>? EnvironmentIds, DateTimeOffset? ExpiresAt, bool Secrets = false, bool Exec = false);
 
 /// <param name="Token">The secret; only its hash is kept, so it cannot be shown again.</param>
 public sealed record CreatedApiTokenResponse(ApiTokenResponse ApiToken, string Token)

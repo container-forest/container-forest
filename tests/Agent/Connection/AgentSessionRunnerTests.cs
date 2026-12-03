@@ -131,6 +131,7 @@ public class AgentSessionRunnerTests
             new ContainerEventForwarder(docker, TimeProvider.System, NullLogger<ContainerEventForwarder>.Instance),
             metricsCollector,
             new MetricsForwarder(metricsCollector, options, TimeProvider.System, NullLogger<MetricsForwarder>.Instance),
+            new ContainerForest.Agent.Terminals.TerminalConnector(),
             docker,
             new StubBootIds(),
             options,

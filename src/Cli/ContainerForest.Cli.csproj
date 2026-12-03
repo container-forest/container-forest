@@ -7,6 +7,8 @@
     <!-- One binary without a runtime: dotnet publish -r linux-x64 (ADR-0008). -->
     <PublishAot>true</PublishAot>
     <InvariantGlobalization>true</InvariantGlobalization>
+    <!-- LibraryImport (raw terminal mode for 'forest container exec') generates unsafe marshalling code. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <!-- The generated client lives in the repository like schema.gen.ts; its comments are not ours to fix. -->
     <NoWarn>$(NoWarn);CS1591</NoWarn>
   </PropertyGroup>

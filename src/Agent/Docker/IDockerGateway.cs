@@ -55,6 +55,34 @@ public interface IDockerGateway
         Func<CancellationToken, Task>? onOpened,
         Func<LogLine, CancellationToken, Task> onLine,
         CancellationToken cancellationToken);
+
+    /// <summary>Creates an exec in a running container (docker exec without starting it).</summary>
+    /// <returns>The exec id.</returns>
+    /// <exception cref="ContainerNotFoundException">No such container.</exception>
+    /// <exception cref="DockerCommandFailedException">The container isn't running, or Docker refused.</exception>
+    Task<string> CreateExecAsync(string containerId, ExecSpec spec, CancellationToken cancellationToken);
+
+    /// <summary>Starts a created exec and returns its connection; the caller disposes it to hang up.</summary>
+    Task<ITerminalStream> StartExecAsync(string execId, bool tty, CancellationToken cancellationToken);
+
+    Task ResizeExecAsync(string execId, int cols, int rows, CancellationToken cancellationToken);
+
+    /// <summary>The exit code of an ended exec; null while it still runs or when Docker can't tell.</summary>
+    Task<int?> GetExecExitCodeAsync(string execId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Attaches to a running container's main process (docker attach, ADR-0022): its output from now on, and its stdin
+    /// when <paramref name="stdin"/>. The caller disposes the connection to detach; the container keeps running.
+    /// </summary>
+    /// <returns>The connection, and whether the container has a TTY.</returns>
+    /// <exception cref="ContainerNotFoundException">No such container.</exception>
+    /// <exception cref="DockerCommandFailedException">The container isn't running, or Docker refused.</exception>
+    Task<(ITerminalStream Stream, bool Tty)> AttachAsync(string containerId, bool stdin, CancellationToken cancellationToken);
+
+    Task ResizeContainerAsync(string containerId, int cols, int rows, CancellationToken cancellationToken);
+
+    /// <summary>The exit code of a stopped container; null while it runs or when Docker can't tell.</summary>
+    Task<int?> GetContainerExitCodeAsync(string containerId, CancellationToken cancellationToken);
 }
 
 /// <param name="Action">Docker's action, e.g. "start", "die", "health_status: unhealthy".</param>

@@ -3,6 +3,7 @@ using ContainerForest.Cli.Api;
 using ContainerForest.Cli.Configuration;
 using ContainerForest.Cli.Login;
 using ContainerForest.Cli.Output;
+using ContainerForest.Cli.Terminals;
 using Microsoft.Kiota.Abstractions;
 
 namespace ContainerForest.Cli.Commands;
@@ -23,13 +24,21 @@ public sealed class CliHost(
     bool interactiveTerminal = false,
     Stream? standardInput = null,
     Stream? standardOutput = null,
-    string? workingDirectory = null)
+    string? workingDirectory = null,
+    Stream? standardError = null,
+    ITerminalDevice? terminal = null)
 {
     /// <summary>Standard input as bytes, for the git filter's binary protocol.</summary>
     public Stream StandardInput => standardInput ?? Console.OpenStandardInput();
 
     /// <summary>Standard output as bytes, for the git filter's binary protocol and decrypted files.</summary>
     public Stream StandardOutput => standardOutput ?? Console.OpenStandardOutput();
+
+    /// <summary>Standard error as bytes, for a container's stderr in <c>forest container exec</c>.</summary>
+    public Stream StandardError => standardError ?? Console.OpenStandardError();
+
+    /// <summary>The terminal for <c>forest container exec -t</c>; null when there is none (tests).</summary>
+    public ITerminalDevice? Terminal { get; } = terminal;
 
     /// <summary>Where git commands of the secrets commands run.</summary>
     public string WorkingDirectory => workingDirectory ?? Directory.GetCurrentDirectory();
@@ -60,7 +69,8 @@ public sealed class CliHost(
         new ForestApiFactory(),
         new SystemBrowser(),
         TimeProvider.System,
-        interactiveTerminal: !Console.IsInputRedirected);
+        interactiveTerminal: !Console.IsInputRedirected,
+        terminal: new ConsoleTerminal());
 
     // Not signed in (or a context that does not resolve): the command runs without a server and says what it skipped.
     private Connection? TryResolveCredentials(ParseResult parseResult)

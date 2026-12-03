@@ -60,6 +60,9 @@ public sealed class AgentOptions
     /// <summary>How often the agent asks Docker for its disk usage (docker system df), which is slow on big hosts.</summary>
     public TimeSpan DiskUsageInterval { get; set; } = TimeSpan.FromMinutes(15);
 
+    /// <summary>Terminals in containers (ADR-0022).</summary>
+    public ExecOptions Exec { get; set; } = new();
+
     /// <summary>
     /// Lines a second one log follow sends beyond its tail (ADR-0022); the rest are counted as dropped, so a noisy
     /// container can't take the stream from heartbeats and other commands.
@@ -117,4 +120,15 @@ public sealed class AgentOptions
         && (MetricsInterval == TimeSpan.Zero || MetricsInterval >= TimeSpan.FromSeconds(1))
         && DiskUsageInterval >= TimeSpan.FromMinutes(1)
         && LogFollowLinesPerSecond >= 1;
+}
+
+/// <summary>Section "Agent:Exec" (env: CF_AGENT__EXEC__...).</summary>
+public sealed class ExecOptions
+{
+    /// <summary>
+    /// Allows exec in this host's containers (ADR-0022): the only command with a user's argument vector, run inside a
+    /// container through Docker's exec API, never privileged. Off on a host where an Editor must not get a shell in
+    /// containers; the panel then hides the terminal.
+    /// </summary>
+    public bool Enabled { get; set; } = true;
 }

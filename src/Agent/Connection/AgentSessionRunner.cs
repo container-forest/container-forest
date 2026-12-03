@@ -4,6 +4,7 @@ using ContainerForest.Agent.Docker;
 using ContainerForest.Agent.Enrollment;
 using ContainerForest.Agent.Metrics;
 using ContainerForest.Agent.Platform;
+using ContainerForest.Agent.Terminals;
 using ContainerForest.Contracts.Agent;
 using Grpc.Core;
 using Microsoft.Extensions.Options;
@@ -19,6 +20,7 @@ public sealed class AgentSessionRunner(
     ContainerEventForwarder containerEvents,
     MetricsCollector metricsCollector,
     MetricsForwarder metrics,
+    TerminalConnector terminals,
     IDockerGateway docker,
     IBootIdProvider bootIds,
     IOptions<AgentOptions> options,
@@ -40,6 +42,9 @@ public sealed class AgentSessionRunner(
             cancellationToken: stoppingToken);
         using var writer = new AgentStreamWriter(call.RequestStream);
         using var session = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
+
+        // Terminal calls opened during this session end with it.
+        using var terminalRegistration = terminals.Register(gateway, credentials, session.Token);
 
         await writer.WriteAsync(new AgentMessage { Hello = hello }, session.Token);
         logger.LogInformation(
@@ -93,6 +98,7 @@ public sealed class AgentSessionRunner(
             BootId = bootIds.GetBootId(),
             MetricsSource = metricsSource,
             MetricsIntervalSeconds = metricsSource == MetricsSource.Disabled ? 0 : (int)Math.Ceiling(options.Value.MetricsInterval.TotalSeconds),
+            TerminalSupport = options.Value.Exec.Enabled ? TerminalSupport.Full : TerminalSupport.WatchOnly,
         };
     }
 

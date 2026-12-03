@@ -22,7 +22,7 @@ A technical description of the system: components, protocols, the security and p
 2. Sign-in with a user name and password, with an authenticator app code after the password when two-factor is on (TOTP, ADR-0019), passwordless sign-in with passkeys (WebAuthn, ADR-0009) and Discord OAuth2. External sign-in through OIDC (e.g. Google) is planned.
 3. The aggregator holds the private and public keys for SOPS.
 4. A deployment pipeline of steps. Roughly: aggregator: git fetch → sops decrypt → verify images → resolve registry auth → build bundle → send to agent; agent: update stack files and secrets → docker pull → docker compose up; aggregator: logging, notifications.
-5. Managing stacks in the panel: up / down / restart / redeploy / redeploy with pull, container logs, container state, and managing each container separately (start / stop / restart / remove). Resource usage graphs for containers, stacks and servers. exec and an attached console are planned.
+5. Managing stacks in the panel: up / down / restart / redeploy / redeploy with pull, container logs, container state, and managing each container separately (start / stop / restart / remove). Resource usage graphs for containers, stacks and servers. Exec in containers and attach to their console, from the panel and the CLI (ADR-0022).
    - `restart`: `docker compose restart`, restarting the processes in the existing containers;
    - `redeploy`: `docker compose up -d --pull missing`;
    - `redeploy with pull`: `docker compose up -d --pull always`;
@@ -112,14 +112,15 @@ The rules no PR may break: [security-invariants.md](security-invariants.md).
 
 ## Permissions
 
-| Role | Sees stacks and state | Logs | start / stop / restart | exec / console | Edit stacks, deploy |
-|---|---|---|---|---|---|
-| Viewer | ✓ | ✓ | – | – | – |
-| Operator | ✓ | ✓ | ✓ | – | – |
-| Editor | ✓ | ✓ | ✓ | ✓ | ✓ |
-| Environment administrator | everything an Editor can, plus administering their environment (ADR-0012) | | | | |
-| Admin | everything in the system, including user management | | | | |
+| Role | Sees stacks and state | Logs | start / stop / restart | console, output only | exec / console with input | Edit stacks, deploy |
+|---|---|---|---|---|---|---|
+| Viewer | ✓ | ✓ | – | – | – | – |
+| Operator | ✓ | ✓ | ✓ | ✓ | – | – |
+| Editor | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Environment administrator | everything an Editor can, plus administering their environment (ADR-0012) | | | | | |
+| Admin | everything in the system, including user management | | | | | |
 
+- **Terminals** (ADR-0022): no exec or attach in system containers; an API token needs the exec right for exec and attach with input, and a switch on the agent can turn both off on a host.
 - **The environment administrator** (`EnvironmentAdmin`, ADR-0012) is granted only on a whole environment and only by an administrator: it records that the person is root on that host anyway. They manage the environment's compose policy, the Viewer–Editor roles of existing users on it and its stacks, the age keys of the environment and its stacks, registry credentials, the enrollment token and revoking the agent, the name and privacy. Users, environments, git connections, notifications, the audit log and the environment administrator role itself stay with the administrator.
 
 - A role is granted on an environment or on a single stack. **The effective role on a stack is the higher of the environment role and the stack role.** There are no explicit denies, to keep the model simple.
@@ -265,7 +266,7 @@ The `forest` CLI authenticates with an API token (ADR-0007) and can get one thro
 
 Requests live 10 minutes, codes are stored as hashes, and unauthenticated endpoints are rate-limited per address. Only approve a sign-in you have just started yourself: the page shows the request's host and address for exactly that.
 
-`forest login --secrets` asks for a token that can decrypt secrets for the git filter (ADR-0010); the person keeps or clears the checkbox on the confirmation page.
+`forest login --secrets` asks for a token that can decrypt secrets for the git filter (ADR-0010), and `--exec` for one that can open terminals in containers (ADR-0022); the person keeps or clears each checkbox on the confirmation page.
 
 CLI binaries for Linux, macOS and Windows are attached to the GitHub Release of every system version (`vX.Y.Z`; before 0.8.0, the tag `cli-v<version>`). The CLI keeps the token in a context (`$XDG_CONFIG_HOME/container-forest/config.json`, owner-only) or takes it from `--token`, `--token-file` or `CF_TOKEN`. `forest logout` revokes it on the server. The permissions are the same as in the panel, with the token's restrictions; the CLI doesn't manage tokens, the password or Discord linking.
 

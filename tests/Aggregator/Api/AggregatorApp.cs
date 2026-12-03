@@ -125,12 +125,12 @@ internal sealed class AggregatorApp : WebApplicationFactory<Program>
         return (await response.Content.ReadFromJsonAsync<JsonElement>(Json)).GetProperty("id").GetGuid();
     }
 
-    public async Task<FakeAgent> EnrollAndConnectAsync(string bootId = "boot-1")
+    public async Task<FakeAgent> EnrollAndConnectAsync(string bootId = "boot-1", TerminalSupport terminals = TerminalSupport.Full)
     {
         var environment = await CreateEnvironmentAsync();
         var credentials = await Gateway.EnrollAsync(
             new EnrollRequest { EnrollmentToken = environment.EnrollmentToken, Hostname = "test-host", AgentVersion = "0.0.1" });
-        var agent = await FakeAgent.ConnectAsync(Gateway, credentials, bootId);
+        var agent = await FakeAgent.ConnectAsync(Gateway, credentials, bootId, terminals);
         await WaitUntilOnlineAsync(environment.Id);
         return agent;
     }
@@ -369,12 +369,13 @@ internal sealed class FakeAgent : IAsyncDisposable
         { AgentGatewayService.AgentSecretHeader, secret },
     };
 
-    public static async Task<FakeAgent> ConnectAsync(AgentGateway.AgentGatewayClient gateway, EnrollResponse credentials, string bootId)
+    public static async Task<FakeAgent> ConnectAsync(
+        AgentGateway.AgentGatewayClient gateway, EnrollResponse credentials, string bootId, TerminalSupport terminals = TerminalSupport.Full)
     {
         var call = gateway.Connect(Credentials(credentials.AgentId, credentials.AgentSecret));
         await call.RequestStream.WriteAsync(new AgentMessage
         {
-            Hello = new Hello { AgentVersion = "0.0.1", DockerVersion = "29.8.0", BootId = bootId },
+            Hello = new Hello { AgentVersion = "0.0.1", DockerVersion = "29.8.0", BootId = bootId, TerminalSupport = terminals },
         });
         return new FakeAgent(credentials, call);
     }

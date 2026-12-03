@@ -122,4 +122,24 @@ public class CliAuthorizationTests
 
         Assert.True(authorization.IssueToken(Now).Token.CanDecryptSecrets);
     }
+
+    [Fact]
+    public void Approved_token_may_exec_when_the_person_chooses_so()
+    {
+        var (authorization, _, _) = CliAuthorization.Start("forest", "laptop", null, Now, execRequested: true);
+        Assert.True(authorization.ExecRequested);
+
+        authorization.Approve(UserId.New(), "forest", readOnly: false, null, null, Now, canExec: true);
+
+        Assert.True(authorization.IssueToken(Now).Token.CanExec);
+    }
+
+    [Fact]
+    public void A_read_only_token_cannot_exec()
+    {
+        var (authorization, _, _) = CliAuthorization.Start("forest", "laptop", null, Now, execRequested: true);
+
+        Assert.Throws<DomainValidationException>(
+            () => authorization.Approve(UserId.New(), "forest", readOnly: true, null, null, Now, canExec: true));
+    }
 }

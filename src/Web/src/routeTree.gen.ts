@@ -22,6 +22,7 @@ import { Route as AuthedGitConnectionsRouteImport } from './routes/_authed/git-c
 import { Route as AuthedKeysRouteImport } from './routes/_authed/keys'
 import { Route as AuthedNotificationsRouteRouteImport } from './routes/_authed/notifications/route'
 import { Route as AuthedRepositoriesRouteImport } from './routes/_authed/repositories'
+import { Route as AuthedTerminalsRouteImport } from './routes/_authed/terminals'
 import { Route as AuthedTokensRouteImport } from './routes/_authed/tokens'
 import { Route as AuthedCliAuthorizeRouteImport } from './routes/_authed/cli/authorize'
 import { Route as AuthedCliDeviceRouteImport } from './routes/_authed/cli/device'
@@ -39,6 +40,7 @@ import { Route as AuthedStacksStackIdIndexRouteImport } from './routes/_authed/s
 import { Route as AuthedStacksStackIdDeploymentsRouteImport } from './routes/_authed/stacks/$stackId/deployments'
 import { Route as AuthedContainersEnvironmentIdContainerIdLogsRouteImport } from './routes/_authed/containers_.$environmentId.$containerId.logs'
 import { Route as AuthedContainersEnvironmentIdContainerIdMetricsRouteImport } from './routes/_authed/containers_.$environmentId.$containerId.metrics'
+import { Route as AuthedContainersEnvironmentIdContainerIdTerminalRouteImport } from './routes/_authed/containers_.$environmentId.$containerId.terminal'
 import { Route as AuthedStacksUnmanagedEnvironmentIdStackNameRouteImport } from './routes/_authed/stacks/unmanaged.$environmentId.$stackName'
 
 const AuthedRoute = AuthedRouteImport.update({
@@ -104,6 +106,11 @@ const AuthedNotificationsRouteRoute =
 const AuthedRepositoriesRoute = AuthedRepositoriesRouteImport.update({
   id: '/repositories',
   path: '/repositories',
+  getParentRoute: () => AuthedRoute,
+} as any)
+const AuthedTerminalsRoute = AuthedTerminalsRouteImport.update({
+  id: '/terminals',
+  path: '/terminals',
   getParentRoute: () => AuthedRoute,
 } as any)
 const AuthedTokensRoute = AuthedTokensRouteImport.update({
@@ -201,6 +208,12 @@ const AuthedContainersEnvironmentIdContainerIdMetricsRoute =
     path: '/containers/$environmentId/$containerId/metrics',
     getParentRoute: () => AuthedRoute,
   } as any)
+const AuthedContainersEnvironmentIdContainerIdTerminalRoute =
+  AuthedContainersEnvironmentIdContainerIdTerminalRouteImport.update({
+    id: '/containers_/$environmentId/$containerId/terminal',
+    path: '/containers/$environmentId/$containerId/terminal',
+    getParentRoute: () => AuthedRoute,
+  } as any)
 const AuthedStacksUnmanagedEnvironmentIdStackNameRoute =
   AuthedStacksUnmanagedEnvironmentIdStackNameRouteImport.update({
     id: '/stacks/unmanaged/$environmentId/$stackName',
@@ -221,6 +234,7 @@ export interface FileRoutesByFullPath {
   '/git-connections': typeof AuthedGitConnectionsRoute
   '/keys': typeof AuthedKeysRoute
   '/repositories': typeof AuthedRepositoriesRoute
+  '/terminals': typeof AuthedTerminalsRoute
   '/tokens': typeof AuthedTokensRoute
   '/cli/authorize': typeof AuthedCliAuthorizeRoute
   '/cli/device': typeof AuthedCliDeviceRoute
@@ -238,6 +252,7 @@ export interface FileRoutesByFullPath {
   '/stacks/$stackId/': typeof AuthedStacksStackIdIndexRoute
   '/containers/$environmentId/$containerId/logs': typeof AuthedContainersEnvironmentIdContainerIdLogsRoute
   '/containers/$environmentId/$containerId/metrics': typeof AuthedContainersEnvironmentIdContainerIdMetricsRoute
+  '/containers/$environmentId/$containerId/terminal': typeof AuthedContainersEnvironmentIdContainerIdTerminalRoute
   '/stacks/unmanaged/$environmentId/$stackName': typeof AuthedStacksUnmanagedEnvironmentIdStackNameRoute
 }
 export interface FileRoutesByTo {
@@ -251,6 +266,7 @@ export interface FileRoutesByTo {
   '/git-connections': typeof AuthedGitConnectionsRoute
   '/keys': typeof AuthedKeysRoute
   '/repositories': typeof AuthedRepositoriesRoute
+  '/terminals': typeof AuthedTerminalsRoute
   '/tokens': typeof AuthedTokensRoute
   '/': typeof AuthedIndexRoute
   '/cli/authorize': typeof AuthedCliAuthorizeRoute
@@ -269,6 +285,7 @@ export interface FileRoutesByTo {
   '/stacks/$stackId': typeof AuthedStacksStackIdIndexRoute
   '/containers/$environmentId/$containerId/logs': typeof AuthedContainersEnvironmentIdContainerIdLogsRoute
   '/containers/$environmentId/$containerId/metrics': typeof AuthedContainersEnvironmentIdContainerIdMetricsRoute
+  '/containers/$environmentId/$containerId/terminal': typeof AuthedContainersEnvironmentIdContainerIdTerminalRoute
   '/stacks/unmanaged/$environmentId/$stackName': typeof AuthedStacksUnmanagedEnvironmentIdStackNameRoute
 }
 export interface FileRoutesById {
@@ -285,6 +302,7 @@ export interface FileRoutesById {
   '/_authed/git-connections': typeof AuthedGitConnectionsRoute
   '/_authed/keys': typeof AuthedKeysRoute
   '/_authed/repositories': typeof AuthedRepositoriesRoute
+  '/_authed/terminals': typeof AuthedTerminalsRoute
   '/_authed/tokens': typeof AuthedTokensRoute
   '/_authed/': typeof AuthedIndexRoute
   '/_authed/cli/authorize': typeof AuthedCliAuthorizeRoute
@@ -303,6 +321,7 @@ export interface FileRoutesById {
   '/_authed/stacks/$stackId/': typeof AuthedStacksStackIdIndexRoute
   '/_authed/containers_/$environmentId/$containerId/logs': typeof AuthedContainersEnvironmentIdContainerIdLogsRoute
   '/_authed/containers_/$environmentId/$containerId/metrics': typeof AuthedContainersEnvironmentIdContainerIdMetricsRoute
+  '/_authed/containers_/$environmentId/$containerId/terminal': typeof AuthedContainersEnvironmentIdContainerIdTerminalRoute
   '/_authed/stacks/unmanaged/$environmentId/$stackName': typeof AuthedStacksUnmanagedEnvironmentIdStackNameRoute
 }
 export interface FileRouteTypes {
@@ -320,6 +339,7 @@ export interface FileRouteTypes {
     | '/git-connections'
     | '/keys'
     | '/repositories'
+    | '/terminals'
     | '/tokens'
     | '/cli/authorize'
     | '/cli/device'
@@ -337,6 +357,7 @@ export interface FileRouteTypes {
     | '/stacks/$stackId/'
     | '/containers/$environmentId/$containerId/logs'
     | '/containers/$environmentId/$containerId/metrics'
+    | '/containers/$environmentId/$containerId/terminal'
     | '/stacks/unmanaged/$environmentId/$stackName'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -350,6 +371,7 @@ export interface FileRouteTypes {
     | '/git-connections'
     | '/keys'
     | '/repositories'
+    | '/terminals'
     | '/tokens'
     | '/'
     | '/cli/authorize'
@@ -368,6 +390,7 @@ export interface FileRouteTypes {
     | '/stacks/$stackId'
     | '/containers/$environmentId/$containerId/logs'
     | '/containers/$environmentId/$containerId/metrics'
+    | '/containers/$environmentId/$containerId/terminal'
     | '/stacks/unmanaged/$environmentId/$stackName'
   id:
     | '__root__'
@@ -383,6 +406,7 @@ export interface FileRouteTypes {
     | '/_authed/git-connections'
     | '/_authed/keys'
     | '/_authed/repositories'
+    | '/_authed/terminals'
     | '/_authed/tokens'
     | '/_authed/'
     | '/_authed/cli/authorize'
@@ -401,6 +425,7 @@ export interface FileRouteTypes {
     | '/_authed/stacks/$stackId/'
     | '/_authed/containers_/$environmentId/$containerId/logs'
     | '/_authed/containers_/$environmentId/$containerId/metrics'
+    | '/_authed/containers_/$environmentId/$containerId/terminal'
     | '/_authed/stacks/unmanaged/$environmentId/$stackName'
   fileRoutesById: FileRoutesById
 }
@@ -500,6 +525,13 @@ declare module '@tanstack/react-router' {
       path: '/repositories'
       fullPath: '/repositories'
       preLoaderRoute: typeof AuthedRepositoriesRouteImport
+      parentRoute: typeof AuthedRoute
+    }
+    '/_authed/terminals': {
+      id: '/_authed/terminals'
+      path: '/terminals'
+      fullPath: '/terminals'
+      preLoaderRoute: typeof AuthedTerminalsRouteImport
       parentRoute: typeof AuthedRoute
     }
     '/_authed/tokens': {
@@ -621,6 +653,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedContainersEnvironmentIdContainerIdMetricsRouteImport
       parentRoute: typeof AuthedRoute
     }
+    '/_authed/containers_/$environmentId/$containerId/terminal': {
+      id: '/_authed/containers_/$environmentId/$containerId/terminal'
+      path: '/containers/$environmentId/$containerId/terminal'
+      fullPath: '/containers/$environmentId/$containerId/terminal'
+      preLoaderRoute: typeof AuthedContainersEnvironmentIdContainerIdTerminalRouteImport
+      parentRoute: typeof AuthedRoute
+    }
     '/_authed/stacks/unmanaged/$environmentId/$stackName': {
       id: '/_authed/stacks/unmanaged/$environmentId/$stackName'
       path: '/stacks/unmanaged/$environmentId/$stackName'
@@ -664,6 +703,7 @@ interface AuthedRouteChildren {
   AuthedGitConnectionsRoute: typeof AuthedGitConnectionsRoute
   AuthedKeysRoute: typeof AuthedKeysRoute
   AuthedRepositoriesRoute: typeof AuthedRepositoriesRoute
+  AuthedTerminalsRoute: typeof AuthedTerminalsRoute
   AuthedTokensRoute: typeof AuthedTokensRoute
   AuthedIndexRoute: typeof AuthedIndexRoute
   AuthedCliAuthorizeRoute: typeof AuthedCliAuthorizeRoute
@@ -678,6 +718,7 @@ interface AuthedRouteChildren {
   AuthedStacksStackIdIndexRoute: typeof AuthedStacksStackIdIndexRoute
   AuthedContainersEnvironmentIdContainerIdLogsRoute: typeof AuthedContainersEnvironmentIdContainerIdLogsRoute
   AuthedContainersEnvironmentIdContainerIdMetricsRoute: typeof AuthedContainersEnvironmentIdContainerIdMetricsRoute
+  AuthedContainersEnvironmentIdContainerIdTerminalRoute: typeof AuthedContainersEnvironmentIdContainerIdTerminalRoute
   AuthedStacksUnmanagedEnvironmentIdStackNameRoute: typeof AuthedStacksUnmanagedEnvironmentIdStackNameRoute
 }
 
@@ -692,6 +733,7 @@ const AuthedRouteChildren: AuthedRouteChildren = {
   AuthedGitConnectionsRoute: AuthedGitConnectionsRoute,
   AuthedKeysRoute: AuthedKeysRoute,
   AuthedRepositoriesRoute: AuthedRepositoriesRoute,
+  AuthedTerminalsRoute: AuthedTerminalsRoute,
   AuthedTokensRoute: AuthedTokensRoute,
   AuthedIndexRoute: AuthedIndexRoute,
   AuthedCliAuthorizeRoute: AuthedCliAuthorizeRoute,
@@ -708,6 +750,8 @@ const AuthedRouteChildren: AuthedRouteChildren = {
     AuthedContainersEnvironmentIdContainerIdLogsRoute,
   AuthedContainersEnvironmentIdContainerIdMetricsRoute:
     AuthedContainersEnvironmentIdContainerIdMetricsRoute,
+  AuthedContainersEnvironmentIdContainerIdTerminalRoute:
+    AuthedContainersEnvironmentIdContainerIdTerminalRoute,
   AuthedStacksUnmanagedEnvironmentIdStackNameRoute:
     AuthedStacksUnmanagedEnvironmentIdStackNameRoute,
 }

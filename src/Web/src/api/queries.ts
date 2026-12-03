@@ -23,6 +23,12 @@ export const backupSettingsQuery = queryOptions({
   queryFn: async ({ signal }) => unwrap(await api.GET("/api/settings/backup", { signal })),
 });
 
+/** The terminals open on the aggregator (ADR-0022), who holds them and where. Administrators only. */
+export const openTerminalsQuery = queryOptions({
+  queryKey: ["terminals"],
+  queryFn: async ({ signal }) => unwrap(await api.GET("/api/terminals", { signal })),
+});
+
 /** Whether the signed-in user's account is linked to a Discord account. */
 export const discordLinkQuery = queryOptions({
   queryKey: ["me", "discord"],

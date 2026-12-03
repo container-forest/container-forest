@@ -14,10 +14,15 @@ namespace ContainerForest.Aggregator.Application.Containers;
 /// Whether the user may start, stop and restart it. Only for hiding buttons: every action is checked again.
 /// </param>
 /// <param name="CanRemove">Whether the user may remove it once it is stopped (Deploy); for hiding buttons only.</param>
+/// <param name="CanExec">
+/// Whether the user may open a terminal in it (ADR-0022): Editor, a token with the exec right, not a system container,
+/// and an agent with exec turned on. For hiding buttons only.
+/// </param>
+/// <param name="CanAttach">Whether the user may watch its console (attach without input, Operator); for hiding buttons only.</param>
 /// <param name="IsSystem">
 /// A part of container-forest itself: labelled so, or in a system stack. Only starting it is allowed.
 /// </param>
-public sealed record VisibleContainer(ContainerSnapshot Container, bool CanControl, bool IsSystem, bool CanRemove = false);
+public sealed record VisibleContainer(ContainerSnapshot Container, bool CanControl, bool IsSystem, bool CanRemove = false, bool CanExec = false, bool CanAttach = false);
 
 /// <summary>Containers of an environment, limited to what the current user may see.</summary>
 public sealed class ContainerQueryService(
@@ -44,6 +49,7 @@ public sealed class ContainerQueryService(
         }
 
         var containers = await agents.ListContainersAsync(environment.Id, cancellationToken);
+        var terminals = agents.GetTerminalSupport(environment.Id);
         var managedStacks = (await stacks.ListByEnvironmentAsync(environment.Id, cancellationToken))
             .ToDictionary(s => s.Name.Value, StringComparer.Ordinal);
 
@@ -53,11 +59,16 @@ public sealed class ContainerQueryService(
             var stack = container.StackName is { } name ? managedStacks.GetValueOrDefault(name) : null;
             if (Can(user, environment, stack, assignments, Permission.View))
             {
+                var isSystem = container.IsSystem || stack is { IsSystem: true };
                 visible.Add(new VisibleContainer(
                     container,
                     Can(user, environment, stack, assignments, Permission.ControlContainers),
-                    container.IsSystem || stack is { IsSystem: true },
-                    Can(user, environment, stack, assignments, Permission.Deploy)));
+                    isSystem,
+                    Can(user, environment, stack, assignments, Permission.Deploy),
+                    !isSystem && terminals == AgentTerminalSupport.Full && user.Scope.CanExec
+                        && Can(user, environment, stack, assignments, Permission.Exec),
+                    !isSystem && terminals != AgentTerminalSupport.None
+                        && Can(user, environment, stack, assignments, Permission.AttachReadOnly)));
             }
         }
 

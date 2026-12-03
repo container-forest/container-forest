@@ -15,6 +15,9 @@ public interface IAgentChannel
 {
     bool IsOnline(EnvironmentId environmentId);
 
+    /// <summary>Which terminals the connected agent opens; <see cref="AgentTerminalSupport.None"/> when it is offline.</summary>
+    AgentTerminalSupport GetTerminalSupport(EnvironmentId environmentId);
+
     /// <summary>
     /// Closes the agent's live connection, if there is one; its waiting commands fail with
     /// <see cref="AgentDisconnectedException"/>. Used after revoking its credentials, which a live connection would outlast.
@@ -99,6 +102,17 @@ public interface IAgentChannel
     /// <returns>Oldest first, at most <see cref="ContainerLogQuery.TailLines"/> lines.</returns>
     Task<IReadOnlyList<ContainerLogLine>> ReadContainerLogsAsync(
         EnvironmentId environmentId, string containerId, ContainerLogQuery query, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Starts a terminal session in a container (ADR-0022) and returns once the agent has started it and opened its
+    /// Terminal call. Disposing the session ends it on the agent.
+    /// </summary>
+    /// <param name="containerId">The container's full id.</param>
+    /// <exception cref="AgentCommandFailedException">
+    /// With <see cref="AgentErrorKind.Unsupported"/> for an agent too old for terminals or with exec turned off.
+    /// </exception>
+    Task<ITerminalSession> OpenTerminalAsync(
+        EnvironmentId environmentId, string containerId, TerminalRequest request, CancellationToken cancellationToken);
 
     /// <summary>
     /// Starts following a container's log (ADR-0022): returns once the agent has opened it, so a missing container

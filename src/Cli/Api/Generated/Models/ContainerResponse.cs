@@ -14,8 +14,12 @@ namespace ContainerForest.Cli.Api.Generated.Models
     {
         /// <summary>Stores additional data not described in the OpenAPI description found when deserializing. Can be used for serialization as well.</summary>
         public IDictionary<string, object> AdditionalData { get; set; }
+        /// <summary>The canAttach property</summary>
+        public bool? CanAttach { get; set; }
         /// <summary>The canControl property</summary>
         public bool? CanControl { get; set; }
+        /// <summary>The canExec property</summary>
+        public bool? CanExec { get; set; }
         /// <summary>The canRemove property</summary>
         public bool? CanRemove { get; set; }
         /// <summary>The createdAt property</summary>
@@ -97,7 +101,9 @@ namespace ContainerForest.Cli.Api.Generated.Models
         {
             return new Dictionary<string, Action<IParseNode>>
             {
+                { "canAttach", n => { CanAttach = n.GetBoolValue(); } },
                 { "canControl", n => { CanControl = n.GetBoolValue(); } },
+                { "canExec", n => { CanExec = n.GetBoolValue(); } },
                 { "canRemove", n => { CanRemove = n.GetBoolValue(); } },
                 { "createdAt", n => { CreatedAt = n.GetDateTimeOffsetValue(); } },
                 { "id", n => { Id = n.GetStringValue(); } },
@@ -117,7 +123,9 @@ namespace ContainerForest.Cli.Api.Generated.Models
         public virtual void Serialize(ISerializationWriter writer)
         {
             if(ReferenceEquals(writer, null)) throw new ArgumentNullException(nameof(writer));
+            writer.WriteBoolValue("canAttach", CanAttach);
             writer.WriteBoolValue("canControl", CanControl);
+            writer.WriteBoolValue("canExec", CanExec);
             writer.WriteBoolValue("canRemove", CanRemove);
             writer.WriteDateTimeOffsetValue("createdAt", CreatedAt);
             writer.WriteStringValue("id", Id);

@@ -14,6 +14,7 @@ using ContainerForest.Cli.Api.Generated.Api.Repositories;
 using ContainerForest.Cli.Api.Generated.Api.Sops;
 using ContainerForest.Cli.Api.Generated.Api.Stacks;
 using ContainerForest.Cli.Api.Generated.Api.System;
+using ContainerForest.Cli.Api.Generated.Api.Terminals;
 using ContainerForest.Cli.Api.Generated.Api.Users;
 using Microsoft.Kiota.Abstractions.Extensions;
 using Microsoft.Kiota.Abstractions;
@@ -98,6 +99,11 @@ namespace ContainerForest.Cli.Api.Generated.Api
         public global::ContainerForest.Cli.Api.Generated.Api.System.SystemRequestBuilder System
         {
             get => new global::ContainerForest.Cli.Api.Generated.Api.System.SystemRequestBuilder(PathParameters, RequestAdapter);
+        }
+        /// <summary>The terminals property</summary>
+        public global::ContainerForest.Cli.Api.Generated.Api.Terminals.TerminalsRequestBuilder Terminals
+        {
+            get => new global::ContainerForest.Cli.Api.Generated.Api.Terminals.TerminalsRequestBuilder(PathParameters, RequestAdapter);
         }
         /// <summary>The users property</summary>
         public global::ContainerForest.Cli.Api.Generated.Api.Users.UsersRequestBuilder Users

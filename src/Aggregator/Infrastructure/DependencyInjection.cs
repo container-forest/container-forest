@@ -3,6 +3,7 @@ using ContainerForest.Aggregator.Application.Agents;
 using ContainerForest.Aggregator.Application.Audit;
 using ContainerForest.Aggregator.Application.Backups;
 using ContainerForest.Aggregator.Application.Common;
+using ContainerForest.Aggregator.Application.Containers;
 using ContainerForest.Aggregator.Application.Deployments;
 using ContainerForest.Aggregator.Application.Environments;
 using ContainerForest.Aggregator.Application.Live;
@@ -145,6 +146,7 @@ public static class DependencyInjection
         services.AddSingleton<AgentRegistry>();
         services.AddSingleton<ContainerEventCoalescer>();
         services.AddSingleton<IAgentChannel, GrpcAgentChannel>();
+        services.AddSingleton<TerminalBroker>();
 
         services.AddOptions<DeploymentOptions>()
             .Bind(configuration.GetSection(DeploymentOptions.SectionName))
@@ -161,6 +163,11 @@ public static class DependencyInjection
             .Validate(o => o.IsValid(), "Audit:RetentionDays must not be negative.")
             .ValidateOnStart();
         services.AddSingleton(sp => sp.GetRequiredService<IOptions<AuditOptions>>().Value);
+        services.AddOptions<TerminalOptions>()
+            .Bind(configuration.GetSection(TerminalOptions.SectionName))
+            .Validate(o => o.IsValid(), "Terminals: the session limits must be at least 1 and the timeouts positive.")
+            .ValidateOnStart();
+        services.AddSingleton(sp => sp.GetRequiredService<IOptions<TerminalOptions>>().Value);
         services.AddOptions<GitOptions>()
             .Bind(configuration.GetSection(GitOptions.SectionName))
             .Validate(o => o.IsValid(), "Git:MaxCacheBytes must be positive and Git:CacheDirectory set.")

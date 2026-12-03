@@ -56,6 +56,9 @@ app.UseTwoFactorEnrollment();
 app.UseAuthorization();
 app.UseRateLimiter();
 
+// Terminals (ADR-0022). SignalR adds this for its own hub only. The keep-alive keeps idle terminals open through proxies.
+app.UseWebSockets(new WebSocketOptions { KeepAliveInterval = TimeSpan.FromSeconds(30) });
+
 app.MapOpenApi();
 app.MapGrpcService<AgentGatewayService>();
 app.MapGrpcService<BotGatewayService>();
@@ -72,6 +75,7 @@ app.MapAuditEndpoints();
 app.MapIdentityConfirmationEndpoints();
 app.MapBackupEndpoints();
 app.MapEnvironmentEndpoints();
+app.MapTerminalEndpoints();
 app.MapAgeKeyEndpoints();
 app.MapSopsEndpoints();
 app.MapSecretEndpoints();

@@ -18,6 +18,7 @@ import {
   PaletteIcon,
   TokenIcon,
   SettingsIcon,
+  TerminalIcon,
   UserIcon,
   UsersIcon,
 } from "@/components/icons";
@@ -256,6 +257,11 @@ export function SidebarContent({ onNavigate = () => {} }: { onNavigate?: () => v
           {isAdmin && (
             <NavItem active={at("/backup")} icon={BackupIcon} label={t("layout.nav.backup")}>
               {(props) => <Link to="/backup" onClick={onNavigate} {...props} />}
+            </NavItem>
+          )}
+          {isAdmin && (
+            <NavItem active={at("/terminals")} icon={TerminalIcon} label={t("layout.nav.terminals")}>
+              {(props) => <Link to="/terminals" onClick={onNavigate} {...props} />}
             </NavItem>
           )}
           {isAdmin && (

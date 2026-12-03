@@ -18,10 +18,20 @@ namespace ContainerForest.Aggregator.Infrastructure.Agents;
 /// Adapter from <see cref="IAgentChannel"/> to the agent protocol. After a command that can change containers, open
 /// panels are told to reload them, whether the command succeeded or not: a failed compose may have changed some.
 /// </summary>
-internal sealed class GrpcAgentChannel(AgentRegistry registry, IOptions<AgentGatewayOptions> options, ILiveUpdates live)
+internal sealed class GrpcAgentChannel(
+    AgentRegistry registry, TerminalBroker terminals, IOptions<AgentGatewayOptions> options, ILiveUpdates live)
     : IAgentChannel
 {
+    /// <summary>
+    /// How long the aggregator waits for the agent's Terminal call after the agent has answered: it says hello on the
+    /// call before it answers, but the call may still arrive a moment later.
+    /// </summary>
+    public static readonly TimeSpan TerminalClaimTimeout = TimeSpan.FromSeconds(10);
+
     public bool IsOnline(EnvironmentId environmentId) => registry.IsOnline(environmentId);
+
+    public AgentTerminalSupport GetTerminalSupport(EnvironmentId environmentId) =>
+        registry.TryGet(environmentId, out var session) ? session.TerminalSupport : AgentTerminalSupport.None;
 
     public void Disconnect(EnvironmentId environmentId, string reason) => registry.Close(environmentId, reason);
 
@@ -218,6 +228,46 @@ internal sealed class GrpcAgentChannel(AgentRegistry registry, IOptions<AgentGat
         return tail.ToList();
     }
 
+    public async Task<ITerminalSession> OpenTerminalAsync(
+        EnvironmentId environmentId, string containerId, TerminalRequest request, CancellationToken cancellationToken)
+    {
+        var pending = terminals.Register(environmentId);
+        try
+        {
+            var command = new OpenTerminal
+            {
+                Kind = request.Kind == Application.Agents.TerminalKind.Attach
+                    ? Contracts.Agent.TerminalKind.Attach
+                    : Contracts.Agent.TerminalKind.Exec,
+                ContainerId = containerId,
+                Command = { request.Command },
+                Tty = request.Tty,
+                Stdin = request.Stdin,
+                User = request.User,
+                WorkingDir = request.WorkingDir,
+                Cols = (uint)Math.Max(0, request.Cols),
+                Rows = (uint)Math.Max(0, request.Rows),
+                SessionId = pending.Id,
+                SessionSecret = ByteString.CopyFrom(pending.Secret),
+            };
+            var started = await SendAsync(
+                environmentId, new ControllerMessage { OpenTerminal = command }, options.Value.CommandTimeout, cancellationToken);
+            var session = await pending.Claimed.Task.WaitAsync(TerminalClaimTimeout, cancellationToken);
+            session.Tty = started.TerminalStarted?.Tty ?? false;
+            return session;
+        }
+        catch (TimeoutException)
+        {
+            Abandon(pending);
+            throw new AgentTimeoutException(environmentId, TerminalClaimTimeout);
+        }
+        catch
+        {
+            Abandon(pending);
+            throw;
+        }
+    }
+
     public async Task<IContainerLogFollow> FollowContainerLogsAsync(
         EnvironmentId environmentId, string containerId, ContainerLogQuery query, CancellationToken cancellationToken)
     {
@@ -260,6 +310,16 @@ internal sealed class GrpcAgentChannel(AgentRegistry registry, IOptions<AgentGat
         {
             await follow.DisposeAsync();
             throw;
+        }
+    }
+
+    // Forgetting first: a call that claims the session after this is refused, so nothing is left running unowned.
+    private void Abandon(PendingTerminal pending)
+    {
+        terminals.Forget(pending);
+        if (pending.Claimed.Task.IsCompletedSuccessfully)
+        {
+            _ = pending.Claimed.Task.Result.DisposeAsync().AsTask();
         }
     }
 

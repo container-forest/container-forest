@@ -13,15 +13,17 @@ public sealed class AccessScope
     /// <param name="environments">The only environments the request may reach; null for all of them.</param>
     /// <param name="readOnly">Only <see cref="Permission.View"/> and <see cref="Permission.ViewLogs"/>.</param>
     /// <param name="canDecryptSecrets">May ask the aggregator to decrypt SOPS files (ADR-0010).</param>
-    public AccessScope(IEnumerable<EnvironmentId>? environments, bool readOnly, bool canDecryptSecrets = false)
+    /// <param name="canExec">May exec in containers and type into their consoles (ADR-0022).</param>
+    public AccessScope(IEnumerable<EnvironmentId>? environments, bool readOnly, bool canDecryptSecrets = false, bool canExec = false)
     {
         this.environments = environments?.ToHashSet();
         IsReadOnly = readOnly;
         CanDecryptSecrets = canDecryptSecrets && !readOnly;
+        CanExec = canExec && !readOnly;
     }
 
-    /// <summary>No limits: the user's own rights, including decrypting the secrets they may deploy.</summary>
-    public static AccessScope Full { get; } = new(null, readOnly: false, canDecryptSecrets: true);
+    /// <summary>No limits: the user's own rights, including decrypting the secrets they may deploy and exec.</summary>
+    public static AccessScope Full { get; } = new(null, readOnly: false, canDecryptSecrets: true, canExec: true);
 
     public bool IsReadOnly { get; }
 
@@ -30,6 +32,12 @@ public sealed class AccessScope
     /// may; an API token only when it was created with this right, since tokens live in files and CI and leak more often.
     /// </summary>
     public bool CanDecryptSecrets { get; }
+
+    /// <summary>
+    /// May exec in containers and attach to their consoles with input, where the user's role allows it (ADR-0022). A
+    /// session may; an API token only when it was created with this right, like <see cref="CanDecryptSecrets"/>.
+    /// </summary>
+    public bool CanExec { get; }
 
     /// <summary>Limited to <see cref="Environments"/>. Such a request has no administrator rights.</summary>
     public bool IsRestricted => environments is not null;

@@ -22,6 +22,8 @@ namespace ContainerForest.Cli.Api.Generated.Models
 #else
         public string ClientName { get; set; }
 #endif
+        /// <summary>The exec property</summary>
+        public bool? Exec { get; set; }
         /// <summary>The hostName property</summary>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
 #nullable enable
@@ -38,6 +40,7 @@ namespace ContainerForest.Cli.Api.Generated.Models
         public StartCliAuthorizationRequest()
         {
             AdditionalData = new Dictionary<string, object>();
+            Exec = false;
             Secrets = false;
         }
         /// <summary>
@@ -59,6 +62,7 @@ namespace ContainerForest.Cli.Api.Generated.Models
             return new Dictionary<string, Action<IParseNode>>
             {
                 { "clientName", n => { ClientName = n.GetStringValue(); } },
+                { "exec", n => { Exec = n.GetBoolValue(); } },
                 { "hostName", n => { HostName = n.GetStringValue(); } },
                 { "secrets", n => { Secrets = n.GetBoolValue(); } },
             };
@@ -71,6 +75,7 @@ namespace ContainerForest.Cli.Api.Generated.Models
         {
             if(ReferenceEquals(writer, null)) throw new ArgumentNullException(nameof(writer));
             writer.WriteStringValue("clientName", ClientName);
+            writer.WriteBoolValue("exec", Exec);
             writer.WriteStringValue("hostName", HostName);
             writer.WriteBoolValue("secrets", Secrets);
             writer.WriteAdditionalData(AdditionalData);

@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.14.1](https://github.com/container-forest/container-forest/compare/v0.14.0...v0.14.1) (2026-12-04)
+
+
+### Bug Fixes
+
+* **web:** keep the sidebar in place at the bottom of the page ([fe1cc53](https://github.com/container-forest/container-forest/commit/fe1cc5374e8de3a2dcb0f1a6b597aa03f3ca8686))
+* **web:** keep the sidebar in place at the bottom of the page ([3190746](https://github.com/container-forest/container-forest/commit/3190746e34c6dece78e311f5fa06467011a85858))
+
 ## [0.14.0](https://github.com/container-forest/container-forest/compare/v0.13.0...v0.14.0) (2026-12-03)
 
 

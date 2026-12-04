@@ -47,9 +47,11 @@ function AuthedLayout() {
 
   return (
     <HubProvider>
-      <div className="min-h-svh md:grid md:grid-cols-[16rem_minmax(0,1fr)]">
-        {/* Wide screens: the sidebar stays in place while the page scrolls. */}
-        <aside className="bg-sidebar sticky top-0 hidden h-svh border-r md:block">
+      <div className="min-h-svh md:pl-64">
+        {/* Wide screens: the sidebar stays in place while the page scrolls. Fixed to the viewport rather than sticky with
+            a 100svh height: wherever that height differs from the visible one (zoom rounding, scrollbars, mobile toolbars),
+            the end of the page pushed a sticky sidebar up by the difference. */}
+        <aside className="bg-sidebar fixed inset-y-0 left-0 z-30 hidden w-64 border-r md:block">
           <SidebarContent />
         </aside>
 

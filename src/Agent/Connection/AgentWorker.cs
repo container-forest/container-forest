@@ -175,6 +175,10 @@ public sealed class AgentWorker(
 
                 if (await WaitForRotationAsync(current, connection.SessionLifetime, stoppingToken))
                 {
+                    // It served its whole time or budget: the next failure is a fresh one, retried at once. Capped
+                    // sessions last seconds, never a stable session, so without this one failed connection after
+                    // hours of rotations waited as long as after hours of failures, with nothing flowing meanwhile.
+                    backoff.Reset();
                     previous = current;
                     current = null;
                     continue;

@@ -227,6 +227,26 @@ public sealed class QuickConnectionTests : IAsyncLifetime
         Assert.Single(aggregator.Calls.Select(c => c.Hello.LinkId).Distinct());
     }
 
+    [Fact]
+    public async Task A_failed_connection_after_many_good_rotations_is_retried_at_once()
+    {
+        // Every other attempt fails. Without a reset after each good session the waits would double: 1, 2, 4, 8 s ...
+        var attempt = 0;
+        aggregator.Refuse = () => Interlocked.Increment(ref attempt) % 2 == 0;
+        var worker = await CreateWorkerAsync(Lifetime);
+        await worker.StartAsync(Ct);
+
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        timeout.CancelAfter(Patience);
+        while (aggregator.Refused < 6)
+        {
+            await Task.Delay(50, timeout.Token);
+        }
+
+        await worker.StopAsync(Ct);
+        Assert.True(aggregator.Calls.Count >= 6, $"{aggregator.Calls.Count} sessions");
+    }
+
     private async Task<ScriptedAggregator.ConnectCall> NextCallAsync() =>
         await aggregator.Arrivals.Reader.ReadAsync(Ct).AsTask().WaitAsync(Patience, Ct);
 

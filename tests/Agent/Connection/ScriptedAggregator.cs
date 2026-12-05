@@ -26,6 +26,7 @@ internal sealed class ScriptedAggregator : IAsyncDisposable
     private readonly WebApplication app;
     private int open;
     private int maxOpen;
+    private int refused;
 
     private ScriptedAggregator(WebApplication app) => this.app = app;
 
@@ -39,6 +40,11 @@ internal sealed class ScriptedAggregator : IAsyncDisposable
     public int Open => Volatile.Read(ref open);
 
     public int MaxOpen => Volatile.Read(ref maxOpen);
+
+    /// <summary>Asked for each Connect call before anything else; true drops its connection, as a network that fails.</summary>
+    public Func<bool>? Refuse { get; set; }
+
+    public int Refused => Volatile.Read(ref refused);
 
     public static async Task<ScriptedAggregator> StartAsync(CancellationToken cancellationToken)
     {
@@ -56,6 +62,13 @@ internal sealed class ScriptedAggregator : IAsyncDisposable
 
     private async Task ConnectAsync(HttpContext context)
     {
+        if (Refuse?.Invoke() == true)
+        {
+            Interlocked.Increment(ref refused);
+            context.Abort();
+            return;
+        }
+
         var call = new ConnectCall(context.Connection.Id);
         var now = Interlocked.Increment(ref open);
         InterlockedMax(ref maxOpen, now);

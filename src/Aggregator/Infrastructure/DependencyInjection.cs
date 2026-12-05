@@ -191,6 +191,7 @@ public static class DependencyInjection
         services.AddSingleton<Application.Images.IGitWriter>(sp => sp.GetRequiredService<LibGit2SharpGitSource>());
         services.AddSingleton<Application.Images.ICommitSigner, Images.SshKeygenCommitSigner>();
         services.AddSingleton<Application.Images.ISshKeyGenerator, Images.SshKeygenKeyGenerator>();
+        services.AddSingleton<Application.Images.IKeyOwnershipSigner, Images.SshKeygenKeyOwnershipSigner>();
         services.AddSingleton<Application.Images.IRegistryClient, Images.OciRegistryClient>();
         services.AddOptions<SopsOptions>()
             .Bind(configuration.GetSection(SopsOptions.SectionName))

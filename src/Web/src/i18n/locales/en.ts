@@ -2148,6 +2148,7 @@ const en = {
       ImageHookRemoved: "Image hook removed",
       GitPushCredentialChanged: "Connection push token changed",
       AggregatorSigningKeyRotated: "New aggregator signing key",
+      AggregatorSigningKeyTokenSigned: "Git server key verification signed",
     },
   },
   notifications: {

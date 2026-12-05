@@ -4,12 +4,16 @@ using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using ContainerForest.Aggregator.Application.Deployments;
+using ContainerForest.Aggregator.Application.Images;
 using ContainerForest.Aggregator.Domain.Stacks;
 using ContainerForest.Cli.Api;
 using ContainerForest.Cli.Commands;
 using ContainerForest.Cli.Configuration;
 using ContainerForest.Cli.Login;
 using ContainerForest.Contracts.Agent;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace ContainerForest.Aggregator.Api.Tests;
 
@@ -289,6 +293,38 @@ public sealed class CliEndToEndTests : IDisposable
     }
 
     [Fact]
+    public async Task Verify_token_prints_only_the_signature_on_stdout_and_json_with_o_json()
+    {
+        await using var app = new AggregatorApp
+        {
+            Customize = builder => builder.ConfigureTestServices(services =>
+            {
+                services.Replace(ServiceDescriptor.Singleton<ISshKeyGenerator>(new FixedKey()));
+                services.Replace(ServiceDescriptor.Singleton<IKeyOwnershipSigner>(new FixedSignature()));
+            }),
+        };
+        var token = await CreateTokenAsync(app);
+        string[] connection = ["--url", "http://localhost", "--token", token];
+        const string challenge = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+
+        var text = await RunAsync(app, null, "", [.. connection, "system", "signing-key", "verify-token", challenge]);
+        Assert.Equal(0, text.ExitCode);
+        Assert.Equal(FixedSignature.Signature, text.Output);
+        Assert.Contains("SHA256:", text.Error, StringComparison.Ordinal);
+        Assert.Contains("every minute", text.Error, StringComparison.Ordinal);
+
+        var json = await RunAsync(app, null, "", [.. connection, "system", "signing-key", "verify-token", challenge, "-o", "json"]);
+        Assert.Equal(0, json.ExitCode);
+        var signed = JsonDocument.Parse(json.Output).RootElement;
+        Assert.Equal("gitea", signed.GetProperty("namespace").GetString());
+        Assert.Equal(FixedSignature.Signature, signed.GetProperty("signature").GetString());
+
+        var refused = await RunAsync(app, null, "", [.. connection, "system", "signing-key", "verify-token", "not-a-token"]);
+        Assert.NotEqual(0, refused.ExitCode);
+        Assert.Contains("letters and digits", refused.Error, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Repository_and_notification_rule_are_added_from_the_command_line()
     {
         await using var app = new AggregatorApp();
@@ -518,6 +554,21 @@ public sealed class CliEndToEndTests : IDisposable
         process.WaitForExit();
         Assert.True(process.ExitCode == 0, process.StandardError.ReadToEnd());
         return output;
+    }
+
+    private sealed class FixedKey : ISshKeyGenerator
+    {
+        public Task<GeneratedSshKey> GenerateAsync(string comment, CancellationToken cancellationToken) =>
+            Task.FromResult(new GeneratedSshKey(
+                "-----BEGIN OPENSSH PRIVATE KEY-----stub",
+                "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAINX3MltKY5wuuud0d6OKbOIYmZfhVtfR7HGKjMX7b8BU container-forest"));
+    }
+
+    private sealed class FixedSignature : IKeyOwnershipSigner
+    {
+        public const string Signature = "-----BEGIN SSH SIGNATURE-----\nstub\n-----END SSH SIGNATURE-----\n";
+
+        public Task<string> SignAsync(string privateKey, string token, CancellationToken cancellationToken) => Task.FromResult(Signature);
     }
 
     private Task<CliResult> RunAsync(AggregatorApp app, IBrowser? browser, string input, params string[] args) =>

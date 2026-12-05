@@ -20,6 +20,10 @@ namespace ContainerForest.Aggregator.Api.Contracts;
 //   POST   /api/image-policies/{policyId}/unpin          -> ImagePolicyResponse; Editor; automatic updates resume
 //   GET    /api/system/signing-key                       -> AggregatorSigningKeyResponse[] (newest first); administrators
 //   POST   /api/system/signing-key/rotate                -> AggregatorSigningKeyResponse; administrators; audited
+//   POST   /api/system/signing-key/verification-signature -> AggregatorSigningKeyVerificationSignatureResponse;
+//                                                           administrators; audited; body {"token"}: signs a git
+//                                                           server's key ownership token (8 to 128 letters and digits,
+//                                                           else 400) with the active key in the "gitea" namespace
 //   GET    /api/settings/image-updates                   -> ImageUpdateSettingsResponse; administrators
 //   PUT    /api/settings/image-updates                   -> ImageUpdateSettingsResponse; administrators; audited
 //
@@ -124,6 +128,14 @@ public sealed record ImageHookCallRequest(string? Image, string? Tag);
 /// <param name="PublicKey">To add to the git server's service user, so update commits show as verified.</param>
 /// <param name="RetiredAt">Null for the active key.</param>
 public sealed record AggregatorSigningKeyResponse(Guid Id, string PublicKey, string Fingerprint, DateTimeOffset CreatedAt, DateTimeOffset? RetiredAt);
+
+/// <param name="Token">The token Gitea or Forgejo shows under Settings → SSH/GPG Keys → Verify.</param>
+public sealed record SignVerificationTokenRequest(string Token);
+
+/// <param name="Fingerprint">The key that signed: the active one, as the git server must have it.</param>
+/// <param name="Namespace">The SSH signature namespace, always "gitea".</param>
+/// <param name="Signature">The armored "-----BEGIN SSH SIGNATURE-----" block to paste into the git server.</param>
+public sealed record AggregatorSigningKeyVerificationSignatureResponse(string Fingerprint, string PublicKey, string Namespace, string Signature);
 
 /// <param name="PollingIntervalMinutes">1 to 1440.</param>
 /// <param name="PollingEnabledLocked">The aggregator's environment sets the field, so it cannot be changed here.</param>

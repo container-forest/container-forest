@@ -2145,6 +2145,7 @@ const uk: Translation = {
       ImageHookRemoved: "Видалення хука образів",
       GitPushCredentialChanged: "Зміна токена запису підключення",
       AggregatorSigningKeyRotated: "Новий ключ підпису ЦА",
+      AggregatorSigningKeyTokenSigned: "Підпис перевірки ключа ЦА для git-сервера",
     },
   },
   notifications: {

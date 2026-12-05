@@ -1,8 +1,10 @@
+using System.Text.RegularExpressions;
 using ContainerForest.Aggregator.Application.Access;
 using ContainerForest.Aggregator.Application.Audit;
 using ContainerForest.Aggregator.Application.Common;
 using ContainerForest.Aggregator.Domain.Access;
 using ContainerForest.Aggregator.Domain.Audit;
+using ContainerForest.Aggregator.Domain.Common;
 using ContainerForest.Aggregator.Domain.Images;
 
 namespace ContainerForest.Aggregator.Application.Images;
@@ -11,10 +13,11 @@ namespace ContainerForest.Aggregator.Application.Images;
 /// The aggregator's own signing key for update commits (ADR-0015, item 6): created when first needed, shown to
 /// administrators so they can add it to git servers, and rotated by them. It never endorses content.
 /// </summary>
-public sealed class AggregatorSigningKeyService(
+public sealed partial class AggregatorSigningKeyService(
     CurrentActor currentActor,
     IAggregatorSigningKeyRepository keys,
     ISshKeyGenerator generator,
+    IKeyOwnershipSigner ownershipSigner,
     ISecretProtector protector,
     ImageUpdateLocks locks,
     IUnitOfWork unitOfWork,
@@ -54,6 +57,32 @@ public sealed class AggregatorSigningKeyService(
         }, cancellationToken);
     }
 
+    /// <summary>
+    /// Signs a git server's SSH key ownership token with the active key (created first when there is none), so an
+    /// administrator can mark the key verified on Gitea or Forgejo. The namespace is always <c>gitea</c>, never git's,
+    /// and only a token that looks like one is signed, so this is not a general signing oracle.
+    /// </summary>
+    /// <exception cref="DomainValidationException">The token is not 8 to 128 letters and digits.</exception>
+    public Task<VerificationSignature> SignVerificationTokenAsync(string? token, CancellationToken cancellationToken)
+    {
+        var draft = new AuditDraft(AuditAction.AggregatorSigningKeyTokenSigned, new SettingsAuditTarget("SigningKey"));
+        return audit.RunAsync(draft, async () =>
+        {
+            await currentActor.GetAdministratorAsync(cancellationToken);
+            var trimmed = token?.Trim() ?? "";
+            if (!VerificationToken().IsMatch(trimmed))
+            {
+                throw new DomainValidationException(
+                    "The verification token must be 8 to 128 letters and digits, as the git server shows it.");
+            }
+
+            var (key, privateKey) = await GetActiveAsync(cancellationToken);
+            draft.Details = key.Fingerprint;
+            var signature = await ownershipSigner.SignAsync(privateKey, trimmed, cancellationToken);
+            return new VerificationSignature(key, SshSignature.GiteaNamespace, signature);
+        }, cancellationToken);
+    }
+
     /// <summary>The active key with its private part decrypted, created first when there is none. For the update pipeline.</summary>
     /// <exception cref="ImagePolicyException">The stored key cannot be decrypted.</exception>
     public async Task<(AggregatorSigningKey Key, string PrivateKey)> GetActiveAsync(CancellationToken cancellationToken)
@@ -84,6 +113,10 @@ public sealed class AggregatorSigningKeyService(
         }
     }
 
+    // Gitea's token is 64 hex digits; letters and digits only keep the endpoint from signing arbitrary data.
+    [GeneratedRegex(@"\A[A-Za-z0-9]{8,128}\z")]
+    private static partial Regex VerificationToken();
+
     private async Task<AggregatorSigningKey> GenerateAsync(DateTimeOffset now, CancellationToken cancellationToken)
     {
         var generated = await generator.GenerateAsync(KeyComment, cancellationToken);
@@ -94,3 +127,7 @@ public sealed class AggregatorSigningKeyService(
         return key;
     }
 }
+
+/// <param name="Namespace">The SSH signature namespace, always <c>gitea</c>.</param>
+/// <param name="Signature">The armored "-----BEGIN SSH SIGNATURE-----" block to paste into the git server.</param>
+public sealed record VerificationSignature(AggregatorSigningKey Key, string Namespace, string Signature);

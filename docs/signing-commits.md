@@ -264,6 +264,18 @@ Paste the signature from `-----BEGIN SSH SIGNATURE-----` to `-----END SSH SIGNAT
 
 ⚠️ Gitea doesn't separate login and signing keys: an added signing key can also push over SSH with your permissions. That's fine for your own key, but keep it in mind for a service user's key.
 
+#### The aggregator's key
+
+Image update commits are signed with the aggregator's own key (`forest system signing-key show`), added to the service user whose write token the git connection uses. Its private part never leaves the aggregator, so the token from **Verify** is signed by the aggregator (administrators only):
+
+```bash
+forest system signing-key verify-token '<token>'
+```
+
+The signature goes to standard output alone (pipe it to `wl-copy`, `xclip -selection clipboard` or `pbcopy`), and a note with the key's fingerprint to standard error. Paste it at once: Gitea's token changes every minute or so. The aggregator signs only a token (8 to 128 letters and digits) and only in the `gitea` namespace, so the signature can't pass as a commit signature. Forgejo works the same way.
+
+**Verify** is only on the key owner's own settings page, so sign in as the service user. A Gitea **bot** account can't sign in and can't verify its key: use an ordinary user as the service user, or have a Gitea administrator mark the key verified in Gitea's database.
+
 ## 6. Check
 
 ```bash

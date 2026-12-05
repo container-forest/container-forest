@@ -67,6 +67,13 @@ public sealed partial class ForestApi
 
     public async Task<AggregatorSigningKeyResponse> RotateAggregatorSigningKeyAsync(CancellationToken cancellationToken) =>
         Required(await Api.System.SigningKey.Rotate.PostAsync(cancellationToken: cancellationToken), "signing key");
+
+    public async Task<AggregatorSigningKeyVerificationSignatureResponse> SignAggregatorSigningKeyVerificationTokenAsync(
+        string token, CancellationToken cancellationToken) =>
+        Required(
+            await Api.System.SigningKey.VerificationSignature.PostAsync(
+                new SignVerificationTokenRequest { Token = token }, cancellationToken: cancellationToken),
+            "verification signature");
 }
 
 /// <summary>Image names as the aggregator compares them, so "nginx" finds the policy for "docker.io/library/nginx".</summary>

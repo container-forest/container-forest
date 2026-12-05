@@ -120,6 +120,18 @@ public interface ICommitSigner
     Task<string> SignAsync(string privateKey, byte[] data, CancellationToken cancellationToken);
 }
 
+/// <summary>
+/// Signs a git server's SSH key ownership challenge (Gitea's and Forgejo's "Verify" token) with the aggregator's key, so
+/// the key can be marked verified there while its private part stays in the aggregator. Implemented with
+/// <c>ssh-keygen -Y sign -n gitea</c>: the namespace is fixed and is never git's, so the signature cannot pass as a
+/// commit signature.
+/// </summary>
+public interface IKeyOwnershipSigner
+{
+    /// <summary>The armored SSH signature of exactly the token's bytes in the <c>gitea</c> namespace.</summary>
+    Task<string> SignAsync(string privateKey, string token, CancellationToken cancellationToken);
+}
+
 /// <summary>A new SSH key pair. Implemented with <c>ssh-keygen -t ed25519</c>.</summary>
 public interface ISshKeyGenerator
 {

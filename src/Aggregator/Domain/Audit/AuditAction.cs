@@ -95,6 +95,7 @@ public enum AuditAction
     BackupRequested,
     GitPushCredentialChanged,
     AggregatorSigningKeyRotated,
+    AggregatorSigningKeyTokenSigned,
 }
 
 /// <summary>Groups of actions, for filtering the log.</summary>
@@ -154,7 +155,8 @@ public static class AuditActions
         AuditAction.SecretsDecrypted or AuditAction.SecretRevealed or AuditAction.SecretRevealedUnverified
             or AuditAction.SecretEdited => AuditCategory.Secrets,
         AuditAction.IdentityConfirmed or AuditAction.SettingsChanged or AuditAction.BackupRequested
-            or AuditAction.GitPushCredentialChanged or AuditAction.AggregatorSigningKeyRotated => AuditCategory.System,
+            or AuditAction.GitPushCredentialChanged or AuditAction.AggregatorSigningKeyRotated
+            or AuditAction.AggregatorSigningKeyTokenSigned => AuditCategory.System,
         _ => throw new ArgumentOutOfRangeException(nameof(action), action, "Unknown audit action."),
     };
 }

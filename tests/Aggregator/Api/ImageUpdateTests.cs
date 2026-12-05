@@ -267,8 +267,67 @@ public class ImageUpdateTests
         await HttpAssert.StatusAsync(HttpStatusCode.Forbidden, app.CreateClientAs("bob").GetAsync("/api/system/signing-key", Ct));
     }
 
-    private static (AggregatorApp App, StubRegistry Registry, StubGitWriter Writer) Create()
+    [Fact]
+    public async Task Administrator_signs_a_git_server_verification_token_with_the_active_key_in_the_gitea_namespace()
     {
+        var (app, _, _) = Create(out var ownershipSigner);
+        await using var __ = app;
+        var client = app.CreateClient();
+        const string token = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+
+        var response = await client.PostAsJsonAsync("/api/system/signing-key/verification-signature", new { token = $"  {token}\n" }, Ct);
+
+        await HttpAssert.StatusAsync(HttpStatusCode.OK, response);
+        var signed = (await response.Content.ReadFromJsonAsync<VerificationView>(AggregatorApp.Json, Ct))!;
+        var active = Assert.Single((await client.GetFromJsonAsync<KeyView[]>("/api/system/signing-key", AggregatorApp.Json, Ct))!);
+        Assert.Equal((active.PublicKey, active.Fingerprint, "gitea"), (signed.PublicKey, signed.Fingerprint, signed.Namespace));
+        Assert.Equal(StubOwnershipSigner.Signature, signed.Signature);
+        Assert.Equal((StubKeys.PrivateKey, token), Assert.Single(ownershipSigner.Calls));
+
+        var audit = await client.GetFromJsonAsync<System.Text.Json.JsonElement>("/api/audit?category=System", AggregatorApp.Json, Ct);
+        var entry = audit.GetProperty("entries").EnumerateArray().First(e => e.GetProperty("action").GetString() == "AggregatorSigningKeyTokenSigned");
+        Assert.Equal(active.Fingerprint, entry.GetProperty("details").GetString());
+        Assert.Equal("Succeeded", entry.GetProperty("outcome").GetString());
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("short")]
+    [InlineData("0123456789abcdef 0123456789abcdef")]
+    [InlineData("0123456789abcdef\n0123456789abcdef")]
+    [InlineData("tree 0123456789abcdef")]
+    [InlineData("-----BEGIN-SSH-SIGNATURE-----")]
+    public async Task Verification_signature_refuses_what_is_not_a_token(string token)
+    {
+        var (app, _, _) = Create(out var ownershipSigner);
+        await using var __ = app;
+
+        var response = await app.CreateClient().PostAsJsonAsync("/api/system/signing-key/verification-signature", new { token }, Ct);
+
+        await HttpAssert.StatusAsync(HttpStatusCode.BadRequest, response);
+        Assert.Empty(ownershipSigner.Calls);
+    }
+
+    [Fact]
+    public async Task Verification_signature_is_for_administrators_only()
+    {
+        var (app, _, _) = Create(out var ownershipSigner);
+        await using var __ = app;
+        await app.CreateUserAsync("bob", isAdmin: false);
+
+        var response = await app.CreateClientAs("bob").PostAsJsonAsync(
+            "/api/system/signing-key/verification-signature", new { token = "not a token" }, Ct);
+
+        await HttpAssert.StatusAsync(HttpStatusCode.Forbidden, response);
+        Assert.Empty(ownershipSigner.Calls);
+        Assert.Empty((await app.CreateClient().GetFromJsonAsync<KeyView[]>("/api/system/signing-key", AggregatorApp.Json, Ct))!);
+    }
+
+    private static (AggregatorApp App, StubRegistry Registry, StubGitWriter Writer) Create() => Create(out _);
+
+    private static (AggregatorApp App, StubRegistry Registry, StubGitWriter Writer) Create(out StubOwnershipSigner ownershipSigner)
+    {
+        var signer = ownershipSigner = new StubOwnershipSigner();
         var registry = new StubRegistry();
         StubGitWriter? writer = null;
         var app = new AggregatorApp
@@ -278,6 +337,7 @@ public class ImageUpdateTests
                 services.Replace(ServiceDescriptor.Singleton<IRegistryClient>(registry));
                 services.Replace(ServiceDescriptor.Singleton<ICommitSigner>(new StubSigner()));
                 services.Replace(ServiceDescriptor.Singleton<ISshKeyGenerator>(new StubKeys()));
+                services.Replace(ServiceDescriptor.Singleton<IKeyOwnershipSigner>(signer));
                 services.Replace(ServiceDescriptor.Singleton<IGitWriter>(sp => writer!));
             }),
         };
@@ -349,6 +409,8 @@ public class ImageUpdateTests
 
     private sealed record IdView(Guid Id);
 
+    private sealed record VerificationView(string Fingerprint, string PublicKey, string Namespace, string Signature);
+
     private sealed record StackView(Guid Id);
 
     private sealed record HookView(string Token);
@@ -363,7 +425,7 @@ public class ImageUpdateTests
 
     private sealed record PolicyListView(PolicyView[] Policies, UpdateView[] RecentUpdates);
 
-    private sealed record KeyView(string PublicKey, DateTimeOffset? RetiredAt);
+    private sealed record KeyView(string PublicKey, string Fingerprint, DateTimeOffset? RetiredAt);
 
     private sealed class StubRegistry : IRegistryClient
     {
@@ -382,6 +444,20 @@ public class ImageUpdateTests
     {
         public Task<string> SignAsync(string privateKey, byte[] data, CancellationToken cancellationToken) =>
             Task.FromResult("-----BEGIN SSH SIGNATURE-----\nstub\n-----END SSH SIGNATURE-----\n");
+    }
+
+    /// <summary>Records what it is asked to sign; the real ssh-keygen is tested in KeyOwnershipSignerTests.</summary>
+    private sealed class StubOwnershipSigner : IKeyOwnershipSigner
+    {
+        public const string Signature = "-----BEGIN SSH SIGNATURE-----\ntoken\n-----END SSH SIGNATURE-----\n";
+
+        public ConcurrentQueue<(string PrivateKey, string Token)> Calls { get; } = new();
+
+        public Task<string> SignAsync(string privateKey, string token, CancellationToken cancellationToken)
+        {
+            Calls.Enqueue((privateKey, token));
+            return Task.FromResult(Signature);
+        }
     }
 
     /// <summary>Hands out two real public keys in turn, so a rotation gets a key of its own.</summary>

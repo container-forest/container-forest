@@ -26,6 +26,26 @@ internal sealed class SshKeygenCommitSigner(IOptions<SignatureOptions> options) 
     }
 }
 
+/// <summary>
+/// Signs a git server's key ownership token with <c>ssh-keygen -Y sign -n gitea</c>, the same way as
+/// <see cref="SshKeygenCommitSigner"/> handles the private key. Exactly the token's bytes are signed, without a newline,
+/// as <c>echo -n '&lt;token&gt;' | ssh-keygen -Y sign</c> does.
+/// </summary>
+internal sealed class SshKeygenKeyOwnershipSigner(IOptions<SignatureOptions> options) : IKeyOwnershipSigner
+{
+    public async Task<string> SignAsync(string privateKey, string token, CancellationToken cancellationToken)
+    {
+        using var directory = PrivateDirectory.Create();
+        var keyFile = directory.Write("key", privateKey.EndsWith('\n') ? privateKey : privateKey + "\n");
+        var result = await SshKeygen.RunAsync(
+            options.Value, ["-Y", "sign", "-n", SshSignature.GiteaNamespace, "-f", keyFile], Encoding.ASCII.GetBytes(token), cancellationToken);
+        var signature = Encoding.ASCII.GetString(result.Stdout);
+        return result.ExitCode == 0 && signature.Contains("-----BEGIN SSH SIGNATURE-----", StringComparison.Ordinal)
+            ? signature.Trim() + "\n"
+            : throw new ImagePolicyException($"ssh-keygen could not sign the verification token: {result.Stderr.Split('\n', 2)[0].Trim()}");
+    }
+}
+
 /// <summary>Generates the aggregator's ed25519 key with <c>ssh-keygen -t ed25519</c>.</summary>
 internal sealed class SshKeygenKeyGenerator(IOptions<SignatureOptions> options) : ISshKeyGenerator
 {

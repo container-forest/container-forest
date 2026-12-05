@@ -10804,6 +10804,76 @@
         }
       }
     },
+    "/api/system/signing-key/verification-signature": {
+      "post": {
+        "tags": [
+          "Image updates"
+        ],
+        "operationId": "SignAggregatorSigningKeyVerificationToken",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignVerificationTokenRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AggregatorSigningKeyVerificationSignatureResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/settings/image-updates": {
       "get": {
         "tags": [
@@ -12240,6 +12310,29 @@
           }
         }
       },
+      "AggregatorSigningKeyVerificationSignatureResponse": {
+        "required": [
+          "fingerprint",
+          "publicKey",
+          "namespace",
+          "signature"
+        ],
+        "type": "object",
+        "properties": {
+          "fingerprint": {
+            "type": "string"
+          },
+          "publicKey": {
+            "type": "string"
+          },
+          "namespace": {
+            "type": "string"
+          },
+          "signature": {
+            "type": "string"
+          }
+        }
+      },
       "ApiTokenResponse": {
         "required": [
           "id",
@@ -12424,7 +12517,8 @@
           "SettingsChanged",
           "BackupRequested",
           "GitPushCredentialChanged",
-          "AggregatorSigningKeyRotated"
+          "AggregatorSigningKeyRotated",
+          "AggregatorSigningKeyTokenSigned"
         ]
       },
       "AuditCategory": {
@@ -16849,6 +16943,17 @@
           },
           "allUsersLocked": {
             "type": "boolean"
+          }
+        }
+      },
+      "SignVerificationTokenRequest": {
+        "required": [
+          "token"
+        ],
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string"
           }
         }
       },

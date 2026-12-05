@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.15.0](https://github.com/container-forest/container-forest/compare/v0.14.1...v0.15.0) (2026-12-05)
+
+
+### Features
+
+* **agent:** quick connections and a proxy for the connection to the aggregator ([b4a31b7](https://github.com/container-forest/container-forest/commit/b4a31b78cb5753537ab5db6157dee66f07266377))
+* **agent:** quick connections and a proxy for the connection to the aggregator ([3f229e1](https://github.com/container-forest/container-forest/commit/3f229e154c4232b612bfb12c91b64b630129edc3))
+
 ## [0.14.1](https://github.com/container-forest/container-forest/compare/v0.14.0...v0.14.1) (2026-12-04)
 
 

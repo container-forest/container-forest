@@ -23,6 +23,9 @@ internal sealed class FakeDockerGateway : IDockerGateway
     /// <summary>When set, a restart waits for it, as Docker waits for a slow process to stop.</summary>
     public TaskCompletionSource? StopGate { get; set; }
 
+    /// <summary>Completes when a restart has begun waiting at <see cref="StopGate"/>.</summary>
+    public TaskCompletionSource StopStarted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
     public Task<string> GetVersionAsync(CancellationToken cancellationToken) => Run("version", "29.8.0");
 
     public Task<IReadOnlyList<ContainerInfo>> ListContainersAsync(CancellationToken cancellationToken) =>
@@ -79,6 +82,7 @@ internal sealed class FakeDockerGateway : IDockerGateway
         if (StopGate is { } gate)
         {
             // A long grace period: the restart waits until the gate opens or the command is cancelled.
+            StopStarted.TrySetResult();
             await gate.Task.WaitAsync(cancellationToken);
         }
 

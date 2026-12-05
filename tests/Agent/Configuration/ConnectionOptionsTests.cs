@@ -22,6 +22,21 @@ public class ConnectionOptionsTests
     }
 
     [Theory]
+    [InlineData(0, true)]
+    [InlineData(8192, true)]
+    [InlineData(12000, true)]
+    [InlineData(8191, false)]
+    [InlineData(-1, false)]
+    public void Session_bytes_are_off_or_at_least_8_KiB_and_make_connections_quick(int bytes, bool valid)
+    {
+        var options = new ConnectionOptions { SessionBytes = bytes };
+
+        Assert.Equal(valid, options.IsValid(Https));
+        Assert.Equal(bytes > 0, options.CappedConnections);
+        Assert.Equal(bytes > 0, options.QuickConnections);
+    }
+
+    [Theory]
     [InlineData("http://proxy.example.com:3128", true)]
     [InlineData("http://proxy.example.com", true)]
     [InlineData("https://user:p%40ss@proxy.example.com:443", true)]

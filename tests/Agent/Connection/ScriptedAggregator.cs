@@ -69,6 +69,7 @@ internal sealed class ScriptedAggregator : IAsyncDisposable
                 return;
             }
 
+            call.Hello = hello.Hello;
             Calls.Enqueue(call);
             Arrivals.Writer.TryWrite(call);
             var sending = SendAsync(call, context.Response.Body, context.RequestAborted);
@@ -144,6 +145,8 @@ internal sealed class ScriptedAggregator : IAsyncDisposable
     internal sealed class ConnectCall(string connectionId)
     {
         public string ConnectionId { get; } = connectionId;
+
+        public Hello Hello { get; set; } = null!;
 
         public Channel<ControllerMessage> Outgoing { get; } = Channel.CreateUnbounded<ControllerMessage>();
 

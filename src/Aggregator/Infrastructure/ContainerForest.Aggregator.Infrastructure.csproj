@@ -29,6 +29,7 @@
       Api gets the generated types through this project.
     -->
     <Protobuf Include="..\..\Contracts\agent\agent.proto" ProtoRoot="..\..\Contracts" GrpcServices="Both" Link="Contracts\agent.proto" />
+    <Compile Include="..\..\Contracts\agent\MessageFragments.cs" Link="Contracts\MessageFragments.cs" />
     <Protobuf Include="..\..\Contracts\bot\bot.proto" ProtoRoot="..\..\Contracts" GrpcServices="Both" Link="Contracts\bot.proto" />
   </ItemGroup>
 

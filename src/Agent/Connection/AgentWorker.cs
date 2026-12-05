@@ -1,6 +1,7 @@
 using ContainerForest.Agent.Commands;
 using ContainerForest.Agent.Configuration;
 using ContainerForest.Agent.Enrollment;
+using ContainerForest.Agent.Metrics;
 using ContainerForest.Agent.Terminals;
 using ContainerForest.Contracts.Agent;
 using Grpc.Core;
@@ -21,6 +22,8 @@ public sealed class AgentWorker(
     AgentChannelFactory channels,
     CommandDispatcher dispatcher,
     TerminalConnector terminals,
+    ContainerEventForwarder containerEvents,
+    MetricsForwarder metrics,
     IOptions<AgentOptions> options,
     IHostApplicationLifetime lifetime,
     TimeProvider time,
@@ -43,7 +46,13 @@ public sealed class AgentWorker(
             logger.LogInformation("Connecting to the aggregator through the proxy {Proxy}", AgentChannelFactory.Describe(proxy));
         }
 
-        if (connection.QuickConnections)
+        if (connection.CappedConnections)
+        {
+            logger.LogInformation(
+                "Capped connections: a new session on a fresh connection before one carries {Bytes} bytes", connection.SessionBytes);
+        }
+
+        if (connection.SessionLifetime > TimeSpan.Zero)
         {
             logger.LogInformation(
                 "Quick connections: a new session on a fresh connection every {Lifetime:0} s", connection.SessionLifetime.TotalSeconds);
@@ -63,7 +72,7 @@ public sealed class AgentWorker(
                 }
             }
 
-            await KeepRotatingAsync(credentials, connection.SessionLifetime, stoppingToken);
+            await KeepRotatingAsync(credentials, connection, stoppingToken);
         }
         catch (FatalAgentException ex)
         {
@@ -112,19 +121,26 @@ public sealed class AgentWorker(
     }
 
     /// <summary>
-    /// Quick connections: each session on its own channel. After <paramref name="sessionLifetime"/>, once nothing runs on
-    /// it, the next session connects and only then is the old one retired; the aggregator moves the environment to the
-    /// newest session without recording a disconnect.
+    /// Quick connections: each session on its own channel. After the session's lifetime or, with capped connections,
+    /// once its connection's budget is used, the next session connects and only then is the old one retired; the
+    /// aggregator moves the environment to the newest session without recording a disconnect. Without a link the old
+    /// session is retired once nothing runs on it; with one (ADR-0023) at once, gracefully, while commands carry on.
     /// </summary>
-    private async Task KeepRotatingAsync(AgentCredentials credentials, TimeSpan sessionLifetime, CancellationToken stoppingToken)
+    private async Task KeepRotatingAsync(AgentCredentials credentials, ConnectionOptions connection, CancellationToken stoppingToken)
     {
+        using var linkLifetime = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
+        var link = connection.CappedConnections ? new AgentLink(connection.SessionBytes, linkLifetime.Token, logger) : null;
+        var background = link is null
+            ? []
+            : new List<Task> { containerEvents.RunAsync(link, linkLifetime.Token), metrics.RunAsync(link, linkLifetime.Token) };
+        var retiring = new List<Task>();
         RotatingSession? previous = null;
         RotatingSession? current = null;
         try
         {
             while (true)
             {
-                current = StartSession(credentials, rotation: previous is not null, stoppingToken);
+                current = StartSession(credentials, rotation: previous is not null, link, stoppingToken);
                 if (await Task.WhenAny(current.Connected, current.Run) != current.Connected)
                 {
                     // It never connected. A previous session keeps serving meanwhile and is replaced on the next attempt.
@@ -137,11 +153,21 @@ public sealed class AgentWorker(
 
                 if (previous is not null)
                 {
-                    await previous.DisposeAsync();
+                    if (link is null)
+                    {
+                        await previous.DisposeAsync();
+                    }
+                    else
+                    {
+                        // A graceful end takes a round trip: the new session works meanwhile.
+                        retiring.RemoveAll(t => t.IsCompleted);
+                        retiring.Add(previous.DisposeAsync().AsTask());
+                    }
+
                     previous = null;
                 }
 
-                if (await WaitForRotationAsync(current, sessionLifetime, stoppingToken))
+                if (await WaitForRotationAsync(current, connection.SessionLifetime, stoppingToken))
                 {
                     previous = current;
                     current = null;
@@ -153,6 +179,7 @@ public sealed class AgentWorker(
                 var lived = current.Age;
                 await current.DisposeAsync();
                 current = null;
+                link?.Lost();
                 await WaitBeforeReconnectAsync(lived, stoppingToken);
             }
         }
@@ -167,41 +194,74 @@ public sealed class AgentWorker(
             {
                 await previous.DisposeAsync();
             }
+
+            await Task.WhenAll(retiring);
+            await linkLifetime.CancelAsync();
+            await Task.WhenAll(background);
+            if (link is not null)
+            {
+                await link.DrainAsync();
+            }
         }
     }
 
-    private RotatingSession StartSession(AgentCredentials credentials, bool rotation, CancellationToken stoppingToken)
+    private RotatingSession StartSession(AgentCredentials credentials, bool rotation, AgentLink? link, CancellationToken stoppingToken)
     {
-        var channel = channels.Create();
+        var meter = link is null ? null : new ConnectionMeter();
+        var budget = link is null ? null : link.CreateBudget(meter!);
+        var channel = channels.Create(meter);
         var retire = new CancellationTokenSource();
         var control = new SessionControl(
-            retire.Token, new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously), rotation);
+            retire.Token, new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously), rotation)
+        {
+            Link = link,
+            Budget = budget,
+        };
         var run = runner.RunAsync(new AgentGateway.AgentGatewayClient(channel), credentials, control, stoppingToken);
-        return new RotatingSession(channel, retire, control.Connected.Task, run, time);
+        return new RotatingSession(channel, retire, control.Connected.Task, run, budget, time);
     }
 
-    /// <summary>True when the session reached its lifetime with nothing running on it; false when it ended first.</summary>
+    /// <summary>
+    /// True when the session should make way for the next: its lifetime is over and nothing runs on it, or, with a
+    /// budget, its connection has nothing left. False when it ended first.
+    /// </summary>
     private async Task<bool> WaitForRotationAsync(RotatingSession session, TimeSpan sessionLifetime, CancellationToken stoppingToken)
     {
-        var wait = sessionLifetime;
-        while (true)
+        using var timer = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
+        var due = sessionLifetime > TimeSpan.Zero ? Task.Delay(sessionLifetime, time, timer.Token) : Task.Delay(Timeout.Infinite, timer.Token);
+        try
         {
-            using var timer = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
-            var due = Task.Delay(wait, time, timer.Token);
-            if (await Task.WhenAny(session.Run, due) == session.Run)
+            while (true)
             {
-                await timer.CancelAsync();
-                return false;
-            }
+                var recheck = Task.Delay(BusyRecheck, time, timer.Token);
+                Task[] waits = session.Budget is { } spent ? [session.Run, due, recheck, spent.RotationRequested] : [session.Run, due, recheck];
+                if (await Task.WhenAny(waits) == session.Run)
+                {
+                    return false;
+                }
 
-            await due;
-            // A deployment or a terminal would be cut off with the session: wait for it, and hope the network holds.
-            if (dispatcher.RunningCount == 0 && terminals.OpenCalls == 0)
-            {
-                return true;
-            }
+                if (session.Budget is { } budget)
+                {
+                    // Pings and heartbeats use the connection too, when nothing else is written.
+                    budget.Check();
+                    if (budget.IsSpent || due.IsCompleted)
+                    {
+                        return true;
+                    }
 
-            wait = BusyRecheck;
+                    continue;
+                }
+
+                // A deployment or a terminal would be cut off with the session: wait for it, and hope the network holds.
+                if (due.IsCompleted && dispatcher.RunningCount == 0 && terminals.OpenCalls == 0)
+                {
+                    return true;
+                }
+            }
+        }
+        finally
+        {
+            await timer.CancelAsync();
         }
     }
 
@@ -239,9 +299,12 @@ public sealed class AgentWorker(
 
     /// <summary>One quick-connection session with the channel only it uses.</summary>
     private sealed class RotatingSession(
-        GrpcChannel channel, CancellationTokenSource retire, Task connected, Task run, TimeProvider time) : IAsyncDisposable
+        GrpcChannel channel, CancellationTokenSource retire, Task connected, Task run, SessionBudget? budget, TimeProvider time)
+        : IAsyncDisposable
     {
         private readonly long started = time.GetTimestamp();
+
+        public SessionBudget? Budget => budget;
 
         public Task Connected => connected;
 

@@ -62,6 +62,9 @@ message ControllerMessage {
     ControlUnmanagedStack control_unmanaged_stack = 21;
     RemoveContainer       remove_container        = 22;
     OpenTerminal          open_terminal           = 23;
+    // Capped connections (ADR-0023); sent only to an agent whose Hello has downstream_budget_bytes.
+    Fragment              fragment                = 24;
+    SessionFull           session_full            = 25;
   }
 }
 
@@ -75,6 +78,8 @@ message AgentMessage {
     CommandProgress progress        = 5;
     LogBatch        log_batch       = 6;
     MetricsSample   metrics         = 7;
+    // Capped connections (ADR-0023): sent only by an agent whose Hello has downstream_budget_bytes.
+    Fragment        fragment        = 8;
   }
 }
 
@@ -90,7 +95,31 @@ message Hello {
   int32 metrics_interval_seconds = 6;
   // Which terminals (ADR-0022) the agent opens; TERMINAL_SUPPORT_UNSPECIFIED from agents without terminals.
   TerminalSupport terminal_support = 7;
+  // The agent process's link (ADR-0023): random, the same for all its sessions until it restarts. A session with the
+  // same link_id as the environment's current one takes it over: requests waiting for results carry on in the new
+  // session instead of failing, and the old session keeps delivering what is still in flight until the agent ends it.
+  // Empty from agents without it: then a new session closes the old one, as before.
+  string link_id = 8;
+  // Capped connections (ADR-0023): how many bytes of messages the aggregator may write on this session. Past that it
+  // sends SessionFull and writes nothing more there; what follows waits for the agent's next session of the same link.
+  // Messages larger than a fragment travel as Fragment in both directions. 0 = no budget, no fragments.
+  uint32 downstream_budget_bytes = 9;
 }
+
+// A piece of one AgentMessage or ControllerMessage, serialized, for capped connections (ADR-0023): some networks
+// freeze a TCP connection after a few KB, so no message may need more than a part of one. message_id is unique per
+// sender and link; the pieces of a message come in order (index 0, 1, ...), possibly over several sessions of the
+// same link, and the last has last = true. The receiver parses the joined bytes and handles the message as if it had
+// come whole.
+message Fragment {
+  uint64 message_id = 1;
+  uint32 index = 2;
+  bool last = 3;
+  bytes data = 4;
+}
+
+// The aggregator has used this session's downstream_budget_bytes: the agent should open its next session now.
+message SessionFull {}
 
 enum TerminalSupport {
   TERMINAL_SUPPORT_UNSPECIFIED = 0;

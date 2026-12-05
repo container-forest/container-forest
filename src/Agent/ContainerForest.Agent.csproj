@@ -11,6 +11,7 @@
 
   <ItemGroup>
     <Protobuf Include="..\Contracts\agent\agent.proto" ProtoRoot="..\Contracts" GrpcServices="Client" Link="Contracts\agent.proto" />
+    <Compile Include="..\Contracts\agent\MessageFragments.cs" Link="Contracts\MessageFragments.cs" />
   </ItemGroup>
 
 </Project>

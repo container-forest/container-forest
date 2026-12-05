@@ -132,6 +132,9 @@ public sealed class ConnectionOptions
     /// <summary>The shortest <see cref="SessionLifetime"/>: each session costs a Hello and a database write on the aggregator.</summary>
     public static readonly TimeSpan MinSessionLifetime = TimeSpan.FromSeconds(10);
 
+    /// <summary>The smallest <see cref="SessionBytes"/>: a TLS handshake alone takes about 5 KB of it.</summary>
+    public const int MinSessionBytes = 8192;
+
     private static readonly string[] ProxySchemes = ["http", "https", "socks4", "socks4a", "socks5"];
 
     /// <summary>
@@ -143,16 +146,29 @@ public sealed class ConnectionOptions
     public TimeSpan SessionLifetime { get; set; } = TimeSpan.Zero;
 
     /// <summary>
+    /// Capped connections (ADR-0023), for networks that freeze a TCP connection once a few KB have gone through it; zero
+    /// (the default) turns them off. The agent counts every byte on the wire, TLS included, and moves to a new session
+    /// on a fresh connection before one has carried this many in both directions together. Commands, results and
+    /// output carry on over the sessions; messages larger than 2 KB travel in pieces. Needs an aggregator that knows
+    /// capped connections. Set it well below the network's limit, e.g. 12000 for a 16 KB one. At least 8192. Works
+    /// with <see cref="SessionLifetime"/> too: a session then ends at whichever comes first.
+    /// </summary>
+    public int SessionBytes { get; set; }
+
+    /// <summary>
     /// Proxy for every call to the aggregator: http://, https://, socks4://, socks4a:// or socks5://host:port, with an
     /// optional percent-encoded user:password@. Not set: the system proxy (HTTPS_PROXY and the like) applies, as before.
     /// An HTTP(S) proxy needs an https:// controller URL: it tunnels TLS with CONNECT but can't forward cleartext gRPC (h2c).
     /// </summary>
     public Uri? Proxy { get; set; }
 
-    public bool QuickConnections => SessionLifetime > TimeSpan.Zero;
+    public bool QuickConnections => SessionLifetime > TimeSpan.Zero || CappedConnections;
+
+    public bool CappedConnections => SessionBytes > 0;
 
     public bool IsValid(Uri? controllerUrl) =>
         (SessionLifetime == TimeSpan.Zero || SessionLifetime >= MinSessionLifetime)
+        && (SessionBytes == 0 || SessionBytes >= MinSessionBytes)
         && (Proxy is null || IsValidProxy(Proxy, controllerUrl));
 
     private static bool IsValidProxy(Uri proxy, Uri? controllerUrl) =>

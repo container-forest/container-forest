@@ -27,6 +27,8 @@ public sealed class AgentGatewayService(
     public const string AgentIdHeader = "x-agent-id";
     public const string AgentSecretHeader = "x-agent-secret";
 
+    private const string AgentClosedTheStream = "agent closed the stream";
+
     public override async Task<EnrollResponse> Enroll(EnrollRequest request, ServerCallContext context)
     {
         await using var scope = scopeFactory.CreateAsyncScope();
@@ -68,6 +70,8 @@ public sealed class AgentGatewayService(
                 TerminalSupport.WatchOnly => AgentTerminalSupport.WatchOnly,
                 _ => AgentTerminalSupport.None,
             },
+            LinkId = hello.LinkId,
+            DownstreamBudgetBytes = (int)Math.Min(hello.DownstreamBudgetBytes, int.MaxValue),
         };
         registry.Open(session);
         metrics.SetSource(environmentId, MetricsMapper.ToSource(hello.MetricsSource), hello.MetricsIntervalSeconds);
@@ -85,6 +89,11 @@ public sealed class AgentGatewayService(
         try
         {
             reason = await ReceiveAsync(requestStream, session, callAborted);
+            if (reason == AgentClosedTheStream && !session.IsHandedOver)
+            {
+                // A capped agent ends its old session once Hello is out on the new one (ADR-0023).
+                await session.WaitForHandOverAsync(options.Value.HelloTimeout);
+            }
         }
         finally
         {
@@ -185,7 +194,7 @@ public sealed class AgentGatewayService(
                 Dispatch(session, requestStream.Current);
             }
 
-            return "agent closed the stream";
+            return AgentClosedTheStream;
         }
         catch (Exception ex) when (ex is OperationCanceledException or IOException)
         {
@@ -209,6 +218,30 @@ public sealed class AgentGatewayService(
                 session.ReportLogs(message.LogBatch);
                 break;
             case AgentMessage.BodyOneofCase.Heartbeat:
+                break;
+            case AgentMessage.BodyOneofCase.Fragment:
+                AgentMessage? whole;
+                try
+                {
+                    whole = session.Link.Incoming.Add(message.Fragment);
+                }
+                catch (InvalidDataException ex)
+                {
+                    logger.LogWarning("Dropping a fragmented message from environment {EnvironmentId}: {Reason}", session.EnvironmentId, ex.Message);
+                    break;
+                }
+
+                if (whole is not null)
+                {
+                    if (whole.BodyCase is AgentMessage.BodyOneofCase.Fragment or AgentMessage.BodyOneofCase.Hello)
+                    {
+                        logger.LogWarning("Environment {EnvironmentId} sent a {MessageType} in fragments; ignoring it", session.EnvironmentId, whole.BodyCase);
+                        break;
+                    }
+
+                    Dispatch(session, whole);
+                }
+
                 break;
             case AgentMessage.BodyOneofCase.Hello:
                 logger.LogWarning("Environment {EnvironmentId} sent a second Hello; ignoring it", session.EnvironmentId);

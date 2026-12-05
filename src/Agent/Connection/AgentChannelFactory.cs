@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Sockets;
 using ContainerForest.Agent.Configuration;
 using Grpc.Net.Client;
 using Microsoft.Extensions.Options;
@@ -11,10 +12,11 @@ namespace ContainerForest.Agent.Connection;
 /// </summary>
 public sealed class AgentChannelFactory(IOptions<AgentOptions> options)
 {
-    public GrpcChannel Create() => GrpcChannel.ForAddress(
-        options.Value.ControllerUrl!, new GrpcChannelOptions { HttpHandler = CreateHandler(options.Value.Connection) });
+    /// <param name="meter">Counts the bytes of the channel's connections (capped connections), or null.</param>
+    public GrpcChannel Create(ConnectionMeter? meter = null) => GrpcChannel.ForAddress(
+        options.Value.ControllerUrl!, new GrpcChannelOptions { HttpHandler = CreateHandler(options.Value.Connection, meter) });
 
-    public static SocketsHttpHandler CreateHandler(ConnectionOptions connection)
+    public static SocketsHttpHandler CreateHandler(ConnectionOptions connection, ConnectionMeter? meter = null)
     {
         var handler = new SocketsHttpHandler
         {
@@ -30,6 +32,26 @@ public sealed class AgentChannelFactory(IOptions<AgentOptions> options)
         {
             handler.UseProxy = true;
             handler.Proxy = CreateProxy(proxy);
+        }
+
+        if (meter is not null)
+        {
+            // Also used for the connection to a proxy. TLS sessions are resumed by .NET without help, which keeps the
+            // handshake of each new connection small.
+            handler.ConnectCallback = async (context, cancellationToken) =>
+            {
+                var socket = new Socket(SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
+                try
+                {
+                    await socket.ConnectAsync(context.DnsEndPoint, cancellationToken);
+                    return new CountingStream(new NetworkStream(socket, ownsSocket: true), meter);
+                }
+                catch
+                {
+                    socket.Dispose();
+                    throw;
+                }
+            };
         }
 
         return handler;

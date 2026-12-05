@@ -10,15 +10,33 @@ public sealed class AgentRegistry(ILogger<AgentRegistry> logger)
 {
     private readonly ConcurrentDictionary<EnvironmentId, AgentSession> sessions = new();
 
-    /// <summary>Registers a new session. An existing session of the same agent is closed: the newest connection wins.</summary>
+    /// <summary>
+    /// Registers a new session; the newest connection wins. An existing session of the same link (ADR-0023) is handed
+    /// over to the new one, any other existing session of the agent is closed.
+    /// </summary>
     public void Open(AgentSession session)
     {
         while (true)
         {
             if (sessions.TryGetValue(session.EnvironmentId, out var existing))
             {
+                var sameLink = session.LinkId.Length > 0 && existing.LinkId == session.LinkId;
+                if (sameLink)
+                {
+                    // Before the swap, so nothing reaches the new session without the link's requests.
+                    session.TakeOver(existing);
+                }
+
                 if (sessions.TryUpdate(session.EnvironmentId, session, existing))
                 {
+                    if (sameLink)
+                    {
+                        logger.LogDebug(
+                            "Environment {EnvironmentId} moved from session {PreviousSessionId} to {SessionId} of the same link",
+                            session.EnvironmentId, existing.SessionId, session.SessionId);
+                        return;
+                    }
+
                     logger.LogWarning(
                         "Environment {EnvironmentId} connected again; closing the previous session {SessionId}",
                         session.EnvironmentId, existing.SessionId);

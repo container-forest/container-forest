@@ -27,6 +27,8 @@ services:
       # CF_AGENT__EXEC__ENABLED: "false"
       # A network that stalls long-lived connections: a new connection to the aggregator every 20 s (at least 10 s).
       # CF_AGENT__CONNECTION__SESSIONLIFETIME: "00:00:20"
+      # A network that freezes a connection after a few KB (ADR-0023): keep each connection below this many bytes.
+      # CF_AGENT__CONNECTION__SESSIONBYTES: "12000"
       # Reach the aggregator through a proxy: http(s)://[user:password@]host:port or socks5://host:port.
       # CF_AGENT__CONNECTION__PROXY: http://proxy.example.com:3128
     # The same paths on the host and in the container: compose runs through the host's daemon,

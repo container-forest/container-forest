@@ -18,7 +18,7 @@ public sealed partial class MetricsForwarder(
     private Task<DockerDiskUsage?>? pendingDiskUsage;
 
     /// <summary>Returns when the session ends.</summary>
-    public async Task RunAsync(AgentStreamWriter writer, CancellationToken session)
+    public async Task RunAsync(IAgentMessageWriter writer, CancellationToken session)
     {
         if (collector.Source is MetricsSource.Disabled or MetricsSource.Unspecified)
         {

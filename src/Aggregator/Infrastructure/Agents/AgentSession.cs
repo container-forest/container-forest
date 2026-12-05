@@ -10,20 +10,34 @@ namespace ContainerForest.Aggregator.Infrastructure.Agents;
 /// <summary>
 /// One live Connect call of an agent. Adds request/response on top of the bidirectional stream:
 /// each command gets a request_id, and the matching CommandResult completes the waiting caller.
+/// With capped connections (ADR-0023) the waiting requests belong to the session's <see cref="AgentLink"/>, and a
+/// session the agent replaces hands its writes over to its successor.
 /// </summary>
 public sealed class AgentSession
 {
     /// <summary>How long sending a CancelRequest may wait for the stream; the caller has already given up.</summary>
     public static readonly TimeSpan CancelWriteTimeout = TimeSpan.FromSeconds(5);
 
+    /// <summary>How long a write waits for the agent's next session after this one has used its budget.</summary>
+    public static readonly TimeSpan SuccessorTimeout = TimeSpan.FromSeconds(30);
+
+    /// <summary>The most data in one fragment; a fourth of a smaller budget, so a session always carries a few.</summary>
+    public const int MaxFragmentBytes = 2048;
+
+    /// <summary>What gRPC, HTTP/2 and TLS add to each message on the wire, counted against the budget.</summary>
+    public const int MessageOverheadBytes = 40;
+
     private readonly IAsyncStreamWriter<ControllerMessage> writer;
     private readonly ILogger logger;
 
     // gRPC forbids concurrent writes to one stream.
     private readonly SemaphoreSlim writeLock = new(1, 1);
-    private readonly ConcurrentDictionary<string, PendingRequest> pending = new();
     private readonly CancellationTokenSource closed = new();
+    private readonly TaskCompletionSource<AgentSession> successor = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private int closing;
+    private int handedOver;
+    private long bytesWritten;
+    private bool full;
 
     public AgentSession(
         EnvironmentId environmentId, IAsyncStreamWriter<ControllerMessage> writer, DateTimeOffset connectedAt, ILogger logger)
@@ -44,12 +58,26 @@ public sealed class AgentSession
     /// <summary>Which terminals the agent opens, from its hello (ADR-0022).</summary>
     public AgentTerminalSupport TerminalSupport { get; init; }
 
+    /// <summary>The link from the agent's hello; empty from an agent without links.</summary>
+    public string LinkId { get; init; } = "";
+
+    /// <summary>Bytes of messages this session may carry to the agent (ADR-0023); 0 = no budget and no fragments.</summary>
+    public int DownstreamBudgetBytes { get; init; }
+
+    /// <summary>Shared with the sessions this one replaces or is replaced by, see <see cref="TakeOver"/>.</summary>
+    public AgentLink Link { get; private set; } = new("");
+
+    /// <summary>A newer session of the same link took over; this one still delivers what the agent sends on it.</summary>
+    public bool IsHandedOver => Volatile.Read(ref handedOver) != 0;
+
+    private ConcurrentDictionary<string, AgentLink.PendingRequest> pending => Link.Pending;
+
     public DateTimeOffset LastMessageAt { get; private set; }
 
     /// <summary>Cancelled when the session is closed, e.g. replaced by a newer connection of the same agent.</summary>
     public CancellationToken Closed => closed.Token;
 
-    public bool IsClosed => Volatile.Read(ref closing) != 0;
+    public bool IsClosed => Volatile.Read(ref closing) != 0 || IsHandedOver;
 
     public int PendingCount => pending.Count;
 
@@ -73,13 +101,13 @@ public sealed class AgentSession
         command.RequestId = requestId;
 
         var completion = new TaskCompletionSource<CommandResult>(TaskCreationOptions.RunContinuationsAsynchronously);
-        pending[requestId] = new PendingRequest(completion, onProgress, onLogs);
+        pending[requestId] = new AgentLink.PendingRequest(completion, onProgress, onLogs);
         var sent = false;
         try
         {
             // Checked after registering: Close marks the session closed before it fails pending requests,
-            // so a request registered after that sweep is caught here.
-            if (IsClosed)
+            // so a request registered after that sweep is caught here. A handed-over session passes it on.
+            if (Volatile.Read(ref closing) != 0 && !IsHandedOver)
             {
                 throw new AgentDisconnectedException(EnvironmentId);
             }
@@ -104,7 +132,157 @@ public sealed class AgentSession
         }
     }
 
+    /// <summary>
+    /// Writes a message to the agent. With a budget it may travel in fragments and over the link's next sessions;
+    /// a session that was handed over passes the message on to its successor.
+    /// </summary>
     public async Task WriteAsync(ControllerMessage message, CancellationToken cancellationToken)
+    {
+        if (DownstreamBudgetBytes <= 0 && !IsHandedOver)
+        {
+            await WriteWholeAsync(message, cancellationToken);
+            return;
+        }
+
+        var pieces = Link.Outgoing.Split(message, FragmentBytes);
+        if (pieces is null)
+        {
+            await WriteBudgetedAsync(message, cancellationToken);
+            return;
+        }
+
+        foreach (var piece in pieces)
+        {
+            await WriteBudgetedAsync(new ControllerMessage { Fragment = piece }, cancellationToken);
+        }
+    }
+
+    private int FragmentBytes => Math.Clamp(DownstreamBudgetBytes / 4, 256, MaxFragmentBytes);
+
+    private async Task WriteBudgetedAsync(ControllerMessage message, CancellationToken cancellationToken)
+    {
+        var target = this;
+        while (true)
+        {
+            if (await target.TryWriteWithinBudgetAsync(message, cancellationToken))
+            {
+                return;
+            }
+
+            target = await target.WaitForSuccessorAsync(cancellationToken);
+        }
+    }
+
+    /// <summary>False when the message must go to the successor: this session is handed over or has used its budget.</summary>
+    private async Task<bool> TryWriteWithinBudgetAsync(ControllerMessage message, CancellationToken cancellationToken)
+    {
+        if (IsHandedOver)
+        {
+            return false;
+        }
+
+        if (DownstreamBudgetBytes <= 0)
+        {
+            // A session of the link that has no budget (the agent's setting changed): it takes everything.
+            await WriteWholeAsync(message, cancellationToken);
+            return true;
+        }
+
+        var size = message.CalculateSize() + MessageOverheadBytes;
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, closed.Token);
+        try
+        {
+            await writeLock.WaitAsync(linked.Token);
+        }
+        catch (OperationCanceledException) when (IsClosed && !cancellationToken.IsCancellationRequested)
+        {
+            return IsHandedOver ? false : throw new AgentDisconnectedException(EnvironmentId);
+        }
+
+        try
+        {
+            if (full || (bytesWritten > 0 && bytesWritten + size > DownstreamBudgetBytes))
+            {
+                if (!full)
+                {
+                    full = true;
+                    logger.LogDebug(
+                        "Session {SessionId} of environment {EnvironmentId} has used its budget of {Budget} bytes",
+                        SessionId, EnvironmentId, DownstreamBudgetBytes);
+                    await writer.WriteAsync(new ControllerMessage { SessionFull = new SessionFull() }, linked.Token);
+                }
+
+                return false;
+            }
+
+            await writer.WriteAsync(message, linked.Token);
+            bytesWritten += size;
+            return true;
+        }
+        catch (Exception ex) when (IsClosed && !cancellationToken.IsCancellationRequested && ex is not AgentException)
+        {
+            return IsHandedOver ? false : throw new AgentDisconnectedException(EnvironmentId);
+        }
+        finally
+        {
+            writeLock.Release();
+        }
+    }
+
+    private async Task<AgentSession> WaitForSuccessorAsync(CancellationToken cancellationToken)
+    {
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, closed.Token);
+        try
+        {
+            return await successor.Task.WaitAsync(SuccessorTimeout, linked.Token);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            // Closed without a successor; a handover completes the task before it cancels anything.
+            return successor.Task.IsCompletedSuccessfully ? successor.Task.Result : throw new AgentDisconnectedException(EnvironmentId);
+        }
+        catch (TimeoutException)
+        {
+            Close($"no new connection within {SuccessorTimeout.TotalSeconds:0} s of a full one");
+            throw new AgentDisconnectedException(EnvironmentId);
+        }
+    }
+
+    /// <summary>
+    /// Makes this new session of the link continue <paramref name="previous"/>: it gets the requests waiting for results
+    /// and the fragments in flight, and <paramref name="previous"/> passes on what is still written to it. Call before
+    /// this session is registered or reads anything.
+    /// </summary>
+    public void TakeOver(AgentSession previous)
+    {
+        Link = previous.Link;
+        Interlocked.Exchange(ref previous.handedOver, 1);
+        previous.successor.TrySetResult(this);
+    }
+
+    /// <summary>
+    /// Whether a newer session of the link takes over within <paramref name="timeout"/>. A capped agent ends its old
+    /// session right after Hello on the new one, which the aggregator may not have registered yet.
+    /// </summary>
+    public async Task<bool> WaitForHandOverAsync(TimeSpan timeout)
+    {
+        if (LinkId.Length == 0)
+        {
+            return false;
+        }
+
+        try
+        {
+            await successor.Task.WaitAsync(timeout);
+            return true;
+        }
+        catch (Exception ex) when (ex is TimeoutException or OperationCanceledException)
+        {
+            return false;
+        }
+    }
+
+    private async Task WriteWholeAsync(ControllerMessage message, CancellationToken cancellationToken)
     {
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, closed.Token);
         try
@@ -173,7 +351,10 @@ public sealed class AgentSession
         }
     }
 
-    /// <summary>Closes the session: every waiting request fails with <see cref="AgentDisconnectedException"/>.</summary>
+    /// <summary>
+    /// Closes the session: every waiting request fails with <see cref="AgentDisconnectedException"/>, unless the session
+    /// was handed over, and then they wait on in its successor.
+    /// </summary>
     public void Close(string reason)
     {
         if (Interlocked.Exchange(ref closing, 1) != 0)
@@ -181,9 +362,18 @@ public sealed class AgentSession
             return;
         }
 
+        if (IsHandedOver)
+        {
+            logger.LogDebug(
+                "Agent session {SessionId} of environment {EnvironmentId} ended after its handover: {Reason}", SessionId, EnvironmentId, reason);
+            closed.Cancel();
+            return;
+        }
+
         logger.LogInformation(
             "Agent session {SessionId} of environment {EnvironmentId} closed: {Reason}", SessionId, EnvironmentId, reason);
         closed.Cancel();
+        successor.TrySetCanceled();
 
         foreach (var (requestId, request) in pending)
         {
@@ -200,7 +390,7 @@ public sealed class AgentSession
     /// </summary>
     private async Task CancelOnAgentAsync(string requestId)
     {
-        if (IsClosed)
+        if (Volatile.Read(ref closing) != 0 && !IsHandedOver)
         {
             return;
         }
@@ -223,7 +413,4 @@ public sealed class AgentSession
             logger.LogDebug("Could not cancel request {RequestId} on environment {EnvironmentId}: {Reason}", requestId, EnvironmentId, ex.Message);
         }
     }
-
-    private sealed record PendingRequest(
-        TaskCompletionSource<CommandResult> Completion, Action<string>? OnProgress, Action<LogBatch>? OnLogs);
 }

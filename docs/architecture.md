@@ -317,6 +317,7 @@ The two ways can be mixed: a clone without `forest git setup` sees encrypted fil
 - **A deployment fails** → the previous stack files are kept in `/opt/container-forest/stacks/<stack>.prev`. To go back, roll the stack back to a commit it deployed before (ADR-0018): the deployment history, `forest stack rollback`. The stack directory isn't replaced: only the bundle's files are updated, and container data in it stays (ADR-0004).
 - **The aggregator's data is lost** → restore from a backup ([procedure](design/backup.md#restoring)). System-wide rules get a *Backup failed* event for a failed backup, and after a failure it's retried every hour.
 - **The aggregator is unreachable** → containers on the hosts keep running. Agents reconnect with exponential backoff.
+- **The host's network stalls or caps connections** → quick connections replace the session on a fresh TCP connection every `Agent:Connection:SessionLifetime`; capped connections (ADR-0023) keep each connection below `Agent:Connection:SessionBytes`, carry commands over the changing sessions of one link and split large messages.
 
 ## Out of scope
 

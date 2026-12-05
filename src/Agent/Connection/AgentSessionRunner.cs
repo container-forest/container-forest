@@ -45,34 +45,59 @@ public sealed class AgentSessionRunner(
     {
         // Prepared before connecting: the aggregator waits for Hello only a few seconds.
         var hello = await CreateHelloAsync(stoppingToken);
+        var link = control?.Link;
+        var budget = control?.Budget;
+        if (link is not null && budget is not null)
+        {
+            hello.LinkId = link.Id;
+            hello.DownstreamBudgetBytes = (uint)budget.DownstreamBudgetBytes;
+        }
+        else
+        {
+            link = null;
+        }
 
         using var call = gateway.Connect(
             new Metadata { { AgentIdHeader, credentials.AgentId }, { AgentSecretHeader, credentials.AgentSecret } },
             cancellationToken: stoppingToken);
         using var writer = new AgentStreamWriter(call.RequestStream);
         using var session = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
-        using var retirement = control?.Retire.Register(static s => ((CancellationTokenSource)s!).Cancel(), session);
+        using var heartbeatStop = CancellationTokenSource.CreateLinkedTokenSource(session.Token);
+        // A capped session ends gracefully, so nothing written on it is lost: no more writes, the agent's side of the
+        // call is closed and the aggregator ends the call once it has read everything. Others end at once.
+        using var retirement = control?.Retire.Register(
+            link is null ? static s => ((CancellationTokenSource)s!).Cancel() : _ => _ = RetireGracefullyAsync(writer, heartbeatStop, session),
+            session);
 
         // Terminal calls opened during this session end with it.
         using var terminalRegistration = terminals.Register(gateway, credentials, session.Token);
 
         await writer.WriteAsync(new AgentMessage { Hello = hello }, session.Token);
+        using var attachment = link?.Attach(writer, budget!);
         control?.Connected.TrySetResult();
         logger.Log(
             control is { Rotation: true } ? LogLevel.Debug : LogLevel.Information,
             "Connected to {ControllerUrl} as agent {AgentId} (boot {BootId}, Docker {DockerVersion})",
             options.Value.ControllerUrl, credentials.AgentId, hello.BootId, hello.DockerVersion is "" ? "unavailable" : hello.DockerVersion);
 
-        var heartbeats = SendHeartbeatsAsync(writer, session);
-        var events = containerEvents.RunAsync(writer, session.Token);
-        var samples = metrics.RunAsync(writer, session.Token);
+        var heartbeats = SendHeartbeatsAsync(writer, heartbeatStop.Token, session);
+        // With a link, events, resource usage and commands belong to the link and outlive the session.
+        var events = link is null ? containerEvents.RunAsync(writer, session.Token) : Task.CompletedTask;
+        var samples = link is null ? metrics.RunAsync(writer, session.Token) : Task.CompletedTask;
         var commands = new List<Task>();
         try
         {
             while (await call.ResponseStream.MoveNext(session.Token))
             {
                 commands.RemoveAll(c => c.IsCompleted);
-                commands.Add(RunCommandAsync(call.ResponseStream.Current, writer, session.Token));
+                if (link is null)
+                {
+                    commands.Add(RunCommandAsync(call.ResponseStream.Current, writer, session.Token));
+                }
+                else if (link.Receive(call.ResponseStream.Current, budget!) is { } command)
+                {
+                    link.Track(RunCommandAsync(command, link, link.Commands));
+                }
             }
         }
         catch (Exception ex) when (IsSessionCancellation(ex, session, stoppingToken))
@@ -114,17 +139,49 @@ public sealed class AgentSessionRunner(
         };
     }
 
-    private async Task SendHeartbeatsAsync(AgentStreamWriter writer, CancellationTokenSource session)
+    /// <summary>How long a retired capped session waits for the aggregator to end the call.</summary>
+    public static readonly TimeSpan GracefulRetireTimeout = TimeSpan.FromSeconds(10);
+
+    private async Task RetireGracefullyAsync(AgentStreamWriter writer, CancellationTokenSource heartbeats, CancellationTokenSource session)
+    {
+        try
+        {
+            await heartbeats.CancelAsync();
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(session.Token);
+            timeout.CancelAfter(GracefulRetireTimeout);
+            await writer.CompleteAsync(timeout.Token);
+            await Task.Delay(GracefulRetireTimeout, time, session.Token);
+        }
+        catch (Exception ex) when (ex is OperationCanceledException or ObjectDisposedException)
+        {
+            // The call ended, as it should.
+            return;
+        }
+        catch (Exception ex)
+        {
+            logger.LogDebug("Could not end the session gracefully: {Reason}", ex.Message);
+        }
+
+        try
+        {
+            await session.CancelAsync();
+        }
+        catch (ObjectDisposedException)
+        {
+        }
+    }
+
+    private async Task SendHeartbeatsAsync(AgentStreamWriter writer, CancellationToken stop, CancellationTokenSource session)
     {
         try
         {
             using var timer = new PeriodicTimer(options.Value.HeartbeatInterval, time);
-            while (await timer.WaitForNextTickAsync(session.Token))
+            while (await timer.WaitForNextTickAsync(stop))
             {
-                await writer.WriteAsync(new AgentMessage { Heartbeat = new Heartbeat() }, session.Token);
+                await writer.WriteAsync(new AgentMessage { Heartbeat = new Heartbeat() }, stop);
             }
         }
-        catch (OperationCanceledException) when (session.IsCancellationRequested)
+        catch (OperationCanceledException) when (stop.IsCancellationRequested)
         {
         }
         catch (Exception ex)
@@ -134,7 +191,7 @@ public sealed class AgentSessionRunner(
         }
     }
 
-    private async Task RunCommandAsync(ControllerMessage message, AgentStreamWriter writer, CancellationToken sessionToken)
+    private async Task RunCommandAsync(ControllerMessage message, IAgentMessageWriter writer, CancellationToken sessionToken)
     {
         try
         {
@@ -161,7 +218,16 @@ public sealed class AgentSessionRunner(
 }
 
 /// <summary>Lets quick connections (<see cref="ConnectionOptions.SessionLifetime"/>) follow and end a session.</summary>
-/// <param name="Retire">Ends the session: its commands are cancelled and the call is closed.</param>
+/// <param name="Retire">
+/// Ends the session: its commands are cancelled and the call is closed. A session of a link ends gracefully instead,
+/// and its commands, which belong to the link, carry on.
+/// </param>
 /// <param name="Connected">Completed once Hello is sent; create it with RunContinuationsAsynchronously.</param>
 /// <param name="Rotation">The session replaces a healthy one, so connecting is logged at Debug only.</param>
-public sealed record SessionControl(CancellationToken Retire, TaskCompletionSource Connected, bool Rotation);
+public sealed record SessionControl(CancellationToken Retire, TaskCompletionSource Connected, bool Rotation)
+{
+    /// <summary>Capped connections (ADR-0023): the link the session belongs to, with <see cref="Budget"/>.</summary>
+    public AgentLink? Link { get; init; }
+
+    public SessionBudget? Budget { get; init; }
+}

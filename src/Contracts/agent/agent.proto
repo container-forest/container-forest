@@ -65,6 +65,7 @@ message ControllerMessage {
     // Capped connections (ADR-0023); sent only to an agent whose Hello has downstream_budget_bytes.
     Fragment              fragment                = 24;
     SessionFull           session_full            = 25;
+    LinkTerminalDown      terminal_down           = 26;
   }
 }
 
@@ -80,6 +81,7 @@ message AgentMessage {
     MetricsSample   metrics         = 7;
     // Capped connections (ADR-0023): sent only by an agent whose Hello has downstream_budget_bytes.
     Fragment        fragment        = 8;
+    LinkTerminalUp  terminal_up     = 9;
   }
 }
 
@@ -120,6 +122,23 @@ message Fragment {
 
 // The aggregator has used this session's downstream_budget_bytes: the agent should open its next session now.
 message SessionFull {}
+
+// Capped connections (ADR-0023): a terminal session (ADR-0022) on the link instead of on a Terminal call, which would
+// freeze with its connection and end with its session. The messages are those of the Terminal call, tagged with the
+// session's id; the first from the agent carries TerminalHello. end = true is the sender ending its side, as ending
+// the call would: the agent after TerminalExit or when the terminal fails, the aggregator when the session is closed.
+// The session also ends when the link is lost (a session ends without a successor).
+message LinkTerminalUp {
+  string session_id = 1;
+  TerminalUp message = 2;
+  bool end = 3;
+}
+
+message LinkTerminalDown {
+  string session_id = 1;
+  TerminalDown message = 2;
+  bool end = 3;
+}
 
 enum TerminalSupport {
   TERMINAL_SUPPORT_UNSPECIFIED = 0;

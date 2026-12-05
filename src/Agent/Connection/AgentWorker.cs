@@ -131,6 +131,7 @@ public sealed class AgentWorker(
         using var linkLifetime = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
         var link = connection.CappedConnections ? new AgentLink(connection.SessionBytes, linkLifetime.Token, logger) : null;
         var background = link is null ? [] : new List<Task> { containerEvents.RunAsync(link, linkLifetime.Token) };
+        using var terminalsOnLink = link is null ? null : terminals.UseLink(link);
         var retiring = new List<Task>();
         RotatingSession? previous = null;
         RotatingSession? current = null;

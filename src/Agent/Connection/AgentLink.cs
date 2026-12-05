@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using ContainerForest.Agent.Terminals;
 using ContainerForest.Contracts.Agent;
 using Google.Protobuf;
 
@@ -33,6 +34,7 @@ public sealed partial class AgentLink(int sessionBytes, CancellationToken stoppi
     private Attached? current;
     private TaskCompletionSource changed = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly ConcurrentDictionary<Task, byte> running = new();
+    private readonly ConcurrentDictionary<string, LinkTerminalCall> terminals = new(StringComparer.Ordinal);
     private CancellationTokenSource commands = CancellationTokenSource.CreateLinkedTokenSource(stopping);
     private long fixedBytes = FirstConnectionFixedBytes;
 
@@ -98,10 +100,43 @@ public sealed partial class AgentLink(int sessionBytes, CancellationToken stoppi
                     return null;
                 }
 
-                return whole;
+                return whole?.BodyCase == ControllerMessage.BodyOneofCase.TerminalDown ? DeliverToTerminal(whole.TerminalDown) : whole;
+            case ControllerMessage.BodyOneofCase.TerminalDown:
+                return DeliverToTerminal(message.TerminalDown);
             default:
                 return message;
         }
+    }
+
+    /// <summary>
+    /// A terminal session on the link instead of on a Terminal call (ADR-0023). It lives until either side ends it or
+    /// the link is lost; <see cref="Commands"/> is its session token.
+    /// </summary>
+    public TerminalCallHandle OpenTerminal(string sessionId)
+    {
+        var call = new LinkTerminalCall(this, sessionId);
+        if (!terminals.TryAdd(sessionId, call))
+        {
+            throw new InvalidOperationException($"Terminal session {sessionId} is already open.");
+        }
+
+        return new TerminalCallHandle(call, Commands);
+    }
+
+    /// <summary>Terminal sessions open on the link.</summary>
+    public int OpenTerminals => terminals.Count;
+
+    internal void ForgetTerminal(LinkTerminalCall call) =>
+        terminals.TryRemove(new KeyValuePair<string, LinkTerminalCall>(call.SessionId, call));
+
+    private ControllerMessage? DeliverToTerminal(LinkTerminalDown frame)
+    {
+        if (terminals.TryGetValue(frame.SessionId, out var call))
+        {
+            call.Deliver(frame.Message, frame.End);
+        }
+
+        return null;
     }
 
     /// <summary>
@@ -119,6 +154,10 @@ public sealed partial class AgentLink(int sessionBytes, CancellationToken stoppi
 
         // Not disposed: running commands may still register on its token.
         lost.Cancel();
+        foreach (var terminal in terminals.Values)
+        {
+            terminal.Abort();
+        }
     }
 
     /// <summary>Keeps a command's task, so the agent waits for it when it stops.</summary>

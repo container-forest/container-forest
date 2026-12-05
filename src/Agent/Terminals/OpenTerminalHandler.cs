@@ -51,7 +51,7 @@ public sealed class OpenTerminalHandler(
         var spec = Validate(command);
 
         var execId = await docker.CreateExecAsync(containerId, spec, cancellationToken);
-        var (call, session) = link.Open();
+        var (call, session) = link.Open(command.SessionId);
         ITerminalStream? stream = null;
         try
         {
@@ -89,7 +89,7 @@ public sealed class OpenTerminalHandler(
             throw new InvalidCommandArgumentException($"cols and rows must be at most {MaxSize}.");
         }
 
-        var (call, session) = link.Open();
+        var (call, session) = link.Open(command.SessionId);
         ITerminalStream? stream = null;
         bool tty;
         try

@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.16.1](https://github.com/container-forest/container-forest/compare/v0.16.0...v0.16.1) (2026-12-05)
+
+
+### Bug Fixes
+
+* **agent:** retry at once after a failed connection on a capped link ([1aaa80c](https://github.com/container-forest/container-forest/commit/1aaa80c544682a12acabdf83cae0130c16c71ba0))
+* **agent:** retry at once after a failed connection on a capped link ([3e5aef1](https://github.com/container-forest/container-forest/commit/3e5aef1fc6e393b9a0a116a60965f61b2b8aa0bb))
+
 ## [0.16.0](https://github.com/container-forest/container-forest/compare/v0.15.0...v0.16.0) (2026-12-05)
 
 

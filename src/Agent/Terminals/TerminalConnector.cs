@@ -12,6 +12,10 @@ namespace ContainerForest.Agent.Terminals;
 public sealed class TerminalConnector : ITerminalLink
 {
     private Connection? current;
+    private int openCalls;
+
+    /// <summary>Terminal calls opened and not yet disposed. Quick connections don't retire a session while one is open.</summary>
+    public int OpenCalls => Volatile.Read(ref openCalls);
 
     /// <summary>Registers a Connect session; disposing the result forgets it.</summary>
     public IDisposable Register(AgentGateway.AgentGatewayClient gateway, AgentCredentials credentials, CancellationToken session)
@@ -32,7 +36,8 @@ public sealed class TerminalConnector : ITerminalLink
                 { AgentSessionRunner.AgentSecretHeader, connection.Credentials.AgentSecret },
             },
             cancellationToken: connection.Session);
-        return new TerminalCallHandle(new GrpcTerminalCall(call), connection.Session);
+        Interlocked.Increment(ref openCalls);
+        return new TerminalCallHandle(new GrpcTerminalCall(this, call), connection.Session);
     }
 
     private sealed record Connection(AgentGateway.AgentGatewayClient Gateway, AgentCredentials Credentials, CancellationToken Session);
@@ -42,7 +47,7 @@ public sealed class TerminalConnector : ITerminalLink
         public void Dispose() => Interlocked.CompareExchange(ref owner.current, null, connection);
     }
 
-    private sealed class GrpcTerminalCall(AsyncDuplexStreamingCall<TerminalUp, TerminalDown> call) : ITerminalCall
+    private sealed class GrpcTerminalCall(TerminalConnector owner, AsyncDuplexStreamingCall<TerminalUp, TerminalDown> call) : ITerminalCall
     {
         public Task SendAsync(TerminalUp message, CancellationToken cancellationToken) =>
             call.RequestStream.WriteAsync(message, cancellationToken);
@@ -52,6 +57,15 @@ public sealed class TerminalConnector : ITerminalLink
         public IAsyncEnumerable<TerminalDown> ReadAllAsync(CancellationToken cancellationToken) =>
             call.ResponseStream.ReadAllAsync(cancellationToken);
 
-        public void Dispose() => call.Dispose();
+        private int disposed;
+
+        public void Dispose()
+        {
+            if (Interlocked.Exchange(ref disposed, 1) == 0)
+            {
+                Interlocked.Decrement(ref owner.openCalls);
+                call.Dispose();
+            }
+        }
     }
 }

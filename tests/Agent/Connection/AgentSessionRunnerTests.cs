@@ -100,6 +100,51 @@ public class AgentSessionRunnerTests
     }
 
     [Fact]
+    public async Task Reports_connected_after_hello_and_ends_quietly_when_retired()
+    {
+        using var retire = new CancellationTokenSource();
+        var control = new SessionControl(
+            retire.Token, new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously), Rotation: true);
+
+        var session = CreateRunner().RunAsync(gateway, Credentials, control, Ct);
+
+        Assert.NotNull((await gateway.Sent.NextAsync()).Hello);
+        await control.Connected.Task.WaitAsync(TimeSpan.FromSeconds(5), Ct);
+        Assert.False(session.IsCompleted);
+
+        await retire.CancelAsync();
+        await session.WaitAsync(TimeSpan.FromSeconds(5), Ct);
+    }
+
+    [Fact]
+    public async Task Retiring_cancels_the_commands_of_the_session()
+    {
+        docker.StopGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var retire = new CancellationTokenSource();
+        var control = new SessionControl(
+            retire.Token, new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously), Rotation: false);
+        var session = CreateRunner().RunAsync(gateway, Credentials, control, Ct);
+        await control.Connected.Task.WaitAsync(TimeSpan.FromSeconds(5), Ct);
+
+        gateway.Received.Send(new ControllerMessage { RequestId = "r1", RestartContainer = new RestartContainer { ContainerId = "c1", TimeoutSeconds = 300 } });
+        await WaitUntilAsync(() => docker.LastStopTimeout is not null);
+        await retire.CancelAsync();
+
+        await session.WaitAsync(TimeSpan.FromSeconds(5), Ct);
+        Assert.DoesNotContain("restart c1", docker.Calls);
+    }
+
+    private static async Task WaitUntilAsync(Func<bool> condition)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        timeout.CancelAfter(TimeSpan.FromSeconds(5));
+        while (!condition())
+        {
+            await Task.Delay(10, timeout.Token);
+        }
+    }
+
+    [Fact]
     public async Task Rejected_credentials_surface_as_unauthenticated()
     {
         var session = CreateRunner().RunAsync(gateway, Credentials, Ct);

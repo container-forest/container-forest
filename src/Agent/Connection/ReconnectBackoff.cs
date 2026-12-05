@@ -4,7 +4,8 @@ namespace ContainerForest.Agent.Connection;
 /// Delays between connection attempts: exponential up to <see cref="MaxDelay"/>, with jitter so that agents
 /// do not all reconnect at the same moment after the aggregator restarts.
 /// </summary>
-public sealed class ReconnectBackoff(Random random)
+/// <param name="stableSession">How long a session must live to reset the attempts; <see cref="StableSession"/> when null.</param>
+public sealed class ReconnectBackoff(Random random, TimeSpan? stableSession = null)
 {
     public static readonly TimeSpan BaseDelay = TimeSpan.FromSeconds(1);
     public static readonly TimeSpan MaxDelay = TimeSpan.FromSeconds(60);
@@ -28,7 +29,7 @@ public sealed class ReconnectBackoff(Random random)
     /// <summary>Called when a connection ends; a long-lived one resets the attempt counter.</summary>
     public void SessionEnded(TimeSpan lifetime)
     {
-        if (lifetime >= StableSession)
+        if (lifetime >= (stableSession ?? StableSession))
         {
             Reset();
         }

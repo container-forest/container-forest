@@ -63,6 +63,9 @@ public sealed class AgentOptions
     /// <summary>Terminals in containers (ADR-0022).</summary>
     public ExecOptions Exec { get; set; } = new();
 
+    /// <summary>How the agent reaches the aggregator: quick connections and a proxy.</summary>
+    public ConnectionOptions Connection { get; set; } = new();
+
     /// <summary>
     /// Lines a second one log follow sends beyond its tail (ADR-0022); the rest are counted as dropped, so a noisy
     /// container can't take the stream from heartbeats and other commands.
@@ -119,7 +122,47 @@ public sealed class AgentOptions
         && HeartbeatInterval > TimeSpan.Zero
         && (MetricsInterval == TimeSpan.Zero || MetricsInterval >= TimeSpan.FromSeconds(1))
         && DiskUsageInterval >= TimeSpan.FromMinutes(1)
-        && LogFollowLinesPerSecond >= 1;
+        && LogFollowLinesPerSecond >= 1
+        && Connection.IsValid(ControllerUrl);
+}
+
+/// <summary>Section "Agent:Connection" (env: CF_AGENT__CONNECTION__...).</summary>
+public sealed class ConnectionOptions
+{
+    /// <summary>The shortest <see cref="SessionLifetime"/>: each session costs a Hello and a database write on the aggregator.</summary>
+    public static readonly TimeSpan MinSessionLifetime = TimeSpan.FromSeconds(10);
+
+    private static readonly string[] ProxySchemes = ["http", "https", "socks4", "socks4a", "socks5"];
+
+    /// <summary>
+    /// Quick connections, for networks that stall long-lived TCP connections; zero (the default) turns them off. Each
+    /// Connect session then has its own TCP connection and lasts about this long: the agent opens the next session first
+    /// and then retires the old one, once no command or terminal runs on it (a running deployment holds it). A session
+    /// that breaks anyway is retried within about a second instead of with the usual backoff. At least 10 s.
+    /// </summary>
+    public TimeSpan SessionLifetime { get; set; } = TimeSpan.Zero;
+
+    /// <summary>
+    /// Proxy for every call to the aggregator: http://, https://, socks4://, socks4a:// or socks5://host:port, with an
+    /// optional percent-encoded user:password@. Not set: the system proxy (HTTPS_PROXY and the like) applies, as before.
+    /// An HTTP(S) proxy needs an https:// controller URL: it tunnels TLS with CONNECT but can't forward cleartext gRPC (h2c).
+    /// </summary>
+    public Uri? Proxy { get; set; }
+
+    public bool QuickConnections => SessionLifetime > TimeSpan.Zero;
+
+    public bool IsValid(Uri? controllerUrl) =>
+        (SessionLifetime == TimeSpan.Zero || SessionLifetime >= MinSessionLifetime)
+        && (Proxy is null || IsValidProxy(Proxy, controllerUrl));
+
+    private static bool IsValidProxy(Uri proxy, Uri? controllerUrl) =>
+        proxy.IsAbsoluteUri
+        && ProxySchemes.Contains(proxy.Scheme)
+        && !string.IsNullOrEmpty(proxy.Host)
+        && proxy.Port > 0
+        && proxy.AbsolutePath == "/"
+        && string.IsNullOrEmpty(proxy.Query)
+        && (proxy.Scheme.StartsWith("socks", StringComparison.Ordinal) || controllerUrl?.Scheme == Uri.UriSchemeHttps);
 }
 
 /// <summary>Section "Agent:Exec" (env: CF_AGENT__EXEC__...).</summary>

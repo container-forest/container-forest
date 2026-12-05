@@ -47,6 +47,22 @@ public class ReconnectBackoffTests
     }
 
     [Fact]
+    public void Stable_session_threshold_can_be_shorter()
+    {
+        var backoff = new ReconnectBackoff(new FixedRandom(1.0), TimeSpan.FromSeconds(10));
+        for (var i = 0; i < 5; i++)
+        {
+            backoff.NextDelay();
+        }
+
+        backoff.SessionEnded(TimeSpan.FromSeconds(9));
+        Assert.Equal(5, backoff.Attempts);
+
+        backoff.SessionEnded(TimeSpan.FromSeconds(10));
+        Assert.Equal(0, backoff.Attempts);
+    }
+
+    [Fact]
     public void Many_failures_do_not_overflow()
     {
         var backoff = new ReconnectBackoff(new FixedRandom(1.0));

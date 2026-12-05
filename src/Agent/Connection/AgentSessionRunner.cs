@@ -32,7 +32,16 @@ public sealed class AgentSessionRunner(
 
     /// <summary>Returns when the aggregator ends the stream or the connection breaks.</summary>
     /// <exception cref="RpcException">The call failed, e.g. with Unauthenticated for revoked credentials.</exception>
-    public async Task RunAsync(AgentGateway.AgentGatewayClient gateway, AgentCredentials credentials, CancellationToken stoppingToken)
+    public Task RunAsync(AgentGateway.AgentGatewayClient gateway, AgentCredentials credentials, CancellationToken stoppingToken) =>
+        RunAsync(gateway, credentials, null, stoppingToken);
+
+    /// <summary>
+    /// Returns when the aggregator ends the stream, the connection breaks or <see cref="SessionControl.Retire"/> fires
+    /// (after Hello: a retired session ends quietly, before: it throws like any cancelled call).
+    /// </summary>
+    /// <exception cref="RpcException">The call failed, e.g. with Unauthenticated for revoked credentials.</exception>
+    public async Task RunAsync(
+        AgentGateway.AgentGatewayClient gateway, AgentCredentials credentials, SessionControl? control, CancellationToken stoppingToken)
     {
         // Prepared before connecting: the aggregator waits for Hello only a few seconds.
         var hello = await CreateHelloAsync(stoppingToken);
@@ -42,12 +51,15 @@ public sealed class AgentSessionRunner(
             cancellationToken: stoppingToken);
         using var writer = new AgentStreamWriter(call.RequestStream);
         using var session = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
+        using var retirement = control?.Retire.Register(static s => ((CancellationTokenSource)s!).Cancel(), session);
 
         // Terminal calls opened during this session end with it.
         using var terminalRegistration = terminals.Register(gateway, credentials, session.Token);
 
         await writer.WriteAsync(new AgentMessage { Hello = hello }, session.Token);
-        logger.LogInformation(
+        control?.Connected.TrySetResult();
+        logger.Log(
+            control is { Rotation: true } ? LogLevel.Debug : LogLevel.Information,
             "Connected to {ControllerUrl} as agent {AgentId} (boot {BootId}, Docker {DockerVersion})",
             options.Value.ControllerUrl, credentials.AgentId, hello.BootId, hello.DockerVersion is "" ? "unavailable" : hello.DockerVersion);
 
@@ -65,7 +77,7 @@ public sealed class AgentSessionRunner(
         }
         catch (Exception ex) when (IsSessionCancellation(ex, session, stoppingToken))
         {
-            // The heartbeat could not be written, so the stream is broken.
+            // The heartbeat could not be written, so the stream is broken, or the session was retired.
         }
         finally
         {
@@ -147,3 +159,9 @@ public sealed class AgentSessionRunner(
         && !stoppingToken.IsCancellationRequested
         && ex is OperationCanceledException or RpcException { StatusCode: StatusCode.Cancelled };
 }
+
+/// <summary>Lets quick connections (<see cref="ConnectionOptions.SessionLifetime"/>) follow and end a session.</summary>
+/// <param name="Retire">Ends the session: its commands are cancelled and the call is closed.</param>
+/// <param name="Connected">Completed once Hello is sent; create it with RunContinuationsAsynchronously.</param>
+/// <param name="Rotation">The session replaces a healthy one, so connecting is logged at Debug only.</param>
+public sealed record SessionControl(CancellationToken Retire, TaskCompletionSource Connected, bool Rotation);

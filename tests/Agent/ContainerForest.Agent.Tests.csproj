@@ -6,6 +6,8 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- Kestrel for ScriptedAggregator: quick connections are checked against real TCP connections. -->
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <PackageReference Include="xunit.v3" />
   </ItemGroup>
 

@@ -130,9 +130,7 @@ public sealed class AgentWorker(
     {
         using var linkLifetime = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
         var link = connection.CappedConnections ? new AgentLink(connection.SessionBytes, linkLifetime.Token, logger) : null;
-        var background = link is null
-            ? []
-            : new List<Task> { containerEvents.RunAsync(link, linkLifetime.Token), metrics.RunAsync(link, linkLifetime.Token) };
+        var background = link is null ? [] : new List<Task> { containerEvents.RunAsync(link, linkLifetime.Token) };
         var retiring = new List<Task>();
         RotatingSession? previous = null;
         RotatingSession? current = null;
@@ -149,6 +147,13 @@ public sealed class AgentWorker(
                     current = null;
                     await WaitBeforeReconnectAsync(TimeSpan.Zero, stoppingToken);
                     continue;
+                }
+
+                if (link is not null && background.Count == 1)
+                {
+                    // Resource usage starts after the first Hello: preparing it detects how the host is measured, and
+                    // before that the forwarder would find metrics unavailable and never send any.
+                    background.Add(metrics.RunAsync(link, linkLifetime.Token));
                 }
 
                 if (previous is not null)

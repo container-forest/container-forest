@@ -160,6 +160,30 @@ public sealed class QuickConnectionTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_capped_agent_sends_resource_usage()
+    {
+        var worker = await CreateWorkerAsync(new ConnectionOptions { SessionBytes = 12_000 }, metricsInterval: TimeSpan.FromSeconds(1));
+        await worker.StartAsync(Ct);
+        var call = await NextCallAsync();
+
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        timeout.CancelAfter(Patience);
+        MetricsSample? sample = null;
+        await foreach (var message in call.Received.Reader.ReadAllAsync(timeout.Token))
+        {
+            if (message.Metrics is { } metrics)
+            {
+                sample = metrics;
+                break;
+            }
+        }
+
+        await worker.StopAsync(Ct);
+        Assert.NotNull(sample);
+        Assert.NotEqual(MetricsSource.Unspecified, call.Hello.MetricsSource);
+    }
+
+    [Fact]
     public async Task Capped_sessions_move_to_a_fresh_connection_before_their_bytes_run_out()
     {
         // Cleartext HTTP/2 costs little per connection; 3000 bytes still fit only some twenty results each.
@@ -224,14 +248,14 @@ public sealed class QuickConnectionTests : IAsyncLifetime
     private Task<AgentWorker> CreateWorkerAsync(TimeSpan sessionLifetime) =>
         CreateWorkerAsync(new ConnectionOptions { SessionLifetime = sessionLifetime });
 
-    private async Task<AgentWorker> CreateWorkerAsync(ConnectionOptions connection)
+    private async Task<AgentWorker> CreateWorkerAsync(ConnectionOptions connection, TimeSpan? metricsInterval = null)
     {
         var options = Options.Create(new AgentOptions
         {
             ControllerUrl = aggregator.Url,
             DataDirectory = dataDirectory,
             HeartbeatInterval = TimeSpan.FromMinutes(1),
-            MetricsInterval = TimeSpan.Zero,
+            MetricsInterval = metricsInterval ?? TimeSpan.Zero,
             Connection = connection,
         });
         var credentialStore = new CredentialStore(options);

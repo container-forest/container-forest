@@ -12,6 +12,7 @@ namespace ContainerForest.Agent.Terminals;
 public sealed class TerminalConnector : ITerminalLink
 {
     private Connection? current;
+    private AgentLink? link;
     private int openCalls;
 
     /// <summary>Terminal calls opened and not yet disposed. Quick connections don't retire a session while one is open.</summary>
@@ -25,8 +26,23 @@ public sealed class TerminalConnector : ITerminalLink
         return new Registration(this, connection);
     }
 
-    public TerminalCallHandle Open()
+    /// <summary>
+    /// Capped connections (ADR-0023): terminals go on the link while it lives, since a Terminal call would share a
+    /// capped connection. Disposing the result goes back to Terminal calls.
+    /// </summary>
+    public IDisposable UseLink(AgentLink agentLink)
     {
+        Volatile.Write(ref link, agentLink);
+        return new LinkRegistration(this, agentLink);
+    }
+
+    public TerminalCallHandle Open(string sessionId)
+    {
+        if (Volatile.Read(ref link) is { } agentLink)
+        {
+            return agentLink.OpenTerminal(sessionId);
+        }
+
         var connection = Volatile.Read(ref current)
             ?? throw new InvalidOperationException("The agent is not connected to the aggregator.");
         var call = connection.Gateway.Terminal(
@@ -45,6 +61,11 @@ public sealed class TerminalConnector : ITerminalLink
     private sealed class Registration(TerminalConnector owner, Connection connection) : IDisposable
     {
         public void Dispose() => Interlocked.CompareExchange(ref owner.current, null, connection);
+    }
+
+    private sealed class LinkRegistration(TerminalConnector owner, AgentLink agentLink) : IDisposable
+    {
+        public void Dispose() => Interlocked.CompareExchange(ref owner.link, null, agentLink);
     }
 
     private sealed class GrpcTerminalCall(TerminalConnector owner, AsyncDuplexStreamingCall<TerminalUp, TerminalDown> call) : ITerminalCall

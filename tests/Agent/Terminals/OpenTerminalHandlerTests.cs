@@ -247,7 +247,7 @@ public class OpenTerminalHandlerTests
 
         public bool Opened { get; private set; }
 
-        public TerminalCallHandle Open()
+        public TerminalCallHandle Open(string sessionId)
         {
             Opened = true;
             return new TerminalCallHandle(Call, CancellationToken.None);

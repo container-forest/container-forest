@@ -144,6 +144,58 @@ public sealed class AgentGatewayService(
         await terminal.RunAsync(context.CancellationToken);
     }
 
+    /// <summary>
+    /// A terminal session on the agent's link (ADR-0023). Its first message claims a pending session with the session's
+    /// secret, as a Terminal call's TerminalHello does; the environment is the Connect call's.
+    /// </summary>
+    private void ReceiveTerminal(AgentSession session, LinkTerminalUp frame)
+    {
+        if (frame.Message?.BodyCase != TerminalUp.BodyOneofCase.Hello)
+        {
+            if (session.Link.FindTerminal(frame.SessionId) is { } open)
+            {
+                open.Deliver(frame);
+            }
+            else
+            {
+                logger.LogDebug("Dropping a message for terminal session {SessionId} that is not open", frame.SessionId);
+            }
+
+            return;
+        }
+
+        var hello = frame.Message.Hello;
+        var terminal = new LinkTerminal(frame.SessionId, session.Link, logger);
+        if (hello.SessionId != frame.SessionId
+            || terminals.Claim(session.EnvironmentId, hello) is not { } pending
+            || !session.Link.AddTerminal(terminal))
+        {
+            // Unknown, of another environment, a wrong secret, or given up on: the agent's side ends at once.
+            logger.LogWarning("Environment {EnvironmentId} claimed an unknown terminal session", session.EnvironmentId);
+            _ = RefuseTerminalAsync(session, frame.SessionId);
+            return;
+        }
+
+        if (!pending.Claimed.TrySetResult(terminal))
+        {
+            _ = terminal.DisposeAsync().AsTask();
+        }
+    }
+
+    private async Task RefuseTerminalAsync(AgentSession session, string sessionId)
+    {
+        using var timeout = new CancellationTokenSource(LinkTerminal.EndTimeout);
+        try
+        {
+            await session.WriteAsync(
+                new ControllerMessage { TerminalDown = new LinkTerminalDown { SessionId = sessionId, End = true } }, timeout.Token);
+        }
+        catch (Exception ex)
+        {
+            logger.LogDebug("Could not refuse terminal session {SessionId}: {Reason}", sessionId, ex.Message);
+        }
+    }
+
     private async Task<EnvironmentId> AuthenticateAsync(ServerCallContext context)
     {
         var agentId = context.RequestHeaders.GetValue(AgentIdHeader);
@@ -245,6 +297,9 @@ public sealed class AgentGatewayService(
                 break;
             case AgentMessage.BodyOneofCase.Hello:
                 logger.LogWarning("Environment {EnvironmentId} sent a second Hello; ignoring it", session.EnvironmentId);
+                break;
+            case AgentMessage.BodyOneofCase.TerminalUp:
+                ReceiveTerminal(session, message.TerminalUp);
                 break;
             case AgentMessage.BodyOneofCase.ContainerEvent:
                 // Panels get only "something changed" and reload the containers through the API, with its checks;

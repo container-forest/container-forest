@@ -47,6 +47,7 @@ public sealed class AgentSession
         this.logger = logger;
         ConnectedAt = connectedAt;
         LastMessageAt = connectedAt;
+        Link.Current = this;
     }
 
     public EnvironmentId EnvironmentId { get; }
@@ -256,6 +257,7 @@ public sealed class AgentSession
     public void TakeOver(AgentSession previous)
     {
         Link = previous.Link;
+        Link.Current = this;
         Interlocked.Exchange(ref previous.handedOver, 1);
         previous.successor.TrySetResult(this);
     }
@@ -374,6 +376,7 @@ public sealed class AgentSession
             "Agent session {SessionId} of environment {EnvironmentId} closed: {Reason}", SessionId, EnvironmentId, reason);
         closed.Cancel();
         successor.TrySetCanceled();
+        Link.AbortTerminals();
 
         foreach (var (requestId, request) in pending)
         {

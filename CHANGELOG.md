@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.17.0](https://github.com/container-forest/container-forest/compare/v0.16.1...v0.17.0) (2026-12-06)
+
+
+### ⚠ BREAKING CHANGES
+
+* **cli:** recovery-key and repo reencrypt commands; secrets commands add registered recovery keys, --recovery removed (ADR-0024)
+
+### Features
+
+* **aggregator:** recovery keys, re-encrypting repositories and skipping unchanged deployments (ADR-0024) ([823b6f3](https://github.com/container-forest/container-forest/commit/823b6f3780a7da11d66ebe048e95826d0e7fa16d))
+* **aggregator:** sign git servers' SSH key verification tokens with the aggregator's key ([5592a5c](https://github.com/container-forest/container-forest/commit/5592a5c57fc72521984b500350e446390f1a537d))
+* **aggregator:** sign git servers' SSH key verification tokens with the aggregator's key ([4ba2e26](https://github.com/container-forest/container-forest/commit/4ba2e263043e89c96c70041a84bfe2d8b132a062))
+* **cli:** recovery-key and repo reencrypt commands; secrets commands add registered recovery keys, --recovery removed (ADR-0024) ([153cafd](https://github.com/container-forest/container-forest/commit/153cafd5e08aadf0547fa3899aeeb54fc8532745))
+* **web:** recovery keys and re-encrypting repositories on the keys page; unchanged deployments and new labels ([fb3d62f](https://github.com/container-forest/container-forest/commit/fb3d62f4a7a2413849500193dbea25d1a0f16767))
+
+
+### Bug Fixes
+
+* **agent:** acknowledge link messages and send again what a frozen session lost ([63f8377](https://github.com/container-forest/container-forest/commit/63f8377037c98dbbe4350dd3967b716e2ce95fe1))
+* **agent:** acknowledge link messages and send again what a frozen session lost ([40fdf00](https://github.com/container-forest/container-forest/commit/40fdf008c43eb609919c651cbc271cc22985badc))
+
 ## [0.16.1](https://github.com/container-forest/container-forest/compare/v0.16.0...v0.16.1) (2026-12-05)
 
 

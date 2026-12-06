@@ -1,6 +1,6 @@
 # Authentication, users, tokens
 
-Decisions: [ADR-0007](../adr/0007-api-tokens.md) (tokens), [ADR-0008](../adr/0008-cli.md) (CLI), [ADR-0009](../adr/0009-passwordless-sign-in.md) (passkeys, Discord). Backend paths are relative to `src/Aggregator`, panel paths to `src/Web`.
+Decisions: [ADR-0007](../adr/0007-api-tokens.md) (tokens), [ADR-0008](../adr/0008-cli.md) (CLI), [ADR-0025](../adr/0025-cloudflare-access.md) (the CLI behind Cloudflare Access), [ADR-0009](../adr/0009-passwordless-sign-in.md) (passkeys, Discord). Backend paths are relative to `src/Aggregator`, panel paths to `src/Web`.
 
 ## The shared contract
 
@@ -72,6 +72,15 @@ The flow, lifetimes and limits are in ADR-0008.
 - **Issuing:** `ExchangeAsync` creates the token (`CliAuthorization.IssueToken`), and the request is deleted afterwards; a user deactivated after approving gets `Denied`.
 - **Rate limits:** behind Caddy, the client's address comes from `X-Forwarded-For`.
 - **Panel:** `/cli/authorize?code=&port=` (after the decision, `window.location.assign("http://127.0.0.1:<port>/done?result=…")`) and `/cli/device`.
+
+## Behind Cloudflare Access
+
+The handoff, the seal and why the aggregator doesn't verify the token are in ADR-0025.
+
+- **Aggregator:** `GET /api/cli/cloudflare-access?port=&state=&key=` in `CliAuthorizationEndpoints` (anonymous, rate-limited per address, not in the OpenAPI document). It seals the request's `Cf-Access-Jwt-Assertion` with `Api/Access/CloudflareAccessHandoff.cs` and redirects to `http://127.0.0.1:<port>/access?state=…&token=…`, or `error=not-protected` without the header. A `state` that isn't 16-64 base64url characters, a port out of range or a key that isn't P-256 is a 400.
+- **CLI:** `src/Cli/Access`. `CloudflareAccessHandler` is the innermost handler of `ForestApiFactory` (it must see Access's `302` before Kiota's redirect handler follows it): it adds `cf-access-token` (or `CF-Access-Client-Id`/`CF-Access-Client-Secret` from `CF_ACCESS_CLIENT_ID`/`CF_ACCESS_CLIENT_SECRET`) to requests for the server, renews an expired token first, and after a challenge renews once and sends the request again (its body is buffered for that). `CloudflareAccess` keeps the tokens in `CliConfig.CloudflareAccess` by origin and serialises renewals; `BrowserAccessLogin` runs the handoff with `AccessTokenSeal` and `LoopbackSignal` on `/access`. A browser is opened only when standard error is a terminal (`CliHost.FromProcess`). `ConnectSocketAsync` does the same for terminals.
+- **Pitfall:** `forest login` writes the configuration it loaded before the handoff saved the Access token, so it loads the file again before writing; any other command that saves the configuration after a request must do the same.
+- **Tests:** `tests/Aggregator/Api/CliCloudflareAccessTests.cs` with a fake Access in front of the in-memory aggregator (it also checks that the redirect never carries the token in plain text), `tests/Cli/Access/CloudflareAccessTests.cs`.
 
 ## Fresh identity confirmation
 

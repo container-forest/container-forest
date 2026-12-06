@@ -52,6 +52,17 @@ Everything the aggregator keeps is in the `aggregator-data` volume (`/data`): th
 
 The aggregator's image includes `sops`, `age`, `age-keygen` and `ssh-keygen`; nothing else needs installing on the host.
 
+### Behind Cloudflare Access
+
+You can put the panel behind [Cloudflare Access](https://developers.cloudflare.com/cloudflare-one/applications/), so a request reaches the aggregator only after the person signs in with your identity provider. Access is a gate in front: people still sign in to forest, and permissions are still forest's.
+
+- **Close the origin to everything else.** Access only guards traffic that comes through Cloudflare: someone who reaches the aggregator's address directly skips it. Let the reverse proxy accept the aggregator's hostname only from the Cloudflare Tunnel (or Cloudflare's IP ranges) and from your private network, and refuse the rest. The aggregator doesn't check Access's token itself.
+- **Agents and the bot** don't speak Access: they must reach the aggregator without it, e.g. over a private network or a name Access doesn't cover.
+- **The CLI handles Access by itself** (ADR-0025). The first time it meets Access, `forest` opens the browser at `https://<CF_DOMAIN>/api/cli/cloudflare-access`. Once you pass Access there, the aggregator hands the browser's Access token back to the waiting CLI, encrypted, through `127.0.0.1`. The CLI saves the token next to its contexts and gets a new one when it expires, usually with a tab that opens and closes. Nothing to install, no `cloudflared`.
+- **It needs a browser on the same machine** as the CLI. Over SSH, or in CI, create a service token in Cloudflare, allow it with a *Service Auth* policy on the application, and set `CF_ACCESS_CLIENT_ID` and `CF_ACCESS_CLIENT_SECRET` for `forest`.
+- When standard error isn't a terminal, the CLI doesn't open a browser: it fails and says what to do.
+- `forest logout` forgets the Access token as well.
+
 ## 2. Servers (agents)
 
 In the panel, open *Environments → New environment*. It shows a one-time enrollment token and a ready compose file for the agent, the same as [deploy/agent/compose.yaml](../deploy/agent/compose.yaml) with your domain filled in. On the server:

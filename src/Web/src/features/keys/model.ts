@@ -2,6 +2,36 @@ import { z } from "zod";
 import type { components } from "@/api/schema.gen";
 
 export type AgeKey = components["schemas"]["AgeKeyResponse"];
+export type RecoveryKey = components["schemas"]["RecoveryKeyResponse"];
+export type ReencryptionResult = components["schemas"]["ReencryptionResponse"];
+export type ReencryptionBranch = components["schemas"]["ReencryptionBranchResponse"];
+
+/** The recovery keys that read an environment's secrets: those of every environment and its own; in use first. */
+export function recoveryKeysFor(keys: readonly RecoveryKey[], environmentId: string): RecoveryKey[] {
+  return keys
+    .filter((key) => key.environmentId == null || key.environmentId === environmentId)
+    .sort((a, b) => Number(a.removedAt != null) - Number(b.removedAt != null) || a.name.localeCompare(b.name));
+}
+
+/** "+recovery key backup, -R2 (old)": what a branch's rules and files gain and lose, by key name. */
+export function reencryptionChanges(branch: ReencryptionBranch): string[] {
+  const changes = [
+    ...branch.rules.flatMap((rule) => [...rule.added.map((a) => `+${a}`), ...rule.removed.map((r) => `-${r}`)]),
+    ...branch.files.flatMap((file) => [...file.added.map((a) => `+${a}`), ...file.removed.map((r) => `-${r}`)]),
+  ];
+  return [...new Set(changes)];
+}
+
+/** The heads the dry run saw, for the run: a branch that moved since is marked in the result. */
+export function expectedHeads(result: ReencryptionResult): Record<string, string> {
+  return Object.fromEntries(result.branches.filter((b) => b.head != null).map((b) => [b.key, b.head as string]));
+}
+
+/** A recovery key's name: lowercase letters, digits, '.', '_' and '-'. */
+export const recoveryKeyNamePattern = /^[a-z0-9][a-z0-9._-]{0,63}$/;
+
+/** An age public key, never the secret one. */
+export const ageRecipientPattern = /^age1[02-9ac-hj-np-z]{58}$/;
 
 export const keysSearchSchema = z.object({
   environment: z.string().optional().catch(undefined),
@@ -18,18 +48,15 @@ export function isCurrent(keys: readonly AgeKey[], key: AgeKey): boolean {
 }
 
 /**
- * A `.sops.yaml` rule for the stacks of one environment. Next to the environment's key it leaves a place for the
- * user's own: the aggregator's key only decrypts on the aggregator, and without one of their own nobody could edit
- * the file again.
+ * A `.sops.yaml` rule for the stacks of one environment. Another key of a person or a backup belongs in the register
+ * of recovery keys (ADR-0024): a key nobody registered is a warning at deployment, and refused under Enforce.
  */
 export function sopsConfig(environmentName: string, recipient: string): string {
   return [
     "creation_rules:",
     `  # Stacks of environment "${environmentName}": point path_regex at their directory.`,
     `  - path_regex: ^${regexEscape(slug(environmentName))}/`,
-    "    age: >-",
-    `      ${recipient},`,
-    "      <your own age public key>",
+    `    age: ${recipient}`,
     "",
   ].join("\n");
 }

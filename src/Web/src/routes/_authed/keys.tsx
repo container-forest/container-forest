@@ -3,9 +3,10 @@ import { type ErrorComponentProps, createFileRoute, redirect } from "@tanstack/r
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useCreateAgeKeyMutation, useDeleteAgeKeyMutation } from "@/api/keys";
-import { ageKeysQuery, environmentsQuery, stacksQuery } from "@/api/queries";
+import { ageKeysQuery, environmentsQuery, meQuery, stacksQuery } from "@/api/queries";
 import { ConfirmAction } from "@/components/confirm-action";
 import { CopyButton } from "@/components/copy-button";
+import { RecoveryKeysSection } from "@/components/keys/recovery-keys-section";
 import { ErrorText } from "@/components/form-messages";
 import { Loader2Icon, PlusIcon, Trash2Icon } from "@/components/icons";
 import { Badge } from "@/components/ui/badge";
@@ -62,6 +63,7 @@ function KeysScreen() {
 function EnvironmentKeys({ environment }: { environment: Environment }) {
   const { t, i18n } = useTranslation();
   const keys = useQuery(ageKeysQuery(environment.id));
+  const me = useQuery(meQuery);
   const create = useCreateAgeKeyMutation(environment.id);
   const remove = useDeleteAgeKeyMutation(environment.id);
   const stacks = useQuery(stacksQuery(environment.id));
@@ -220,6 +222,8 @@ function EnvironmentKeys({ environment }: { environment: Environment }) {
           )}
         </div>
       </section>
+
+      <RecoveryKeysSection environment={environment} isAdmin={me.data?.isAdmin === true} />
 
       {current && <HowTo environment={environment} recipient={current.recipient} />}
     </div>

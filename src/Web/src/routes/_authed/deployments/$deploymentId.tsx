@@ -82,6 +82,7 @@ function DeploymentScreen() {
             <dd>
               {t(`deployments.trigger.${deployment.trigger}`)}
               {deployment.pullPolicy === "Always" && `, ${t("deployments.withPull")}`}
+              {deployment.unchanged && `, ${t("deployments.unchanged")}`}
             </dd>
             <dt className="text-muted-foreground">{t("deployment.startedAt")}</dt>
             <dd>{deployment.startedAt ? formatDateTime(deployment.startedAt, language) : "—"}</dd>

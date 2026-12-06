@@ -149,6 +149,7 @@ function DeploymentHistoryScreen() {
                     {deployment.pullPolicy === "Always" && (
                       <div className="text-muted-foreground text-xs">{t("deployments.withPull")}</div>
                     )}
+                    {deployment.unchanged && <div className="text-muted-foreground text-xs">{t("deployments.unchanged")}</div>}
                   </TableCell>
                   <TableCell className="hidden text-sm whitespace-nowrap lg:table-cell">{duration(deployment)}</TableCell>
                   <TableCell className="text-destructive hidden max-w-72 truncate text-sm lg:table-cell" title={deployment.error ?? undefined} lang="en">

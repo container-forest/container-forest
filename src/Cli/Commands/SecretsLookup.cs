@@ -90,7 +90,7 @@ internal sealed class AggregatorKeys
         var applying = RecoveryFor(owners);
         var kept = new List<string>();
         var dropped = new List<string>();
-        foreach (var key in others.Distinct().Where(k => !aggregatorKeys.Contains(k)))
+        foreach (var key in others.Distinct().Where(k => !aggregatorKeys.Contains(k) && !ownerByRecipient.ContainsKey(k)))
         {
             var registered = RecoveryKeys.Where(r => r.Recipient == key).OrderBy(r => r.RemovedAt is null ? 0 : 1).FirstOrDefault();
             var removed = registered is not null && registered.RemovedAt is not null;

@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.18.0](https://github.com/container-forest/container-forest/compare/v0.17.0...v0.18.0) (2026-12-06)
+
+
+### Features
+
+* **cli:** get through Cloudflare Access in front of the aggregator ([518a74e](https://github.com/container-forest/container-forest/commit/518a74eac46441400558438a601848f09fd2a930))
+* **cli:** get through Cloudflare Access in front of the aggregator ([a96ca15](https://github.com/container-forest/container-forest/commit/a96ca15800b8449f665b621d6b9653432cd178b9))
+
 ## [0.17.0](https://github.com/container-forest/container-forest/compare/v0.16.1...v0.17.0) (2026-12-06)
 
 

@@ -15,6 +15,7 @@ public class SopsDecryptStepTests
     private const string NewRecipient = "age1qyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqs3290gq";
 
     private readonly InMemoryAgeKeys keys = new();
+    private readonly InMemoryRecoveryKeys recoveryKeys = new();
     private readonly FakeSecretProtector protector = new();
     private readonly FakeSopsDecryptor sops = new();
 
@@ -143,7 +144,7 @@ public class SopsDecryptStepTests
         Assert.Equal(["own-identity", "shared-identity"], Assert.Single(sops.Calls).Identities.Order(StringComparer.Ordinal));
     }
 
-    private SopsDecryptStep Step() => new(keys, protector, sops);
+    private SopsDecryptStep Step() => new(keys, recoveryKeys, new InMemoryEnvironments(), new InMemoryStacks(), protector, sops);
 
     private void AddKey(DockerEnvironment environment, string recipient, string identity, DateTimeOffset createdAt) =>
         keys.Add(AgeKey.Create(environment.Id, recipient, protector.Protect(SecretPurpose.AgeIdentity, identity), createdAt));

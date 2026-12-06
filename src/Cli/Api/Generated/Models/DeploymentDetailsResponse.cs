@@ -62,12 +62,15 @@ namespace ContainerForest.Cli.Api.Generated.Models
         public global::ContainerForest.Cli.Api.Generated.Models.DeploymentStatus? Status { get; set; }
         /// <summary>The trigger property</summary>
         public global::ContainerForest.Cli.Api.Generated.Models.DeploymentTrigger? Trigger { get; set; }
+        /// <summary>The unchanged property</summary>
+        public bool? Unchanged { get; set; }
         /// <summary>
         /// Instantiates a new <see cref="global::ContainerForest.Cli.Api.Generated.Models.DeploymentDetailsResponse"/> and sets the default values.
         /// </summary>
         public DeploymentDetailsResponse()
         {
             AdditionalData = new Dictionary<string, object>();
+            Unchanged = false;
         }
         /// <summary>
         /// Creates a new instance of the appropriate class based on discriminator value
@@ -99,6 +102,7 @@ namespace ContainerForest.Cli.Api.Generated.Models
                 { "startedAt", n => { StartedAt = n.GetDateTimeOffsetValue(); } },
                 { "status", n => { Status = n.GetEnumValue<global::ContainerForest.Cli.Api.Generated.Models.DeploymentStatus>(); } },
                 { "trigger", n => { Trigger = n.GetEnumValue<global::ContainerForest.Cli.Api.Generated.Models.DeploymentTrigger>(); } },
+                { "unchanged", n => { Unchanged = n.GetBoolValue(); } },
             };
         }
         /// <summary>
@@ -120,6 +124,7 @@ namespace ContainerForest.Cli.Api.Generated.Models
             writer.WriteDateTimeOffsetValue("startedAt", StartedAt);
             writer.WriteEnumValue<global::ContainerForest.Cli.Api.Generated.Models.DeploymentStatus>("status", Status);
             writer.WriteEnumValue<global::ContainerForest.Cli.Api.Generated.Models.DeploymentTrigger>("trigger", Trigger);
+            writer.WriteBoolValue("unchanged", Unchanged);
             writer.WriteAdditionalData(AdditionalData);
         }
     }

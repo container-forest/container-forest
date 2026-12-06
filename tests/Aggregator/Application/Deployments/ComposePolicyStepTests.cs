@@ -268,7 +268,7 @@ public class ComposePolicyStepTests
         }
     }
 
-    private ComposePolicyStep Step() => new(agent, users, roleAssignments, stacks, updates, imagePolicies, secretEdits, new DeploymentOptions());
+    private ComposePolicyStep Step() => new(agent, users, roleAssignments, stacks, updates, imagePolicies, secretEdits, new InMemoryReencryptionRecords(), new DeploymentOptions());
 
     private static RenderedCompose Rendered(string model) =>
         new(model, StackDirectory, ["/opt/container-forest", "/run/container-forest"], []);

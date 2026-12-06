@@ -107,6 +107,35 @@ public sealed class QuickConnectionTests : IAsyncLifetime
         Assert.Equal(32, first.Hello.LinkId.Length);
         Assert.Equal(first.Hello.LinkId, second.Hello.LinkId);
         Assert.InRange(first.Hello.DownstreamBudgetBytes, 1024u, 12_000u);
+        Assert.True(first.Hello.LinkAcks);
+        Assert.Equal(0ul, first.Hello.LinkAcked);
+    }
+
+    [Fact]
+    public async Task A_result_its_session_lost_goes_again_on_the_next()
+    {
+        var worker = await CreateWorkerAsync(new ConnectionOptions { SessionBytes = 12_000 });
+        await worker.StartAsync(Ct);
+
+        var first = await NextCallAsync();
+        first.Outgoing.Writer.TryWrite(new ControllerMessage { LinkAck = new LinkAck { Received = 0 } });
+        first.Outgoing.Writer.TryWrite(new ControllerMessage
+        {
+            RequestId = "r1",
+            RestartContainer = new RestartContainer { ContainerId = "c1", TimeoutSeconds = 1 },
+        });
+        var lost = await NextMessageAsync(first, m => m.Result is not null);
+
+        // As if the connection had frozen: the aggregator never acknowledges it, and the session makes way.
+        first.Outgoing.Writer.TryWrite(new ControllerMessage { SessionFull = new SessionFull() });
+        var second = await NextCallAsync();
+        var again = await NextMessageAsync(second, m => m.Result is not null);
+        await worker.StopAsync(Ct);
+
+        Assert.Equal("r1", again.Result.RequestId);
+        Assert.True(again.LinkSeq > 0);
+        Assert.Equal(lost.LinkSeq, again.LinkSeq);
+        Assert.True(second.Hello.LinkAcked < again.LinkSeq);
     }
 
     [Fact]
@@ -249,6 +278,21 @@ public sealed class QuickConnectionTests : IAsyncLifetime
 
     private async Task<ScriptedAggregator.ConnectCall> NextCallAsync() =>
         await aggregator.Arrivals.Reader.ReadAsync(Ct).AsTask().WaitAsync(Patience, Ct);
+
+    private static async Task<AgentMessage> NextMessageAsync(ScriptedAggregator.ConnectCall call, Func<AgentMessage, bool> match)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        timeout.CancelAfter(Patience);
+        await foreach (var message in call.Received.Reader.ReadAllAsync(timeout.Token))
+        {
+            if (match(message))
+            {
+                return message;
+            }
+        }
+
+        throw new InvalidOperationException("The session ended without the message.");
+    }
 
     private static async Task<CommandResult> NextResultAsync(ScriptedAggregator.ConnectCall call)
     {

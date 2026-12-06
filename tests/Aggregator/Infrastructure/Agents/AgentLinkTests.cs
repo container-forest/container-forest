@@ -137,13 +137,64 @@ public class AgentLinkTests
         Assert.False(await Open("link-9").Session.WaitForHandOverAsync(TimeSpan.FromMilliseconds(50)));
     }
 
-    private (AgentSession Session, RecordingWriter Writer) Open(string linkId, int budget = 0)
+    [Fact]
+    public void Numbered_messages_are_handled_once_and_in_order_whichever_session_they_come_on()
+    {
+        var (first, _) = Open("link-1", acks: true);
+        var (second, _) = Open("link-1", acks: true);
+        var handled = new List<ulong>();
+
+        first.Link.Accept(Numbered(1), m => handled.Add(m.LinkSeq));
+        second.Link.Accept(Numbered(3), m => handled.Add(m.LinkSeq));
+        second.Link.Accept(Numbered(1), m => handled.Add(m.LinkSeq));
+        first.Link.Accept(Numbered(2), m => handled.Add(m.LinkSeq));
+        second.Link.Accept(Numbered(2), m => handled.Add(m.LinkSeq));
+
+        Assert.Equal([1ul, 2ul, 3ul], handled);
+        Assert.Equal(3ul, second.Link.Received);
+    }
+
+    [Fact]
+    public void A_hello_moves_the_link_past_what_the_agent_gave_up_on()
+    {
+        var (session, _) = Open("link-1", acks: true);
+        var handled = new List<ulong>();
+        session.Link.Accept(Numbered(6), m => handled.Add(m.LinkSeq));
+
+        session.Link.Settle(5, m => handled.Add(m.LinkSeq));
+        session.Link.Settle(2, m => handled.Add(m.LinkSeq));
+
+        Assert.Equal([6ul], handled);
+        Assert.Equal(6ul, session.Link.Received);
+    }
+
+    [Fact]
+    public async Task Acks_go_on_the_newest_session_of_the_link()
+    {
+        var (first, _) = Open("link-1", acks: true);
+        first.Link.Accept(Numbered(1), _ => { });
+        first.Link.ScheduleAck(NullLogger.Instance);
+        first.Link.ScheduleAck(NullLogger.Instance);
+        var (_, secondWriter) = Open("link-1", acks: true);
+
+        var ack = await secondWriter.NextAsync();
+
+        Assert.Equal(1ul, ack.LinkAck.Received);
+        await Task.Delay(AgentLink.AckDelay * 2, Ct);
+        Assert.Equal(1, secondWriter.Count);
+    }
+
+    private static AgentMessage Numbered(ulong seq) =>
+        new() { LinkSeq = seq, Progress = new CommandProgress { RequestId = "r1", Line = $"line {seq}" } };
+
+    private (AgentSession Session, RecordingWriter Writer) Open(string linkId, int budget = 0, bool acks = false)
     {
         var writer = new RecordingWriter();
         var session = new AgentSession(environmentId, writer, Now, NullLogger.Instance)
         {
             LinkId = linkId,
             DownstreamBudgetBytes = budget,
+            LinkAcks = acks,
         };
         registry.Open(session);
         return (session, writer);

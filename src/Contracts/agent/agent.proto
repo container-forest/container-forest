@@ -66,6 +66,8 @@ message ControllerMessage {
     Fragment              fragment                = 24;
     SessionFull           session_full            = 25;
     LinkTerminalDown      terminal_down           = 26;
+    // Sent only to an agent whose Hello has link_acks.
+    LinkAck               link_ack                = 27;
   }
 }
 
@@ -83,6 +85,11 @@ message AgentMessage {
     Fragment        fragment        = 8;
     LinkTerminalUp  terminal_up     = 9;
   }
+  // Capped connections with acks (Hello.link_acks): the message's number on the link, from 1 up, for every message
+  // except Hello and Heartbeat (those belong to one session). The aggregator handles the numbered messages in this
+  // order whichever session they come on, skips one it has had, and acknowledges them with LinkAck; the agent sends
+  // what a session ended without having acknowledged again on the next. 0 = not numbered.
+  uint64 link_seq = 20;
 }
 
 // boot_id changes after a host reboot; the aggregator then re-sends file secrets (rehydrate).
@@ -106,6 +113,12 @@ message Hello {
   // sends SessionFull and writes nothing more there; what follows waits for the agent's next session of the same link.
   // Messages larger than a fragment travel as Fragment in both directions. 0 = no budget, no fragments.
   uint32 downstream_budget_bytes = 9;
+  // The agent numbers its messages (AgentMessage.link_seq) and wants LinkAck: it keeps what is not acknowledged and
+  // sends it again when its session ends without the ack. Only with link_id.
+  bool link_acks = 10;
+  // With link_acks: the agent will send nothing numbered up to this again (acknowledged, or given up on). A link the
+  // aggregator starts for this session waits for link_acked + 1 next; one it takes over moves on to it if behind.
+  uint64 link_acked = 11;
 }
 
 // A piece of one AgentMessage or ControllerMessage, serialized, for capped connections (ADR-0023): some networks
@@ -118,6 +131,13 @@ message Fragment {
   uint32 index = 2;
   bool last = 3;
   bytes data = 4;
+}
+
+// The aggregator has handled every message of the link numbered up to received (AgentMessage.link_seq), on whatever
+// session it came. Cumulative; sent on the link's newest session soon after messages come, right after Hello, and at
+// once when the agent ends its side of a session.
+message LinkAck {
+  uint64 received = 1;
 }
 
 // The aggregator has used this session's downstream_budget_bytes: the agent should open its next session now.

@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using ContainerForest.Cli.Api;
 using ContainerForest.Cli.Api.Generated.Models;
 using ContainerForest.Cli.Secrets;
 
@@ -22,6 +23,9 @@ internal sealed class AggregatorKeys
 
     /// <summary>"prod" or "prod/web" → its newest key.</summary>
     public IReadOnlyDictionary<string, string> NewestByOwner => newestByOwner;
+
+    /// <summary>The registered recovery keys (ADR-0024) of every environment and of those you see, removed ones included.</summary>
+    public IReadOnlyList<RecoveryKeyResponse> RecoveryKeys { get; private set; } = [];
 
     /// <summary>The environments you can see, with their stacks and keys.</summary>
     public IReadOnlyList<(EnvironmentResponse Environment, IReadOnlyList<StackResponse> Stacks, IReadOnlyList<AgeKeyResponse> Keys)> Environments { get; private set; } = [];
@@ -50,15 +54,86 @@ internal sealed class AggregatorKeys
         }
 
         keys.Environments = environments;
+        try
+        {
+            keys.RecoveryKeys = await context.Api.ListRecoveryKeysAsync(context.CancellationToken);
+        }
+        catch (ServerProblemException exception) when (exception.Status == 404)
+        {
+            // An aggregator older than ADR-0024 has no register: nothing is a recovery key.
+        }
+
         return keys;
     }
 
-    /// <summary>The owners of the recipients, by name, in order; recipients that are no key you can see are left out.</summary>
-    public IReadOnlyList<string> Owners(IEnumerable<string> recipients) =>
-        recipients.Where(ownerByRecipient.ContainsKey).Select(r => ownerByRecipient[r]).Distinct().Order(StringComparer.Ordinal).ToList();
+    private IEnumerable<RecoveryKeyResponse> Active => RecoveryKeys.Where(k => k.RemovedAt is null);
 
-    /// <summary>How many of the recipients are no key you can see: recovery or personal keys.</summary>
-    public int OtherCount(IEnumerable<string> recipients) => recipients.Distinct().Count(r => !ownerByRecipient.ContainsKey(r));
+    /// <summary>
+    /// The recovery keys in use that apply to a rule for these owners ("R2", "R2/app"): those of every environment, and
+    /// those of the owners' environments.
+    /// </summary>
+    public IReadOnlyList<RecoveryKeyResponse> RecoveryFor(IEnumerable<string> owners)
+    {
+        var environments = owners.Select(o => o.Split('/')[0]).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return Active.Where(k => k.EnvironmentName is null || environments.Contains(k.EnvironmentName)).OrderBy(k => k.Name, StringComparer.Ordinal).ToList();
+    }
+
+    /// <summary>
+    /// A rule's recipients brought in line with the register (ADR-0024 point 4): its own keys first, then the keys that
+    /// are no aggregator key, without removed recovery keys (and without unregistered ones when asked), then the recovery
+    /// keys that apply and it lacks.
+    /// </summary>
+    /// <param name="owners">Who the rule is for: decides which recovery keys apply.</param>
+    public (IReadOnlyList<string> Recipients, IReadOnlyList<string> Added, IReadOnlyList<string> Dropped) WithRecoveryKeys(
+        IReadOnlyList<string> aggregatorKeys, IEnumerable<string> others, IReadOnlyList<string> owners, bool dropUnregistered)
+    {
+        var applying = RecoveryFor(owners);
+        var kept = new List<string>();
+        var dropped = new List<string>();
+        foreach (var key in others.Distinct().Where(k => !aggregatorKeys.Contains(k) && !ownerByRecipient.ContainsKey(k)))
+        {
+            var registered = RecoveryKeys.Where(r => r.Recipient == key).OrderBy(r => r.RemovedAt is null ? 0 : 1).FirstOrDefault();
+            var removed = registered is not null && registered.RemovedAt is not null;
+            var unregistered = registered is null || (!removed && !applying.Contains(registered));
+            if (removed || (unregistered && dropUnregistered))
+            {
+                dropped.Add(key);
+            }
+            else
+            {
+                kept.Add(key);
+            }
+        }
+
+        var added = applying.Select(k => k.Recipient!).Where(r => !kept.Contains(r)).ToList();
+        return ([.. aggregatorKeys, .. kept, .. added], added, dropped);
+    }
+
+    /// <summary>"R2", "R2/app", "recovery key offline", "removed recovery key old", or the recipient itself.</summary>
+    public string Describe(string recipient) =>
+        ownerByRecipient.TryGetValue(recipient, out var owner) ? owner
+        : RecoveryKeys.Where(k => k.Recipient == recipient).OrderBy(k => k.RemovedAt is null ? 0 : 1).FirstOrDefault() is { } key
+            ? key.RemovedAt is null ? $"recovery key {key.Name}" : $"removed recovery key {key.Name}"
+        : recipient;
+
+    /// <summary>The recipients that are no aggregator key and no recovery key in use: keys nobody registered.</summary>
+    public IReadOnlyList<string> Unregistered(IEnumerable<string> recipients) =>
+        recipients.Distinct().Where(r => !ownerByRecipient.ContainsKey(r) && !Active.Any(k => k.Recipient == r)).ToList();
+
+    /// <summary>
+    /// The owners of the recipients, by name, in order, then the registered recovery keys among them; recipients that are
+    /// no key you can see and no recovery key are left out.
+    /// </summary>
+    public IReadOnlyList<string> Owners(IEnumerable<string> recipients)
+    {
+        var list = recipients.Distinct().ToList();
+        return list.Where(ownerByRecipient.ContainsKey).Select(r => ownerByRecipient[r]).Distinct().Order(StringComparer.Ordinal)
+            .Concat(list.Where(r => !ownerByRecipient.ContainsKey(r) && Active.Any(k => k.Recipient == r)).Select(Describe).Order(StringComparer.Ordinal))
+            .ToList();
+    }
+
+    /// <summary>How many of the recipients are no key you can see and no recovery key in use: unregistered keys.</summary>
+    public int OtherCount(IEnumerable<string> recipients) => Unregistered(recipients).Count;
 
     /// <summary>
     /// The stacks that deploy from this clone's repository (ADR-0021 point 2), by directory: a stack's directory is

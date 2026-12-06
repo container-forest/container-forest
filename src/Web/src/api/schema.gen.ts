@@ -100,6 +100,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/reencryptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ReencryptRepositories"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/webhooks/{repositoryId}": {
         parameters: {
             query?: never;
@@ -1366,6 +1382,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/recovery-keys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListRecoveryKeys"];
+        put?: never;
+        post: operations["RegisterRecoveryKey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/recovery-keys/{id}/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["RemoveRecoveryKey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/git-connections": {
         parameters: {
             query?: never;
@@ -2218,7 +2266,7 @@ export interface components {
             exec: boolean;
         };
         /** @enum {unknown} */
-        AuditAction: "SignedIn" | "SignInFailed" | "SignedOut" | "PasswordChanged" | "DiscordLinked" | "DiscordUnlinked" | "TwoFactorEnabled" | "TwoFactorDisabled" | "RecoveryCodesGenerated" | "UserCreated" | "UserRenamed" | "UserDeactivated" | "UserActivated" | "AdminGranted" | "AdminRevoked" | "PasswordReset" | "UserUnlocked" | "TwoFactorReset" | "RoleGranted" | "RoleChanged" | "RoleRevoked" | "ApiTokenCreated" | "ApiTokenRevoked" | "SigningKeyAdded" | "SigningKeyChanged" | "SigningKeyRemoved" | "EnvironmentCreated" | "EnvironmentUpdated" | "ComposePolicyChanged" | "EnvironmentRemoved" | "EnrollmentTokenIssued" | "AgentRevoked" | "StackCreated" | "StackRemoved" | "StackSourceChanged" | "DeployHookCreated" | "DeployHookRemoved" | "StackRestarted" | "StackTakenDown" | "StackEndorsementChanged" | "StackPolicyAllowancesChanged" | "StackPolicyUnrestrictedChanged" | "StackHoldReleased" | "ImagePolicyAdded" | "ImagePolicyChanged" | "ImagePolicyRemoved" | "ImagePinned" | "ImageUnpinned" | "ImageHookCreated" | "ImageHookRemoved" | "UnmanagedStackStarted" | "UnmanagedStackPulled" | "UnmanagedStackRestarted" | "UnmanagedStackTakenDown" | "DeploymentQueued" | "ContainerStarted" | "ContainerStopped" | "ContainerRestarted" | "ContainerRemoved" | "ContainerExecStarted" | "ContainerExecEnded" | "ContainerAttachStarted" | "ContainerAttachEnded" | "ContainerTerminalClosed" | "SecretsDecrypted" | "SecretRevealed" | "SecretRevealedUnverified" | "SecretEdited" | "IdentityConfirmed" | "SettingsChanged" | "BackupRequested" | "GitPushCredentialChanged" | "AggregatorSigningKeyRotated" | "AggregatorSigningKeyTokenSigned";
+        AuditAction: "SignedIn" | "SignInFailed" | "SignedOut" | "PasswordChanged" | "DiscordLinked" | "DiscordUnlinked" | "TwoFactorEnabled" | "TwoFactorDisabled" | "RecoveryCodesGenerated" | "UserCreated" | "UserRenamed" | "UserDeactivated" | "UserActivated" | "AdminGranted" | "AdminRevoked" | "PasswordReset" | "UserUnlocked" | "TwoFactorReset" | "RoleGranted" | "RoleChanged" | "RoleRevoked" | "ApiTokenCreated" | "ApiTokenRevoked" | "SigningKeyAdded" | "SigningKeyChanged" | "SigningKeyRemoved" | "EnvironmentCreated" | "EnvironmentUpdated" | "ComposePolicyChanged" | "EnvironmentRemoved" | "EnrollmentTokenIssued" | "AgentRevoked" | "StackCreated" | "StackRemoved" | "StackSourceChanged" | "DeployHookCreated" | "DeployHookRemoved" | "StackRestarted" | "StackTakenDown" | "StackEndorsementChanged" | "StackPolicyAllowancesChanged" | "StackPolicyUnrestrictedChanged" | "StackHoldReleased" | "ImagePolicyAdded" | "ImagePolicyChanged" | "ImagePolicyRemoved" | "ImagePinned" | "ImageUnpinned" | "ImageHookCreated" | "ImageHookRemoved" | "UnmanagedStackStarted" | "UnmanagedStackPulled" | "UnmanagedStackRestarted" | "UnmanagedStackTakenDown" | "DeploymentQueued" | "ContainerStarted" | "ContainerStopped" | "ContainerRestarted" | "ContainerRemoved" | "ContainerExecStarted" | "ContainerExecEnded" | "ContainerAttachStarted" | "ContainerAttachEnded" | "ContainerTerminalClosed" | "SecretsDecrypted" | "SecretRevealed" | "SecretRevealedUnverified" | "SecretEdited" | "RecoveryKeyRegistered" | "RecoveryKeyRemoved" | "ReencryptionRun" | "ReencryptionCommitted" | "ReencryptionFailed" | "IdentityConfirmed" | "SettingsChanged" | "BackupRequested" | "GitPushCredentialChanged" | "AggregatorSigningKeyRotated" | "AggregatorSigningKeyTokenSigned";
         /** @enum {unknown} */
         AuditCategory: "Account" | "Users" | "Tokens" | "Environments" | "Stacks" | "Deployments" | "Containers" | "Secrets" | "System";
         /** @enum {unknown} */
@@ -2349,7 +2397,7 @@ export interface components {
             userName: null | string;
         };
         /** @enum {unknown} */
-        CommitEndorsement: "NotChecked" | "Signed" | "ApprovedUnsigned" | "ImageUpdate" | "SecretEdit" | "AlreadyDeployed" | "Rejected";
+        CommitEndorsement: "NotChecked" | "Signed" | "ApprovedUnsigned" | "ImageUpdate" | "SecretEdit" | "Reencryption" | "AlreadyDeployed" | "Rejected";
         /** @enum {unknown} */
         ComposePolicyMode: "Off" | "Audit" | "Enforce";
         ComposePolicyResponse: {
@@ -2607,6 +2655,8 @@ export interface components {
             error: null | string;
             log: components["schemas"]["DeploymentLogLineResponse"][];
             endorsement: components["schemas"]["EndorsementResponse"];
+            /** @default false */
+            unchanged: boolean;
         };
         /** @enum {unknown} */
         DeploymentLogLevel: "Info" | "Warning" | "Error";
@@ -2640,6 +2690,8 @@ export interface components {
             error: null | string;
             endorsement: components["schemas"]["CommitEndorsement"];
             signedBy: null | string;
+            /** @default false */
+            unchanged: boolean;
         };
         /** @enum {unknown} */
         DeploymentStatus: "Queued" | "Running" | "Succeeded" | "Failed" | "Cancelled";
@@ -2695,7 +2747,7 @@ export interface components {
             code: string;
         };
         /** @enum {unknown} */
-        EndorsementProblem: "Unsigned" | "UnsupportedSignature" | "UnknownKey" | "InvalidSignature" | "KeyOutsideScope" | "SignerMayNotDeploy" | "NotDescendant" | "ApprovalOutdated" | "ImageUpdateMismatch" | "SecretEditMismatch" | null;
+        EndorsementProblem: "Unsigned" | "UnsupportedSignature" | "UnknownKey" | "InvalidSignature" | "KeyOutsideScope" | "SignerMayNotDeploy" | "NotDescendant" | "ApprovalOutdated" | "ImageUpdateMismatch" | "SecretEditMismatch" | "ReencryptionMismatch" | null;
         EndorsementResponse: {
             status: components["schemas"]["CommitEndorsement"];
             problem: null | components["schemas"]["EndorsementProblem"];
@@ -2706,6 +2758,8 @@ export interface components {
             imageUpdateId?: null | string;
             /** Format: uuid */
             secretEditId?: null | string;
+            /** Format: uuid */
+            reencryptionId?: null | string;
         };
         EnrollmentTokenResponse: {
             enrollmentToken: string;
@@ -3079,6 +3133,84 @@ export interface components {
         RecoveryCodesResponse: {
             codes: string[];
         };
+        RecoveryKeyResponse: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            recipient: string;
+            /** Format: uuid */
+            environmentId: null | string;
+            environmentName: null | string;
+            description: null | string;
+            createdBy: string;
+            /** Format: date-time */
+            createdAt: string;
+            removedBy: null | string;
+            /** Format: date-time */
+            removedAt: null | string;
+            canRemove: boolean;
+        };
+        ReencryptionBranchResponse: {
+            key: string;
+            /** Format: uuid */
+            repositoryId: string;
+            repository: string;
+            branch: string;
+            head: null | string;
+            status: components["schemas"]["ReencryptionStatus"];
+            reason: null | string;
+            rules: components["schemas"]["ReencryptionRuleChangeResponse"][];
+            files: components["schemas"]["ReencryptionFileChangeResponse"][];
+            leftOut: components["schemas"]["ReencryptionLeftOutResponse"][];
+            unregistered: string[];
+            commit: null | string;
+            headMoved: boolean;
+        };
+        ReencryptionFileChangeResponse: {
+            path: string;
+            newDataKey: boolean;
+            added: string[];
+            removed: string[];
+        };
+        ReencryptionLeftOutResponse: {
+            path: string;
+            reason: string;
+        };
+        ReencryptionRequestBody: {
+            /** Format: uuid */
+            repositoryId?: null | string;
+            /** Format: uuid */
+            environmentId?: null | string;
+            /** @default false */
+            dropUnregistered: boolean;
+            /** @default true */
+            dryRun: boolean;
+            expectedHeads?: null | {
+                [key: string]: string;
+            };
+        };
+        ReencryptionResponse: {
+            dryRun: boolean;
+            branches: components["schemas"]["ReencryptionBranchResponse"][];
+            removedKeys: string[];
+        };
+        ReencryptionRuleChangeResponse: {
+            /** Format: int32 */
+            rule: number | string;
+            pathRegex: null | string;
+            added: string[];
+            removed: string[];
+        };
+        /** @enum {unknown} */
+        ReencryptionStatus: "UpToDate" | "Planned" | "Committed" | "Skipped" | "Failed";
+        RegisterRecoveryKeyRequest: {
+            name: string;
+            recipient: string;
+            /** Format: uuid */
+            environmentId?: null | string;
+            description?: null | string;
+            confirmation?: null | string;
+        };
         RegistryCredentialResponse: {
             /** Format: uuid */
             id: string;
@@ -3088,6 +3220,9 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+        };
+        RemoveRecoveryKeyRequest: {
+            confirmation?: null | string;
         };
         RenamePasskeyRequest: {
             name: string;
@@ -3173,7 +3308,7 @@ export interface components {
             encryptedValues: components["schemas"]["SecretValueRangeResponse"][];
         };
         /** @enum {unknown} */
-        SecretKeyKind: "Environment" | "Stack" | "Unknown";
+        SecretKeyKind: "Environment" | "Stack" | "Unknown" | "Recovery" | "RemovedRecovery";
         SecretRecipientResponse: {
             recipient: string;
             kind: components["schemas"]["SecretKeyKind"];
@@ -3797,6 +3932,57 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ReencryptRepositories: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReencryptionRequestBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReencryptionResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -9273,6 +9459,209 @@ export interface operations {
             };
             /** @description Too Many Requests */
             429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListRecoveryKeys: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecoveryKeyResponse"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    RegisterRecoveryKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RegisterRecoveryKeyRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecoveryKeyResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    RemoveRecoveryKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RemoveRecoveryKeyRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

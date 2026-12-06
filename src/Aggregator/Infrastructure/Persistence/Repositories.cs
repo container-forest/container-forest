@@ -199,7 +199,8 @@ internal sealed class DeploymentRepository(AggregatorDbContext db)
             .OrderByDescending(d => d.QueuedAt)
             .Take(limit)
             .Select(d => new DeploymentSummary(
-                d.Id, d.Status, d.Trigger, d.PullPolicy, d.Commit, d.QueuedAt, d.StartedAt, d.FinishedAt, d.Error, d.Endorsement, d.SignerName))
+                d.Id, d.Status, d.Trigger, d.PullPolicy, d.Commit, d.QueuedAt, d.StartedAt, d.FinishedAt, d.Error, d.Endorsement, d.SignerName,
+                d.Unchanged))
             .ToListAsync(cancellationToken);
 }
 
@@ -282,6 +283,9 @@ internal sealed class AgeKeyRepository(AggregatorDbContext db) : EfRepository<Ag
     public async Task<IReadOnlyList<AgeKey>> ListByEnvironmentAsync(EnvironmentId environmentId, CancellationToken cancellationToken) =>
         await Set.Where(k => k.EnvironmentId == environmentId).OrderByDescending(k => k.CreatedAt).ThenByDescending(k => k.Id)
             .ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<AgeKey>> ListAllAsync(CancellationToken cancellationToken) =>
+        await Set.OrderByDescending(k => k.CreatedAt).ThenByDescending(k => k.Id).ToListAsync(cancellationToken);
 
     public async Task<IReadOnlyList<AgeKey>> FindByRecipientsAsync(
         IReadOnlyCollection<string> recipients, CancellationToken cancellationToken) =>

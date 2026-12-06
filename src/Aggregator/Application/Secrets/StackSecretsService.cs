@@ -31,11 +31,17 @@ public enum SecretKeyKind
     /// <summary>A key of one stack (ADR-0012).</summary>
     Stack,
 
-    /// <summary>No key the aggregator has, e.g. someone's own key for plain sops.</summary>
+    /// <summary>No key the aggregator has and not registered for the stack's environment (ADR-0024): someone's own key.</summary>
     Unknown,
+
+    /// <summary>A registered recovery key (ADR-0024) that applies to the stack's environment.</summary>
+    Recovery,
+
+    /// <summary>A recovery key that was registered and has been removed: it still reads this file.</summary>
+    RemovedRecovery,
 }
 
-/// <param name="Name">"R2" for an environment key, "R2/app" for a stack key; null for an unknown key.</param>
+/// <param name="Name">"R2" for an environment key, "R2/app" for a stack key, a recovery key's name; null for an unknown key.</param>
 public sealed record SecretRecipient(string Recipient, SecretKeyKind Kind, string? Name);
 
 /// <param name="Path">From the repository root.</param>
@@ -123,6 +129,7 @@ public sealed partial class StackSecretsService(
     IGitRepositoryRepository repositories,
     IGitConnectionRepository connections,
     IAgeKeyRepository keys,
+    IRecoveryKeyRepository recoveryKeys,
     ISecretEditRecordRepository records,
     IGitSource git,
     ICommitInspector inspector,
@@ -170,16 +177,22 @@ public sealed partial class StackSecretsService(
         var encrypted = snapshot.Files.Where(f => SopsFile.IsEncrypted(f.Path, f.Content)).ToList();
         var recipients = encrypted.SelectMany(f => SopsFile.AgeRecipients(f.Content)).ToHashSet(StringComparer.Ordinal);
         var known = await keys.FindByRecipientsAsync(recipients, cancellationToken);
-        var names = await NamesAsync(known, cancellationToken);
+        var keyDirectory = await SecretKeyDirectory.LoadAsync(keys, recoveryKeys, environments, stacks, cancellationToken);
 
         var files = new List<StackSecretFile>();
         foreach (var file in encrypted.OrderBy(f => f.Path.Value, StringComparer.Ordinal))
         {
             var path = InRepository(loaded.Stack, file.Path);
             var fileRecipients = SopsFile.AgeRecipients(file.Content).Order(StringComparer.Ordinal)
-                .Select(r => known.FirstOrDefault(k => k.Recipient == r) is { } key
-                    ? new SecretRecipient(r, key.StackId is null ? SecretKeyKind.Environment : SecretKeyKind.Stack, names[key.Id])
-                    : new SecretRecipient(r, SecretKeyKind.Unknown, null))
+                .Select(r => keyDirectory.Classify(r, loaded.Stack.EnvironmentId) switch
+                {
+                    { Kind: RecipientKind.Environment } c => new SecretRecipient(r, SecretKeyKind.Environment, c.Name),
+                    { Kind: RecipientKind.Stack } c => new SecretRecipient(r, SecretKeyKind.Stack, c.Name),
+                    { Kind: RecipientKind.Recovery } c => new SecretRecipient(r, SecretKeyKind.Recovery, c.Name),
+                    { Kind: RecipientKind.RemovedRecovery } c => new SecretRecipient(r, SecretKeyKind.RemovedRecovery, c.Name),
+                    { Kind: RecipientKind.RecoveryOfOtherEnvironment } c => new SecretRecipient(r, SecretKeyKind.Unknown, $"{c.Name} ({c.EnvironmentName})"),
+                    _ => new SecretRecipient(r, SecretKeyKind.Unknown, null),
+                })
                 .ToList();
             var read = ReadValues(file.Path, file.Content);
             var last = await inspector.HistoryAsync(loaded.Repository, at, path.Value, 1, cancellationToken);
@@ -601,20 +614,6 @@ public sealed partial class StackSecretsService(
     {
         var directory = stack.ComposePath.Directory;
         return directory.Length == 0 ? path : StackFilePath.Parse($"{directory}/{path.Value}");
-    }
-
-    private async Task<Dictionary<AgeKeyId, string>> NamesAsync(IReadOnlyList<AgeKey> found, CancellationToken cancellationToken)
-    {
-        var names = new Dictionary<AgeKeyId, string>();
-        foreach (var key in found)
-        {
-            var environment = await environments.FindAsync(key.EnvironmentId, cancellationToken);
-            var stack = key.StackId is { } stackId ? await stacks.FindAsync(stackId, cancellationToken) : null;
-            var environmentName = environment?.Name.ToString() ?? "?";
-            names[key.Id] = stack is null ? environmentName : $"{environmentName}/{stack.Name}";
-        }
-
-        return names;
     }
 
     /// <summary>A git author email for a user, who has none of their own: their id at the aggregator's author domain.</summary>

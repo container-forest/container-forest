@@ -189,6 +189,7 @@ public sealed record RollbackRequest(string Commit, bool Approve = false);
 /// <param name="ApprovedCommit">The unsigned commit the user who started the deployment approved.</param>
 /// <param name="ImageUpdateId">The aggregator's image update that endorsed the commit or queued the deployment (ADR-0015).</param>
 /// <param name="SecretEditId">The secret edit in the panel that endorsed the commit or queued the deployment (ADR-0020).</param>
+/// <param name="ReencryptionId">The re-encryption commit of the aggregator that endorsed the commit (ADR-0024).</param>
 public sealed record EndorsementResponse(
     CommitEndorsement Status,
     EndorsementProblem? Problem,
@@ -196,8 +197,13 @@ public sealed record EndorsementResponse(
     string? KeyFingerprint,
     string? ApprovedCommit,
     Guid? ImageUpdateId = null,
-    Guid? SecretEditId = null);
+    Guid? SecretEditId = null,
+    Guid? ReencryptionId = null);
 
+/// <param name="Unchanged">
+/// The commit only re-encrypted what was deployed (ADR-0024 point 7): nothing reached the agent, and the stack counts as
+/// running it.
+/// </param>
 public sealed record DeploymentResponse(
     Guid Id,
     DeploymentStatus Status,
@@ -209,7 +215,8 @@ public sealed record DeploymentResponse(
     DateTimeOffset? FinishedAt,
     string? Error,
     CommitEndorsement Endorsement,
-    string? SignedBy);
+    string? SignedBy,
+    bool Unchanged = false);
 
 public sealed record DeploymentDetailsResponse(
     Guid Id,
@@ -223,6 +230,7 @@ public sealed record DeploymentDetailsResponse(
     DateTimeOffset? FinishedAt,
     string? Error,
     IReadOnlyList<DeploymentLogLineResponse> Log,
-    EndorsementResponse Endorsement);
+    EndorsementResponse Endorsement,
+    bool Unchanged = false);
 
 public sealed record DeploymentLogLineResponse(DateTimeOffset At, DeploymentLogLevel Level, string Text);

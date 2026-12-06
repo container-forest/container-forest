@@ -21,6 +21,10 @@ internal sealed class YamlSopsValueReader : ISopsValueReader
         "encrypted_comment_regex", "unencrypted_comment_regex",
     ];
 
+    // sops writes its default into the metadata of a file encrypted without a selector: the same as none.
+    private static bool IsSelector(string name, string value) =>
+        value.Length > 0 && !(name == "unencrypted_suffix" && value == "_unencrypted");
+
     public SopsValues Read(StackFilePath path, byte[] ciphertext)
     {
         var text = Decode(ciphertext);
@@ -77,7 +81,7 @@ internal sealed class YamlSopsValueReader : ISopsValueReader
         {
             foreach (var name in SelectorKeys)
             {
-                if (sops.Children.TryGetValue(new YamlScalarNode(name), out var value) && value is YamlScalarNode { Value: { Length: > 0 } v })
+                if (sops.Children.TryGetValue(new YamlScalarNode(name), out var value) && value is YamlScalarNode { Value: { } v } && IsSelector(name, v))
                 {
                     selectors.Add($"{name}: {v}");
                 }
@@ -99,7 +103,7 @@ internal sealed class YamlSopsValueReader : ISopsValueReader
         var values = lines.Where(v => !isMetadata(v.Path)).ToList();
         var metadata = lines.Where(v => isMetadata(v.Path)).ToDictionary(v => v.Path[metadataPrefix.Length..], v => v.Raw, StringComparer.Ordinal);
         var selectors = SelectorKeys
-            .Where(k => metadata.TryGetValue(k, out var value) && value.Length > 0)
+            .Where(k => metadata.TryGetValue(k, out var value) && IsSelector(k, value))
             .Select(k => $"{k}: {metadata[k]}")
             .ToList();
         return new SopsValues(

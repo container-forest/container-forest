@@ -171,6 +171,7 @@ internal sealed class AggregatorApp : WebApplicationFactory<Program>
             services.Replace(ServiceDescriptor.Singleton<IAgeKeyGenerator>(Sops));
             services.Replace(ServiceDescriptor.Singleton<ISopsDecryptor>(Sops));
             services.Replace(ServiceDescriptor.Singleton<ISopsEncryptor>(Sops));
+            services.Replace(ServiceDescriptor.Singleton<ISopsReencryptor>(Sops));
         });
         Customize?.Invoke(builder);
     }
@@ -276,6 +277,32 @@ internal sealed class StubCommits : ICommitInspector, ICommitSignatureVerifier
     public Task<IReadOnlyList<FileCommit>> HistoryAsync(
         Domain.Repositories.GitRepository repository, Domain.Stacks.CommitSha head, string path, int limit, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<FileCommit>>(History.Take(limit).ToList());
+
+    public Task<IReadOnlyList<RepositoryFile>> ReadFilesAsync(
+        Domain.Repositories.GitRepository repository, Domain.Stacks.CommitSha commit, long maxBytesPerFile, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<RepositoryFile>>(Files
+            .Where(f => f.Key.Commit == commit.Value)
+            .OrderBy(f => f.Key.Path, StringComparer.Ordinal)
+            .Select(f => new RepositoryFile(f.Key.Path, f.Value))
+            .ToList());
+
+    public Task<IReadOnlyList<ChangedPath>> ChangedPathsAsync(
+        Domain.Repositories.GitRepository repository, Domain.Stacks.CommitSha from, Domain.Stacks.CommitSha to, CancellationToken cancellationToken)
+    {
+        var paths = Files.Keys.Where(k => k.Commit == from.Value || k.Commit == to.Value).Select(k => k.Path).Distinct(StringComparer.Ordinal);
+        return Task.FromResult<IReadOnlyList<ChangedPath>>(paths
+            .Select(p => (Path: p, Before: Files.GetValueOrDefault((from.Value, p)), After: Files.GetValueOrDefault((to.Value, p))))
+            .Where(c => c.Before is null || c.After is null || !c.Before.AsSpan().SequenceEqual(c.After))
+            .Select(c => new ChangedPath(c.Path, c.Before is null || c.After is null))
+            .ToList());
+    }
+
+    /// <summary>Commit messages by "since..head"; a range not listed has none.</summary>
+    public System.Collections.Concurrent.ConcurrentDictionary<string, List<string>> Messages { get; } = new();
+
+    public Task<IReadOnlyList<string>?> MessagesSinceAsync(
+        Domain.Repositories.GitRepository repository, Domain.Stacks.CommitSha head, Domain.Stacks.CommitSha since, int limit, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<string>?>(Messages.GetValueOrDefault($"{since.Value}..{head.Value}") ?? []);
 }
 
 /// <summary>
@@ -285,7 +312,7 @@ internal sealed class StubCommits : ICommitInspector, ICommitSignatureVerifier
 /// unencrypted_regex matches the key, and the recipients. A "sops_stub_tampered=1" line fails the MAC unless it is
 /// ignored. The real tools are tested in the infrastructure tests.
 /// </summary>
-internal sealed class StubSops : IAgeKeyGenerator, ISopsDecryptor, ISopsEncryptor
+internal sealed class StubSops : IAgeKeyGenerator, ISopsDecryptor, ISopsEncryptor, ISopsReencryptor
 {
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> identities = new();
     private int generated;
@@ -316,6 +343,23 @@ internal sealed class StubSops : IAgeKeyGenerator, ISopsDecryptor, ISopsEncrypto
             + "sops_version=3.13.3\n";
         return Task.FromResult(System.Text.Encoding.UTF8.GetBytes(text));
     }
+
+    /// <summary>Decrypts and encrypts again for the recipients; which data key is not visible in the stub.</summary>
+    public async Task<byte[]> ReencryptAsync(
+        Domain.Stacks.StackFilePath path,
+        byte[] ciphertext,
+        IReadOnlyList<string> identities,
+        IReadOnlyList<string> recipients,
+        bool newDataKey,
+        CancellationToken cancellationToken)
+    {
+        Reencrypted.Add((path.Value, newDataKey));
+        var plain = await DecryptAsync(path, ciphertext, identities, cancellationToken);
+        return await EncryptAsync(path, plain, new SopsEncryptionRule(recipients), cancellationToken);
+    }
+
+    /// <summary>The files re-encrypted, and whether with a new data key.</summary>
+    public System.Collections.Concurrent.ConcurrentBag<(string Path, bool NewDataKey)> Reencrypted { get; } = [];
 
     public Task<byte[]> DecryptAsync(
         Domain.Stacks.StackFilePath path, byte[] content, IReadOnlyList<string> identities, CancellationToken cancellationToken, bool ignoreMac = false)

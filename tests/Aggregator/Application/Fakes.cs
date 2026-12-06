@@ -512,6 +512,31 @@ internal sealed class InMemoryAgeKeys : InMemoryRepository<AgeKey, AgeKeyId>, IA
 
     public Task<IReadOnlyList<AgeKey>> FindByRecipientsAsync(IReadOnlyCollection<string> recipients, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<AgeKey>>(Items.Where(k => recipients.Contains(k.Recipient)).ToList());
+
+    public Task<IReadOnlyList<AgeKey>> ListAllAsync(CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<AgeKey>>(Items.OrderByDescending(k => k.CreatedAt).ToList());
+}
+
+internal sealed class InMemoryRecoveryKeys : InMemoryRepository<RecoveryKey, RecoveryKeyId>, IRecoveryKeyRepository
+{
+    public IReadOnlyList<RecoveryKey> All => Items;
+
+    public Task<IReadOnlyList<RecoveryKey>> ListAsync(CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<RecoveryKey>>(Items.OrderBy(k => k.IsRemoved).ThenBy(k => k.Name, StringComparer.Ordinal).ToList());
+
+    public Task<RecoveryKey?> FindActiveByNameAsync(string name, CancellationToken cancellationToken) =>
+        Task.FromResult(Items.SingleOrDefault(k => k.Name == name && !k.IsRemoved));
+
+    public Task<RecoveryKey?> FindActiveByRecipientAsync(string recipient, CancellationToken cancellationToken) =>
+        Task.FromResult(Items.SingleOrDefault(k => k.Recipient == recipient && !k.IsRemoved));
+}
+
+internal sealed class InMemoryReencryptionRecords : InMemoryRepository<ReencryptionRecord, ReencryptionRecordId>, IReencryptionRecordRepository
+{
+    public IReadOnlyList<ReencryptionRecord> All => Items;
+
+    public Task<ReencryptionRecord?> FindByCommitAsync(RepositoryId repositoryId, CommitSha commit, CancellationToken cancellationToken) =>
+        Task.FromResult(Items.SingleOrDefault(r => r.RepositoryId == repositoryId && r.Commit == commit));
 }
 
 /// <summary>Hands out <see cref="Keys"/> in order.</summary>
@@ -658,4 +683,18 @@ internal sealed class FakeTerminalSession : ITerminalSession
         Disposed = true;
         return ValueTask.CompletedTask;
     }
+}
+
+/// <summary>A .sops.yaml reader with one rule for every file; versions are "the same except recipients" when equal.</summary>
+internal sealed class FakeSopsConfigReader : ISopsConfigReader
+{
+    public SopsEncryptionRule RuleFor(string config, StackFilePath path) => new(["age1"]);
+
+    public IReadOnlyList<SopsConfigRule> ReadRules(string config) => [];
+
+    public int? RuleIndexFor(string config, string path) => null;
+
+    public string WithRecipients(string config, IReadOnlyDictionary<int, IReadOnlyList<string>> recipients) => config;
+
+    public bool SameExceptRecipients(string before, string after) => before == after;
 }

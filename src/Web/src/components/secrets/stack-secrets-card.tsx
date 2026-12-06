@@ -271,14 +271,16 @@ function SecretFileItem({
             <Badge
               key={recipient.recipient}
               variant={
-                recipient.kind === "Unknown" ? "destructive" : "secondary"
+                recipient.kind === "Unknown" || recipient.kind === "RemovedRecovery" ? "destructive" : "secondary"
               }
               title={recipient.recipient}
             >
               {recipient.kind === "Unknown"
-                ? t("secrets.unknownKey", {
-                    key: shortRecipient(recipient.recipient),
-                  })
+                ? recipient.name
+                  ? t("secrets.otherEnvironmentKey", { name: recipient.name })
+                  : t("secrets.unknownKey", {
+                      key: shortRecipient(recipient.recipient),
+                    })
                 : t(`secrets.keyKind.${recipient.kind}`, {
                     name: recipient.name,
                   })}

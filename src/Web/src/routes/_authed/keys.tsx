@@ -3,9 +3,10 @@ import { type ErrorComponentProps, createFileRoute, redirect } from "@tanstack/r
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useCreateAgeKeyMutation, useDeleteAgeKeyMutation } from "@/api/keys";
-import { ageKeysQuery, environmentsQuery, stacksQuery } from "@/api/queries";
+import { ageKeysQuery, environmentsQuery, meQuery, stacksQuery } from "@/api/queries";
 import { ConfirmAction } from "@/components/confirm-action";
 import { CopyButton } from "@/components/copy-button";
+import { RecoveryKeysSection } from "@/components/keys/recovery-keys-section";
 import { ErrorText } from "@/components/form-messages";
 import { Loader2Icon, PlusIcon, Trash2Icon } from "@/components/icons";
 import { Badge } from "@/components/ui/badge";
@@ -62,6 +63,7 @@ function KeysScreen() {
 function EnvironmentKeys({ environment }: { environment: Environment }) {
   const { t, i18n } = useTranslation();
   const keys = useQuery(ageKeysQuery(environment.id));
+  const me = useQuery(meQuery);
   const create = useCreateAgeKeyMutation(environment.id);
   const remove = useDeleteAgeKeyMutation(environment.id);
   const stacks = useQuery(stacksQuery(environment.id));
@@ -221,6 +223,8 @@ function EnvironmentKeys({ environment }: { environment: Environment }) {
         </div>
       </section>
 
+      <RecoveryKeysSection environment={environment} isAdmin={me.data?.isAdmin === true} />
+
       {current && <HowTo environment={environment} recipient={current.recipient} />}
     </div>
   );
@@ -239,19 +243,19 @@ function HowTo({ environment, recipient }: { environment: Environment; recipient
         <p className="text-muted-foreground mt-1 text-sm">{t("keys.howTo.description")}</p>
       </div>
       <ol className="grid list-decimal gap-4 pl-5 text-sm">
-        <li className="grid gap-2">
+        <li className="space-y-2">
           <span>{t("keys.howTo.config")}</span>
           <pre className="bg-muted overflow-x-auto rounded-md p-3 font-mono text-xs">{config}</pre>
           <div>
             <CopyButton text={config} label={t("keys.howTo.copyConfig")} />
           </div>
         </li>
-        <li className="grid gap-2">
+        <li className="space-y-2">
           <span>{t("keys.howTo.encrypt")}</span>
           <pre className="bg-muted overflow-x-auto rounded-md p-3 font-mono text-xs">{sopsCommands.encrypt}</pre>
         </li>
         <li>{t("keys.howTo.deploy")}</li>
-        <li className="grid gap-2">
+        <li className="space-y-2">
           <span>{t("keys.howTo.rotate")}</span>
           <pre className="bg-muted overflow-x-auto rounded-md p-3 font-mono text-xs">{sopsCommands.updateKeys}</pre>
         </li>

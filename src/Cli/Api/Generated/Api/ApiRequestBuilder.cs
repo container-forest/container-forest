@@ -10,6 +10,8 @@ using ContainerForest.Cli.Api.Generated.Api.Me;
 using ContainerForest.Cli.Api.Generated.Api.NotificationChannels;
 using ContainerForest.Cli.Api.Generated.Api.NotificationRules;
 using ContainerForest.Cli.Api.Generated.Api.Notifications;
+using ContainerForest.Cli.Api.Generated.Api.RecoveryKeys;
+using ContainerForest.Cli.Api.Generated.Api.Reencryptions;
 using ContainerForest.Cli.Api.Generated.Api.Repositories;
 using ContainerForest.Cli.Api.Generated.Api.Sops;
 using ContainerForest.Cli.Api.Generated.Api.Stacks;
@@ -79,6 +81,16 @@ namespace ContainerForest.Cli.Api.Generated.Api
         public global::ContainerForest.Cli.Api.Generated.Api.Notifications.NotificationsRequestBuilder Notifications
         {
             get => new global::ContainerForest.Cli.Api.Generated.Api.Notifications.NotificationsRequestBuilder(PathParameters, RequestAdapter);
+        }
+        /// <summary>The recoveryKeys property</summary>
+        public global::ContainerForest.Cli.Api.Generated.Api.RecoveryKeys.RecoveryKeysRequestBuilder RecoveryKeys
+        {
+            get => new global::ContainerForest.Cli.Api.Generated.Api.RecoveryKeys.RecoveryKeysRequestBuilder(PathParameters, RequestAdapter);
+        }
+        /// <summary>The reencryptions property</summary>
+        public global::ContainerForest.Cli.Api.Generated.Api.Reencryptions.ReencryptionsRequestBuilder Reencryptions
+        {
+            get => new global::ContainerForest.Cli.Api.Generated.Api.Reencryptions.ReencryptionsRequestBuilder(PathParameters, RequestAdapter);
         }
         /// <summary>The repositories property</summary>
         public global::ContainerForest.Cli.Api.Generated.Api.Repositories.RepositoriesRequestBuilder Repositories

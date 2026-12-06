@@ -112,6 +112,7 @@ internal static class ForestCli
                 new RepoAddCommand(),
                 new RepoUpdateCommand(),
                 new RepoRemoveCommand(),
+                new RepoReencryptCommand(),
                 new CommandGroup("webhook", "The repository's push webhook.",
                     new RepoWebhookCreateCommand(),
                     new RepoWebhookRemoveCommand())),
@@ -180,6 +181,10 @@ internal static class ForestCli
                 {
                     Hidden = true,
                 }),
+            new CommandGroup("recovery-key", "Age keys registered to read secrets besides the aggregator, e.g. an offline backup (ADR-0024).",
+                new RecoveryKeyListCommand(),
+                new RecoveryKeyAddCommand(),
+                new RecoveryKeyRemoveCommand()),
             new CommandGroup("git", "The forest git filter.",
                 new GitSetupCommand(),
                 new GitTeardownCommand(),

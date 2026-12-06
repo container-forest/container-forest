@@ -413,7 +413,9 @@ public class VerifyCommitStepTests
     }
 
     private VerifyCommitStep Step() =>
-        new(new CommitEndorsementService(inspector, verifier, keys, users, roles, updates, secretEdits, deployments, new TextImageRewriter()));
+        new(new CommitEndorsementService(
+            inspector, verifier, keys, users, roles, updates, secretEdits, deployments, new TextImageRewriter(), new InMemoryReencryptionRecords(),
+            new InMemoryAgeKeys(), new FakeSecretProtector(), new FakeSopsDecryptor(), new FakeSopsConfigReader()));
 
     private SigningKey AddKey(DeployContext context, Role role, IReadOnlyCollection<EnvironmentId>? environments = null)
     {
@@ -485,6 +487,16 @@ public class VerifyCommitStepTests
 
         public Task<IReadOnlyList<FileCommit>> HistoryAsync(GitRepository repository, CommitSha head, string path, int limit, CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<FileCommit>>([]);
+
+        public Task<IReadOnlyList<RepositoryFile>> ReadFilesAsync(GitRepository repository, CommitSha commit, long maxBytesPerFile, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<RepositoryFile>>([]);
+
+        public Task<IReadOnlyList<ChangedPath>> ChangedPathsAsync(GitRepository repository, CommitSha from, CommitSha to, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<ChangedPath>>([]);
+
+        public Task<IReadOnlyList<string>?> MessagesSinceAsync(
+            GitRepository repository, CommitSha head, CommitSha since, int limit, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<string>?>([]);
     }
 
     private sealed class FakeSignatureVerifier : ICommitSignatureVerifier

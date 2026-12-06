@@ -48,6 +48,9 @@ internal sealed partial class LibGit2SharpGitSource(
     /// <summary>Commits a file's history looks through.</summary>
     private const int MaxHistoryWalk = 5000;
 
+    // Entries of a whole tree read for re-encryption (ADR-0024); a deployment repository has far fewer.
+    private const int MaxTreeWalk = 50_000;
+
     /// <summary>Where an aggregator's commit waits for its push: libgit2 pushes references, not bare commits.</summary>
     private const string PushRef = "refs/forest/image-update";
 
@@ -134,6 +137,84 @@ internal sealed partial class LibGit2SharpGitSource(
                 .ToList();
         }, cancellationToken);
 
+    public Task<IReadOnlyList<RepositoryFile>> ReadFilesAsync(
+        GitRepository repository, CommitSha commit, long maxBytesPerFile, CancellationToken cancellationToken) =>
+        ReadFilesAsync(repository.Id.ToString(), commit, maxBytesPerFile, cancellationToken);
+
+    public Task<IReadOnlyList<ChangedPath>> ChangedPathsAsync(
+        GitRepository repository, CommitSha from, CommitSha to, CancellationToken cancellationToken) =>
+        ChangedPathsAsync(repository.Id.ToString(), from, to, cancellationToken);
+
+    public Task<IReadOnlyList<string>?> MessagesSinceAsync(
+        GitRepository repository, CommitSha head, CommitSha since, int limit, CancellationToken cancellationToken) =>
+        MessagesSinceAsync(repository.Id.ToString(), head, since, limit, cancellationToken);
+
+    /// <param name="cacheKey">Name of the bare clone's directory, as for <see cref="FetchAsync(string, string, GitCredentials?, BranchName, CancellationToken, bool)"/>.</param>
+    internal Task<IReadOnlyList<RepositoryFile>> ReadFilesAsync(
+        string cacheKey, CommitSha commit, long maxBytesPerFile, CancellationToken cancellationToken) =>
+        WithLockAsync(cacheKey, () =>
+        {
+            using var clone = OpenFetched(cacheKey, commit, out var found);
+            var files = new List<RepositoryFile>();
+            var walked = 0;
+            void Walk(Tree tree, string prefix)
+            {
+                foreach (var entry in tree)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    if (++walked > MaxTreeWalk)
+                    {
+                        throw new DeploymentFailedException($"The repository has more than {MaxTreeWalk} files and directories.");
+                    }
+
+                    var path = prefix + entry.Name;
+                    if (entry.TargetType == TreeEntryTargetType.Tree)
+                    {
+                        Walk((Tree)entry.Target, path + "/");
+                    }
+                    else if (entry.TargetType == TreeEntryTargetType.Blob && entry.Mode != Mode.SymbolicLink
+                        && ((Blob)entry.Target).Size <= maxBytesPerFile)
+                    {
+                        files.Add(new RepositoryFile(path, Content(entry)!));
+                    }
+                }
+            }
+
+            Walk(found.Tree, "");
+            return (IReadOnlyList<RepositoryFile>)files;
+        }, cancellationToken);
+
+    internal Task<IReadOnlyList<ChangedPath>> ChangedPathsAsync(
+        string cacheKey, CommitSha from, CommitSha to, CancellationToken cancellationToken) =>
+        WithLockAsync(cacheKey, () =>
+        {
+            using var clone = OpenFetched(cacheKey, to, out var target);
+            var source = clone.Lookup<Commit>(from.Value) ?? throw new DeploymentFailedException($"Commit {from.Short} has not been fetched.");
+            var changes = clone.Diff.Compare<TreeChanges>(source.Tree, target.Tree);
+            return (IReadOnlyList<ChangedPath>)changes
+                .SelectMany(c => c.Path == c.OldPath
+                    ? new[] { new ChangedPath(c.Path, c.Status == ChangeKind.Modified ? c.OldMode != c.Mode : true) }
+                    : new[] { new ChangedPath(c.OldPath, true), new ChangedPath(c.Path, true) })
+                .Select(p => p with { Path = p.Path.Replace('\\', '/') })
+                .DistinctBy(p => p.Path, StringComparer.Ordinal)
+                .ToList();
+        }, cancellationToken);
+
+    internal Task<IReadOnlyList<string>?> MessagesSinceAsync(
+        string cacheKey, CommitSha head, CommitSha since, int limit, CancellationToken cancellationToken) =>
+        WithLockAsync(cacheKey, () =>
+        {
+            using var clone = OpenFetched(cacheKey, head, out var commit);
+            if (clone.Lookup<Commit>(since.Value) is not { } ancestor)
+            {
+                return null;
+            }
+
+            var walk = clone.Commits.QueryBy(new CommitFilter { IncludeReachableFrom = commit, ExcludeReachableFrom = ancestor });
+            var messages = walk.Take(limit + 1).Select(c => c.Message).ToList();
+            return messages.Count > limit ? null : (IReadOnlyList<string>?)messages;
+        }, cancellationToken);
+
     public Task PushAsync(GitRepository repository, GitAccess access, CommitSha commit, BranchName branch, CancellationToken cancellationToken) =>
         PushAsync(repository.Id.ToString(), access.Credentials, commit, branch, cancellationToken);
 
@@ -182,7 +263,7 @@ internal sealed partial class LibGit2SharpGitSource(
     }
 
     /// <summary>
-    /// Creates a commit that replaces one file of its parent, signed: the commit object is built first, signed outside
+    /// Creates a commit that replaces files of its parent, signed: the commit object is built first, signed outside
     /// the lock (ssh-keygen may take a moment), and written with its signature. Nothing is pushed or checked out.
     /// </summary>
     internal async Task<CommitSha> CreateCommitAsync(
@@ -191,14 +272,18 @@ internal sealed partial class LibGit2SharpGitSource(
         var buffer = await WithLockAsync(cacheKey, () =>
         {
             using var repository = OpenFetched(cacheKey, file.Parent, out var parent);
-            if (parent.Tree[file.Path] is not { TargetType: TreeEntryTargetType.Blob } existing || existing.Mode == Mode.SymbolicLink)
+            var definition = TreeDefinition.From(parent.Tree);
+            foreach (var change in file.Files)
             {
-                throw new DeploymentFailedException($"'{file.Path}' is not a file at commit {file.Parent.Short}.");
+                if (parent.Tree[change.Path] is not { TargetType: TreeEntryTargetType.Blob } existing || existing.Mode == Mode.SymbolicLink)
+                {
+                    throw new DeploymentFailedException($"'{change.Path}' is not a file at commit {file.Parent.Short}.");
+                }
+
+                var blob = repository.ObjectDatabase.CreateBlob(new MemoryStream(change.Content));
+                definition.Add(change.Path, blob, existing.Mode);
             }
 
-            var blob = repository.ObjectDatabase.CreateBlob(new MemoryStream(file.Content));
-            var definition = TreeDefinition.From(parent.Tree);
-            definition.Add(file.Path, blob, existing.Mode);
             var tree = repository.ObjectDatabase.CreateTree(definition);
             var author = new Signature(file.AuthorName, file.AuthorEmail, file.When);
             var committer = file.CommitterName is { } name

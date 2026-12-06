@@ -194,6 +194,12 @@ export const containerLogsQuery = (environmentId: string, container: string, tai
   });
 
 /** Age keys of one environment, newest first; only the public parts. */
+/** The registered recovery keys (ADR-0024) of every environment and of those the user sees, removed ones included. */
+export const recoveryKeysQuery = queryOptions({
+  queryKey: ["recovery-keys"],
+  queryFn: async ({ signal }) => unwrap(await api.GET("/api/recovery-keys", { signal })),
+});
+
 export const ageKeysQuery = (environmentId: string) =>
   queryOptions({
     queryKey: ["environments", environmentId, "age-keys"],

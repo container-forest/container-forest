@@ -216,5 +216,13 @@ public class SopsSecretsServiceTests
     private sealed class FakeSopsConfigReader : ISopsConfigReader
     {
         public SopsEncryptionRule RuleFor(string config, StackFilePath path) => new([ProdRecipient]);
+
+        public IReadOnlyList<SopsConfigRule> ReadRules(string config) => [new(0, null, [ProdRecipient], false)];
+
+        public int? RuleIndexFor(string config, string path) => 0;
+
+        public string WithRecipients(string config, IReadOnlyDictionary<int, IReadOnlyList<string>> recipients) => config;
+
+        public bool SameExceptRecipients(string before, string after) => before == after;
     }
 }

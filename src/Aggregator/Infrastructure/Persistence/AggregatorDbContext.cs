@@ -94,6 +94,10 @@ public sealed class AggregatorDbContext : IdentityUserContext<AccountUser, Guid>
 
     public DbSet<SecretEditRecord> SecretEditRecords => Set<SecretEditRecord>();
 
+    public DbSet<RecoveryKey> RecoveryKeys => Set<RecoveryKey>();
+
+    public DbSet<ReencryptionRecord> ReencryptionRecords => Set<ReencryptionRecord>();
+
     public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
     {
         var changes = LiveChanges.Collect(ChangeTracker);
@@ -136,6 +140,8 @@ public sealed class AggregatorDbContext : IdentityUserContext<AccountUser, Guid>
         configurationBuilder.AddStronglyTypedId<ImageUpdateRecordId>();
         configurationBuilder.AddStronglyTypedId<AggregatorSigningKeyId>();
         configurationBuilder.AddStronglyTypedId<SecretEditRecordId>();
+        configurationBuilder.AddStronglyTypedId<RecoveryKeyId>();
+        configurationBuilder.AddStronglyTypedId<ReencryptionRecordId>();
 
         // SQLite has no DateTimeOffset type: stored as text it cannot be compared or ordered in queries.
         configurationBuilder.Properties<DateTimeOffset>().HaveConversion<DateTimeOffsetToBinaryConverter>();

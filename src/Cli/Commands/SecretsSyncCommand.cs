@@ -93,10 +93,21 @@ internal sealed class SecretsSyncCommand(string name = "sync", bool everyFile = 
             context.Output.Note("Commit .gitattributes, .sops.yaml and the staged files.");
         }
 
+        if (rotated + done.Count > 0)
+        {
+            // ADR-0024 point 7: a push of a commit that only re-encrypts then does not redeploy what already runs.
+            context.Output.Note(
+                $"The plain text did not change: commit with the trailer to skip the redeploy, " +
+                $"git commit -m \"secrets: re-encrypt\" --trailer \"{ReencryptTrailer}: true\"");
+        }
+
         return ExitCodes.Ok;
     }
 
     private const string NoRule = "no rule";
+
+    /// <summary>The trailer of a commit that only re-encrypts (ADR-0024 point 7), as the aggregator reads it.</summary>
+    public const string ReencryptTrailer = "Forest-Reencrypt";
 
     // A .sops.yaml the CLI cannot read stops only the rule checks: line endings need no rules.
     private static SopsConfigFile? LoadConfig(GitWorkTree tree, CommandContext context)
@@ -160,22 +171,41 @@ internal sealed class SecretsSyncCommand(string name = "sync", bool everyFile = 
         return (lines, crlf);
     }
 
-    // A rule's key of an environment or stack that has a newer key gets the newer one; other keys stay.
+    /// <summary>
+    /// A rule's key of an environment or stack that has a newer key gets the newer one; then the rule gets the recovery
+    /// keys registered for its environments and loses removed ones (ADR-0024 point 4). Keys nobody registered stay.
+    /// Rules with no key of the aggregator are someone else's and stay as they are.
+    /// </summary>
     private static int Rotate(SopsConfigFile config, AggregatorKeys keys, CommandContext context)
     {
         var rotated = 0;
         foreach (var rule in config.Rules)
         {
-            var renewed = rule.AgeRecipients
-                .Select(r => keys.OwnerByRecipient.TryGetValue(r, out var owner) && keys.NewestByOwner[owner] != r ? keys.NewestByOwner[owner] : r)
-                .Distinct()
-                .ToList();
-            var changed = renewed.Except(rule.AgeRecipients).ToList();
-            if (changed.Count > 0)
+            var own = rule.AgeRecipients.Where(keys.OwnerByRecipient.ContainsKey).ToList();
+            if (own.Count == 0)
             {
-                context.Output.Note($"{SopsConfigEditing.Describe(rule)}: newer key(s) of {string.Join(", ", keys.Owners(changed))}.");
-                rule.SetAge(renewed, []);
-                rotated += changed.Count;
+                continue;
+            }
+
+            var renewed = own.Select(r => keys.NewestByOwner[keys.OwnerByRecipient[r]]).Distinct().ToList();
+            var owners = keys.Owners(renewed);
+            var (target, added, dropped) = keys.WithRecoveryKeys(renewed, rule.AgeRecipients, owners, dropUnregistered: false);
+            var newer = renewed.Except(own).ToList();
+            if (newer.Count > 0)
+            {
+                context.Output.Note($"{SopsConfigEditing.Describe(rule)}: newer key(s) of {string.Join(", ", keys.Owners(newer))}.");
+            }
+
+            if (added.Count > 0 || dropped.Count > 0)
+            {
+                context.Output.Note($"{SopsConfigEditing.Describe(rule)}:");
+                SecretsRules.NoteRecoveryChanges(keys, added, dropped, [], context.Output);
+            }
+
+            if (!target.ToHashSet(StringComparer.Ordinal).SetEquals(rule.AgeRecipients))
+            {
+                rule.SetAge(target, []);
+                rotated += newer.Count + added.Count + dropped.Count;
             }
         }
 

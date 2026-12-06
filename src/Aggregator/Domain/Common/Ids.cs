@@ -159,6 +159,20 @@ public readonly record struct SecretEditRecordId(Guid Value) : IStronglyTypedId<
     public override string ToString() => Value.ToString();
 }
 
+public readonly record struct RecoveryKeyId(Guid Value) : IStronglyTypedId<RecoveryKeyId>
+{
+    public static RecoveryKeyId New() => new(Guid.CreateVersion7());
+    public static RecoveryKeyId From(Guid value) => new(value);
+    public override string ToString() => Value.ToString();
+}
+
+public readonly record struct ReencryptionRecordId(Guid Value) : IStronglyTypedId<ReencryptionRecordId>
+{
+    public static ReencryptionRecordId New() => new(Guid.CreateVersion7());
+    public static ReencryptionRecordId From(Guid value) => new(value);
+    public override string ToString() => Value.ToString();
+}
+
 public readonly record struct AggregatorSigningKeyId(Guid Value) : IStronglyTypedId<AggregatorSigningKeyId>
 {
     public static AggregatorSigningKeyId New() => new(Guid.CreateVersion7());

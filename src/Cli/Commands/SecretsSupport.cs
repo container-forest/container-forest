@@ -41,28 +41,23 @@ internal static class SecretsRules
             : throw new CliException("Name an environment or a stack: --for <environment>[/<stack>].", ExitCodes.Usage);
     }
 
-    /// <exception cref="CliException">A key is not an age public key.</exception>
-    public static IReadOnlyList<string> RecoveryKeys(string[]? keys)
-    {
-        foreach (var key in (keys ?? []).Where(k => !SopsFiles.AgeRecipients(System.Text.Encoding.UTF8.GetBytes(k)).Contains(k)))
-        {
-            throw new CliException($"'{key}' is not an age public key (age1…).", ExitCodes.Usage);
-        }
-
-        return keys ?? [];
-    }
-
     /// <summary>
-    /// The keys every rule has that are no key of the aggregator: the recovery keys of 'init --recovery', which a new
-    /// rule keeps (until registered recovery keys replace the guess, ADR-0021 point 9).
+    /// The --recovery option of 'init' and 'access set' is gone (ADR-0024): recovery keys are registered on the aggregator,
+    /// and the commands add them where they apply. Kept hidden so that a script that passes it learns what to do instead.
     /// </summary>
-    public static IReadOnlyList<string> CommonOtherKeys(SopsConfigFile config, AggregatorKeys keys) =>
-        config.Rules.Count == 0
-            ? []
-            : config.Rules.Select(r => r.AgeRecipients.AsEnumerable())
-                .Aggregate((all, next) => all.Intersect(next, StringComparer.Ordinal))
-                .Where(k => !keys.OwnerByRecipient.ContainsKey(k))
-                .ToList();
+    public static Option<string[]> RemovedRecoveryOption() => new("--recovery") { Hidden = true, Description = "Removed: see 'forest recovery-key add'." };
+
+    /// <exception cref="CliException">The removed --recovery was given.</exception>
+    public static void RefuseRecovery(string[]? keys)
+    {
+        if (keys is { Length: > 0 })
+        {
+            throw new CliException(
+                "--recovery is gone (ADR-0024): an administrator registers the key on the aggregator with " +
+                "'forest recovery-key add <name> <age1…> [--env <environment>]', and 'forest secrets sync' then adds it to the rules here.",
+                ExitCodes.Usage);
+        }
+    }
 
     /// <summary>The protected files a rule encrypts (sops' first match), of the given ones.</summary>
     public static IReadOnlyList<string> FilesOf(SopsConfigFile config, SopsConfigFile.Rule rule, IEnumerable<string> files) =>
@@ -124,6 +119,29 @@ internal static class SecretsRules
     }
 
     public static string Describe(SopsConfigFile.Rule rule) => SopsConfigEditing.Describe(rule);
+
+    /// <summary>Says which recovery keys a rule got or lost, and which keys in it nobody registered (ADR-0024 point 4).</summary>
+    public static void NoteRecoveryChanges(
+        AggregatorKeys keys, IReadOnlyList<string> added, IReadOnlyList<string> dropped, IReadOnlyList<string> unregistered, CliOutput output)
+    {
+        if (added.Count > 0)
+        {
+            output.Note($"Also for {string.Join(", ", added.Select(keys.Describe))}: registered on the aggregator for these environments.");
+        }
+
+        if (dropped.Count > 0)
+        {
+            output.Note(
+                $"No longer for {string.Join(", ", dropped.Select(keys.Describe))}. It still reads what git holds already: change those secrets.");
+        }
+
+        if (unregistered.Count > 0)
+        {
+            output.Note(
+                $"Kept {unregistered.Count} key(s) nobody registered ({string.Join(", ", unregistered.Select(keys.Describe))}); " +
+                "--drop-unregistered removes them, or an administrator registers them with 'forest recovery-key add'.");
+        }
+    }
 }
 
 /// <summary>Encrypts files again for their rules through the clean filter and stages them (ADR-0021 point 1).</summary>

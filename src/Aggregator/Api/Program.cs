@@ -79,6 +79,7 @@ app.MapTerminalEndpoints();
 app.MapAgeKeyEndpoints();
 app.MapSopsEndpoints();
 app.MapSecretEndpoints();
+app.MapRecoveryKeyEndpoints();
 app.MapGitConnectionEndpoints();
 app.MapStackEndpoints();
 app.MapPolicyEndpoints();

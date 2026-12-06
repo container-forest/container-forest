@@ -374,9 +374,15 @@ public sealed class CliEndToEndTests : IDisposable
         {
             Git(repository, "init", "-q", "-b", "main");
 
-            var init = await RunInAsync(app, null, "", repository, null, null, "secrets", "init", "-e", "prod", "--recovery", "age1lggyhqrw2nlhcxprm67z43rta597azn8gknawjehu9d9dl0jq3yqqvfafg");
+            var refused = await RunInAsync(app, null, "", repository, null, null, "secrets", "init", "-e", "prod", "--recovery", "age1lggyhqrw2nlhcxprm67z43rta597azn8gknawjehu9d9dl0jq3yqqvfafg");
+            var registered = await RunAsync(app, null, "", "recovery-key", "add", "backup", "age1lggyhqrw2nlhcxprm67z43rta597azn8gknawjehu9d9dl0jq3yqqvfafg");
+            var init = await RunInAsync(app, null, "", repository, null, null, "secrets", "init", "-e", "prod");
 
+            Assert.Equal(Cli.ExitCodes.Usage, refused.ExitCode);
+            Assert.Contains("forest recovery-key add", refused.Error, StringComparison.Ordinal);
+            Assert.True(registered.ExitCode == 0, registered.Error);
             Assert.True(init.ExitCode == 0, init.Error);
+            Assert.Contains("recovery key backup", init.Error, StringComparison.Ordinal);
             Assert.Contains($"age: {recipient},age1lggyhqrw2nlhcxprm67z43rta597azn8gknawjehu9d9dl0jq3yqqvfafg", await File.ReadAllTextAsync(Path.Combine(repository, ".sops.yaml"), Ct));
             Assert.Contains(".env filter=forest diff=forest", await File.ReadAllTextAsync(Path.Combine(repository, ".gitattributes"), Ct));
             Assert.Contains("forest.context=localhost", Git(repository, "config", "--list"));
@@ -430,7 +436,9 @@ public sealed class CliEndToEndTests : IDisposable
         try
         {
             Git(repository, "init", "-q", "-b", "main");
-            var init = await RunInAsync(app, null, "", repository, null, null, "secrets", "init", "-e", "prod", "--recovery", Recovery);
+            var registered = await RunAsync(app, null, "", "recovery-key", "add", "backup", Recovery, "--description", "in the safe");
+            var init = await RunInAsync(app, null, "", repository, null, null, "secrets", "init", "-e", "prod");
+            Assert.True(registered.ExitCode == 0, registered.Error);
             Assert.True(init.ExitCode == 0, init.Error);
 
             var added = await RunInAsync(app, null, "", repository, null, null, "secrets", "rule", "add", "stacks/staging/=staging");
@@ -441,8 +449,8 @@ public sealed class CliEndToEndTests : IDisposable
             var config = await File.ReadAllTextAsync(Path.Combine(repository, ".sops.yaml"), Ct);
             Assert.Contains($"  - path_regex: '^stacks/staging/'\n    age: {stagingKey},{Recovery}\n", config, StringComparison.Ordinal);
             Assert.True(config.IndexOf("staging", StringComparison.Ordinal) < config.IndexOf("environment prod", StringComparison.Ordinal));
-            Assert.Matches(@"stacks/staging/\s+staging\s+1", listed.Output);
-            Assert.Matches(@"\(every other file\)\s+prod\s+1", listed.Output);
+            Assert.Matches(@"stacks/staging/\s+staging, recovery key backup\s+0", listed.Output);
+            Assert.Matches(@"\(every other file\)\s+prod, recovery key backup\s+0", listed.Output);
 
             var removed = await RunInAsync(app, null, "", repository, null, null, "secrets", "rule", "remove", "stacks/staging/");
 

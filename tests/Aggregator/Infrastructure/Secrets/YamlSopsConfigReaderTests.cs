@@ -53,4 +53,66 @@ public sealed class YamlSopsConfigReaderTests
     [Fact]
     public void Empty_values_of_other_key_types_are_ignored() =>
         Assert.Equal([Prod], reader.RuleFor($"creation_rules:\n  - pgp: ''\n    age: {Prod}\n", StackFilePath.Parse("a.env")).AgeRecipients);
+
+    [Fact]
+    public void Reads_the_rules_in_order()
+    {
+        var rules = reader.ReadRules(Config);
+
+        Assert.Equal([0, 1, 2], rules.Select(r => r.Index));
+        Assert.Equal("^secrets/prod/", rules[0].PathRegex);
+        Assert.Equal([Prod, Recovery], rules[0].AgeRecipients);
+        Assert.Null(rules[2].PathRegex);
+        Assert.False(rules[0].HasOtherKeys);
+        Assert.True(reader.ReadRules("creation_rules:\n  - pgp: ABC\n    age: " + Prod + "\n")[0].HasOtherKeys);
+    }
+
+    [Theory]
+    [InlineData("secrets/prod/db.yaml", 0)]
+    [InlineData("secrets/staging/.env", 1)]
+    [InlineData("apps/web/.env", 2)]
+    public void Finds_the_rule_sops_takes(string path, int index) => Assert.Equal(index, reader.RuleIndexFor(Config, path));
+
+    [Fact]
+    public void Replaces_only_the_age_values_keeping_comments_and_quoting()
+    {
+        var config = $"""
+            # the header stays
+            creation_rules:
+              # environment prod
+              - path_regex: ^secrets/prod/
+                age: {Prod}  # a comment
+                encrypted_regex: ^(data|stringData)$
+              - path_regex: ^secrets/staging/
+                age: '{Staging}'
+            """;
+
+        var updated = reader.WithRecipients(config, new Dictionary<int, IReadOnlyList<string>>
+        {
+            [0] = [Prod, Recovery],
+            [1] = [Staging, Recovery],
+        });
+
+        Assert.Equal(config
+            .Replace($"age: {Prod}  #", $"age: {Prod},{Recovery}  #", StringComparison.Ordinal)
+            .Replace($"age: '{Staging}'", $"age: '{Staging},{Recovery}'", StringComparison.Ordinal), updated);
+        Assert.True(reader.SameExceptRecipients(config, updated));
+    }
+
+    [Fact]
+    public void Refuses_to_rewrite_recipients_that_are_not_on_one_line()
+    {
+        Assert.Throws<SopsConfigException>(() => reader.WithRecipients(Config, new Dictionary<int, IReadOnlyList<string>> { [1] = [Staging] }));
+    }
+
+    [Fact]
+    public void Any_change_but_the_recipients_is_not_the_same()
+    {
+        var before = $"creation_rules:\n  - path_regex: ^a/\n    age: {Prod}\n";
+
+        Assert.True(reader.SameExceptRecipients(before, $"# changed\ncreation_rules:\n  - path_regex: ^a/\n    age: {Prod},{Recovery}\n"));
+        Assert.False(reader.SameExceptRecipients(before, $"creation_rules:\n  - path_regex: ^b/\n    age: {Prod}\n"));
+        Assert.False(reader.SameExceptRecipients(before, $"creation_rules:\n  - path_regex: ^a/\n    age: {Prod}\n    encrypted_regex: ^x$\n"));
+        Assert.False(reader.SameExceptRecipients(before, "not: [valid"));
+    }
 }

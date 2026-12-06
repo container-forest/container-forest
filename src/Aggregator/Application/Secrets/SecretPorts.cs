@@ -11,6 +11,9 @@ public interface IAgeKeyRepository : IRepository<AgeKey, AgeKeyId>
     /// <summary>Newest first: the first key is the one to encrypt new files for.</summary>
     Task<IReadOnlyList<AgeKey>> ListByEnvironmentAsync(EnvironmentId environmentId, CancellationToken cancellationToken);
 
+    /// <summary>Every key of every environment, newest first.</summary>
+    Task<IReadOnlyList<AgeKey>> ListAllAsync(CancellationToken cancellationToken);
+
     /// <summary>The keys, of any environment, whose public keys are among <paramref name="recipients"/>.</summary>
     Task<IReadOnlyList<AgeKey>> FindByRecipientsAsync(IReadOnlyCollection<string> recipients, CancellationToken cancellationToken);
 }
@@ -18,6 +21,22 @@ public interface IAgeKeyRepository : IRepository<AgeKey, AgeKeyId>
 public interface ISecretEditRecordRepository : IRepository<SecretEditRecord, SecretEditRecordId>
 {
     Task<SecretEditRecord?> FindByCommitAsync(StackId stackId, CommitSha commit, CancellationToken cancellationToken);
+}
+
+/// <summary>Registered recovery keys (ADR-0024), removed ones included.</summary>
+public interface IRecoveryKeyRepository : IRepository<RecoveryKey, RecoveryKeyId>
+{
+    /// <summary>Every key, those in use first, by name.</summary>
+    Task<IReadOnlyList<RecoveryKey>> ListAsync(CancellationToken cancellationToken);
+
+    Task<RecoveryKey?> FindActiveByNameAsync(string name, CancellationToken cancellationToken);
+
+    Task<RecoveryKey?> FindActiveByRecipientAsync(string recipient, CancellationToken cancellationToken);
+}
+
+public interface IReencryptionRecordRepository : IRepository<ReencryptionRecord, ReencryptionRecordId>
+{
+    Task<ReencryptionRecord?> FindByCommitAsync(RepositoryId repositoryId, CommitSha commit, CancellationToken cancellationToken);
 }
 
 /// <summary>Creates age key pairs. Implemented with the age-keygen binary in the infrastructure layer.</summary>
@@ -63,13 +82,51 @@ public interface ISopsEncryptor
     Task<byte[]> EncryptAsync(StackFilePath path, byte[] content, SopsEncryptionRule rule, CancellationToken cancellationToken);
 }
 
+/// <summary>Changes the recipients of an encrypted SOPS file (ADR-0024). Implemented with the sops binary.</summary>
+public interface ISopsReencryptor
+{
+    /// <param name="identities">Private keys, one of which is a recipient of the file.</param>
+    /// <param name="recipients">Exactly the age recipients the file is encrypted for afterwards.</param>
+    /// <param name="newDataKey">Encrypt the values with a new data key, as when a recipient is removed.</param>
+    /// <exception cref="SopsDecryptionException">The keys are not recipients of the file, or sops failed.</exception>
+    Task<byte[]> ReencryptAsync(
+        StackFilePath path,
+        byte[] ciphertext,
+        IReadOnlyList<string> identities,
+        IReadOnlyList<string> recipients,
+        bool newDataKey,
+        CancellationToken cancellationToken);
+}
+
 /// <summary>Reads a repository's <c>.sops.yaml</c>. Implemented with YamlDotNet in the infrastructure layer.</summary>
 public interface ISopsConfigReader
 {
     /// <summary>The first creation rule whose <c>path_regex</c> matches the path, as sops chooses it.</summary>
     /// <exception cref="SopsConfigException">The file is not valid, no rule matches, or the rule needs more than age.</exception>
     SopsEncryptionRule RuleFor(string config, StackFilePath path);
+
+    /// <summary>The creation rules, in order (ADR-0024).</summary>
+    /// <exception cref="SopsConfigException">The file is not valid or has no creation rules.</exception>
+    IReadOnlyList<SopsConfigRule> ReadRules(string config);
+
+    /// <summary>The index of the rule sops would take for the path; null when none matches.</summary>
+    /// <exception cref="SopsConfigException">The file is not valid, or a path_regex is not supported.</exception>
+    int? RuleIndexFor(string config, string path);
+
+    /// <summary>
+    /// The file with the age value of each given rule replaced by these recipients; everything else, comments included,
+    /// stays as it is.
+    /// </summary>
+    /// <exception cref="SopsConfigException">A rule's age value is not a scalar on its own (a list or a block scalar).</exception>
+    string WithRecipients(string config, IReadOnlyDictionary<int, IReadOnlyList<string>> recipients);
+
+    /// <summary>Whether two versions of the file differ in nothing but the rules' age recipients; false when either is not valid.</summary>
+    bool SameExceptRecipients(string before, string after);
 }
+
+/// <param name="PathRegex">Null for a rule that takes every file.</param>
+/// <param name="HasOtherKeys">The rule names keys other than age (pgp, kms, key_groups, …).</param>
+public sealed record SopsConfigRule(int Index, string? PathRegex, IReadOnlyList<string> AgeRecipients, bool HasOtherKeys);
 
 /// <summary>
 /// The part of a <c>.sops.yaml</c> creation rule the aggregator encrypts with: age recipients only, and which values

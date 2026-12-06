@@ -67,7 +67,7 @@ internal sealed class SecretsAccessListCommand(string name = "list")
             return ExitCodes.Ok;
         }
 
-        var table = new Table("FILES", "READABLE BY", "OTHER KEYS", "ENCRYPTS", "PROTECTED FILES");
+        var table = new Table("FILES", "READABLE BY", "UNREGISTERED KEYS", "ENCRYPTS", "PROTECTED FILES");
         foreach (var rule in rules)
         {
             var other = rule.OtherAgeKeys.ToString(System.Globalization.CultureInfo.InvariantCulture);
@@ -83,6 +83,19 @@ internal sealed class SecretsAccessListCommand(string name = "list")
         foreach (var rule in rules.Where(r => r.OtherKeyTypes.Count > 0))
         {
             context.Output.Note($"{rule.Files}: the aggregator encrypts only with age keys; this rule works with local sops only.");
+        }
+
+        foreach (var rule in config.Rules)
+        {
+            var unregistered = keys.Unregistered(rule.AgeRecipients);
+            if (unregistered.Count > 0)
+            {
+                context.Output.Note(
+                    $"{SopsConfigEditing.Describe(rule)}: {string.Join(", ", unregistered.Select(keys.Describe))} " +
+                    $"{(unregistered.Count == 1 ? "is" : "are")} registered nowhere: deployments warn about it, and refuse it under an Enforce policy. " +
+                    "An administrator registers it ('forest recovery-key add'), or " +
+                    $"'forest secrets access set {SopsConfigEditing.Argument(rule)} --for {string.Join(',', keys.Owners(rule.AgeRecipients).Where(o => !o.Contains(' ')))} --drop-unregistered' removes it.");
+            }
         }
 
         return ExitCodes.Ok;
@@ -102,9 +115,11 @@ internal sealed class SecretsAccessSetCommand()
     private readonly Option<string[]> targets = ForOption.Create(
         "An environment or <environment>/<stack> (a stack with its own key, ADR-0012); repeat or separate with commas.");
 
-    private readonly Option<string[]> recovery = new("--recovery")
+    private readonly Option<string[]> recovery = SecretsRules.RemovedRecoveryOption();
+
+    private readonly Option<bool> dropUnregistered = new("--drop-unregistered")
     {
-        Description = "Another age public key (age1…) of your own the files are also encrypted for.",
+        Description = "Also remove the keys nobody registered (no environment's, no stack's, no recovery key) from the rule.",
     };
 
     private readonly SelectorOptions selectors = new();
@@ -115,15 +130,19 @@ internal sealed class SecretsAccessSetCommand()
         command.Add(directory);
         command.Add(targets);
         command.Add(recovery);
+        command.Add(dropUnregistered);
         selectors.AddTo(command);
     }
 
-    protected override Task<int> ExecuteAsync(CommandContext context) =>
-        SetAsync(context, context.Value(directory), context.Value(targets)!, SecretsRules.RecoveryKeys(context.Value(recovery)), selectors.Read(context));
+    protected override Task<int> ExecuteAsync(CommandContext context)
+    {
+        SecretsRules.RefuseRecovery(context.Value(recovery));
+        return SetAsync(context, context.Value(directory), context.Value(targets)!, context.Value(dropUnregistered), selectors.Read(context));
+    }
 
     /// <summary>Also what the old 'rule add &lt;prefix&gt;=&lt;target&gt;' does.</summary>
     internal static async Task<int> SetAsync(
-        CommandContext context, string typed, IReadOnlyList<string> owners, IReadOnlyList<string> recoveryKeys, SelectorChange change)
+        CommandContext context, string typed, IReadOnlyList<string> owners, bool dropUnregistered, SelectorChange change)
     {
         var tree = GitWorkTree.Open(context.Host.WorkingDirectory);
         var (config, _) = SecretsRules.LoadOrNew(tree);
@@ -131,13 +150,13 @@ internal sealed class SecretsAccessSetCommand()
         var (names, recipients) = await SecretsRules.ResolveTargetsAsync(context, owners);
         var keys = await AggregatorKeys.LoadAsync(context);
         var rule = config.FindPrefixRule(prefix);
-        int kept;
+
+        // The rule's keys that are no aggregator key stay, unless removed from the register (ADR-0024 point 4) or dropped.
+        var others = rule?.AgeRecipients.Where(k => !keys.OwnerByRecipient.ContainsKey(k)).ToList() ?? [];
+        var (target, added, dropped) = keys.WithRecoveryKeys(recipients, others, names, dropUnregistered);
         if (rule is not null)
         {
-            // The rule's own keys that are no aggregator key stay: recovery or personal keys someone put there.
-            var others = rule.AgeRecipients.Where(k => !keys.OwnerByRecipient.ContainsKey(k)).ToList();
-            kept = others.Count;
-            rule.SetAge([.. recipients, .. others, .. recoveryKeys], names);
+            rule.SetAge(target, names);
             if (!change.IsEmpty)
             {
                 rule.SetSelectors(change.ApplyTo(rule.Selectors));
@@ -145,9 +164,7 @@ internal sealed class SecretsAccessSetCommand()
         }
         else
         {
-            var others = SecretsRules.CommonOtherKeys(config, keys);
-            kept = others.Count;
-            config.AddPrefixRule(prefix, names, [.. recipients, .. others, .. recoveryKeys], change.IsEmpty ? null : change.ApplyTo(SopsSelectors.All));
+            config.AddPrefixRule(prefix, names, target, change.IsEmpty ? null : change.ApplyTo(SopsSelectors.All));
             rule = config.FindPrefixRule(prefix)!;
         }
 
@@ -157,10 +174,7 @@ internal sealed class SecretsAccessSetCommand()
         context.Output.Done(
             $"Files under {(prefix.Length == 0 ? "the repository" : prefix)} are for {string.Join(", ", names)} now " +
             $"(rule {position + 1} of {config.Rules.Count}{before}, encrypts {rule.Selectors.Describe()}).");
-        if (kept > 0)
-        {
-            context.Output.Note($"The rule keeps {kept} key(s) that are no environment's or stack's (recovery keys).");
-        }
+        SecretsRules.NoteRecoveryChanges(keys, added, dropped, keys.Unregistered(target), context.Output);
 
         var (done, skipped) = Reencryption.Run(tree, SecretsRules.FilesOf(config, rule, tree.Filtered(tree.TrackedFiles())));
         Reencryption.NoteSkipped(tree, skipped, context.Output);
@@ -217,7 +231,7 @@ internal sealed class SecretsRuleAddCommand() : ForestCommand("add", "Add a rule
 {
     private readonly Argument<string> rule = new("rule") { Description = "<path prefix>=<environment>, or =<environment>/<stack>." };
 
-    private readonly Option<string[]> recovery = new("--recovery") { Description = "Another age public key (age1…) of your own." };
+    private readonly Option<string[]> recovery = SecretsRules.RemovedRecoveryOption();
 
     protected override void Configure(Command command)
     {
@@ -227,10 +241,11 @@ internal sealed class SecretsRuleAddCommand() : ForestCommand("add", "Add a rule
 
     protected override Task<int> ExecuteAsync(CommandContext context)
     {
+        SecretsRules.RefuseRecovery(context.Value(recovery));
         var (prefix, target) = context.Value(rule).Split('=', 2) is [var p, var e] && p.Trim('/').Length > 0 && e.Length > 0
             ? (p.TrimStart('/'), e)
             : throw new CliException($"{context.Value(rule)}: expected <path prefix>=<environment> or <environment>/<stack>.", ExitCodes.Usage);
-        return SecretsAccessSetCommand.SetAsync(context, prefix, [target], SecretsRules.RecoveryKeys(context.Value(recovery)), new SelectorChange(null, null, false, false));
+        return SecretsAccessSetCommand.SetAsync(context, prefix, [target], dropUnregistered: false, new SelectorChange(null, null, false, false));
     }
 }
 

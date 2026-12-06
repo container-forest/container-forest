@@ -157,10 +157,20 @@ public sealed record GitFileCommit(
     string AuthorEmail,
     DateTimeOffset When,
     string? CommitterName = null,
-    string? CommitterEmail = null)
+    string? CommitterEmail = null,
+    IReadOnlyList<GitFileChange>? OtherFiles = null)
 {
+    /// <summary>Every file the commit replaces: <see cref="Path"/> and <see cref="OtherFiles"/>.</summary>
+    public IEnumerable<GitFileChange> Files => (OtherFiles ?? []).Prepend(new GitFileChange(Path, Content));
+
     // Records print every property; the content of a secret edit is ciphertext, but it does not belong in a log.
-    public override string ToString() => $"{nameof(GitFileCommit)} {{ Parent = {Parent}, Path = {Path} }}";
+    public override string ToString() => $"{nameof(GitFileCommit)} {{ Parent = {Parent}, Path = {Path}, Others = {OtherFiles?.Count ?? 0} }}";
+}
+
+/// <summary>A file a commit replaces with new content; it must be a regular file at the parent already.</summary>
+public sealed record GitFileChange(string Path, byte[] Content)
+{
+    public override string ToString() => $"{nameof(GitFileChange)} {{ Path = {Path} }}";
 }
 
 /// <summary>The git server refused the push because the branch moved: fetch, check and try again.</summary>

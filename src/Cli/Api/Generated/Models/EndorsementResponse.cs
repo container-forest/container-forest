@@ -34,6 +34,8 @@ namespace ContainerForest.Cli.Api.Generated.Models
 #endif
         /// <summary>The problem property</summary>
         public global::ContainerForest.Cli.Api.Generated.Models.EndorsementProblem? Problem { get; set; }
+        /// <summary>The reencryptionId property</summary>
+        public Guid? ReencryptionId { get; set; }
         /// <summary>The secretEditId property</summary>
         public Guid? SecretEditId { get; set; }
         /// <summary>The signedBy property</summary>
@@ -75,6 +77,7 @@ namespace ContainerForest.Cli.Api.Generated.Models
                 { "imageUpdateId", n => { ImageUpdateId = n.GetGuidValue(); } },
                 { "keyFingerprint", n => { KeyFingerprint = n.GetStringValue(); } },
                 { "problem", n => { Problem = n.GetEnumValue<global::ContainerForest.Cli.Api.Generated.Models.EndorsementProblem>(); } },
+                { "reencryptionId", n => { ReencryptionId = n.GetGuidValue(); } },
                 { "secretEditId", n => { SecretEditId = n.GetGuidValue(); } },
                 { "signedBy", n => { SignedBy = n.GetStringValue(); } },
                 { "status", n => { Status = n.GetEnumValue<global::ContainerForest.Cli.Api.Generated.Models.CommitEndorsement>(); } },
@@ -91,6 +94,7 @@ namespace ContainerForest.Cli.Api.Generated.Models
             writer.WriteGuidValue("imageUpdateId", ImageUpdateId);
             writer.WriteStringValue("keyFingerprint", KeyFingerprint);
             writer.WriteEnumValue<global::ContainerForest.Cli.Api.Generated.Models.EndorsementProblem>("problem", Problem);
+            writer.WriteGuidValue("reencryptionId", ReencryptionId);
             writer.WriteGuidValue("secretEditId", SecretEditId);
             writer.WriteStringValue("signedBy", SignedBy);
             writer.WriteEnumValue<global::ContainerForest.Cli.Api.Generated.Models.CommitEndorsement>("status", Status);

@@ -126,12 +126,12 @@ internal sealed class AggregatorApp : WebApplicationFactory<Program>
     }
 
     public async Task<FakeAgent> EnrollAndConnectAsync(
-        string bootId = "boot-1", TerminalSupport terminals = TerminalSupport.Full, string linkId = "")
+        string bootId = "boot-1", TerminalSupport terminals = TerminalSupport.Full, string linkId = "", bool linkAcks = false)
     {
         var environment = await CreateEnvironmentAsync();
         var credentials = await Gateway.EnrollAsync(
             new EnrollRequest { EnrollmentToken = environment.EnrollmentToken, Hostname = "test-host", AgentVersion = "0.0.1" });
-        var agent = await FakeAgent.ConnectAsync(Gateway, credentials, bootId, terminals, linkId);
+        var agent = await FakeAgent.ConnectAsync(Gateway, credentials, bootId, terminals, linkId, linkAcks);
         await WaitUntilOnlineAsync(environment.Id);
         return agent;
     }
@@ -419,12 +419,13 @@ internal sealed class FakeAgent : IAsyncDisposable
         EnrollResponse credentials,
         string bootId,
         TerminalSupport terminals = TerminalSupport.Full,
-        string linkId = "")
+        string linkId = "",
+        bool linkAcks = false)
     {
         var call = gateway.Connect(Credentials(credentials.AgentId, credentials.AgentSecret));
         await call.RequestStream.WriteAsync(new AgentMessage
         {
-            Hello = new Hello { AgentVersion = "0.0.1", DockerVersion = "29.8.0", BootId = bootId, TerminalSupport = terminals, LinkId = linkId },
+            Hello = new Hello { AgentVersion = "0.0.1", DockerVersion = "29.8.0", BootId = bootId, TerminalSupport = terminals, LinkId = linkId, LinkAcks = linkAcks },
         });
         return new FakeAgent(credentials, call);
     }

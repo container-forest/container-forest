@@ -72,8 +72,17 @@ public sealed class AgentGatewayService(
             },
             LinkId = hello.LinkId,
             DownstreamBudgetBytes = (int)Math.Min(hello.DownstreamBudgetBytes, int.MaxValue),
+            LinkAcks = hello.LinkAcks && hello.LinkId.Length > 0,
         };
         registry.Open(session);
+        if (session.LinkAcks)
+        {
+            // A new link starts where the agent is; one taken over moves on past what the agent gave up on. The first
+            // ack also tells the agent that this aggregator acknowledges.
+            session.Link.Settle(hello.LinkAcked, m => Dispatch(session, m));
+            _ = session.Link.AcknowledgeNowAsync(logger);
+        }
+
         metrics.SetSource(environmentId, MetricsMapper.ToSource(hello.MetricsSource), hello.MetricsIntervalSeconds);
         connectivity.Connected(environmentId, session.ConnectedAt);
         logger.LogInformation(
@@ -89,6 +98,12 @@ public sealed class AgentGatewayService(
         try
         {
             reason = await ReceiveAsync(requestStream, session, callAborted);
+            if (reason == AgentClosedTheStream && session.LinkAcks)
+            {
+                // The agent waits briefly for this before it sends the session's messages again.
+                _ = session.Link.AcknowledgeNowAsync(logger);
+            }
+
             if (reason == AgentClosedTheStream && !session.IsHandedOver)
             {
                 // A capped agent ends its old session once Hello is out on the new one (ADR-0023).
@@ -243,7 +258,16 @@ public sealed class AgentGatewayService(
             {
                 stop.CancelAfter(idleTimeout);
                 session.RecordActivity(time.GetUtcNow());
-                Dispatch(session, requestStream.Current);
+                var message = requestStream.Current;
+                if (session.LinkAcks && message.LinkSeq > 0)
+                {
+                    session.Link.Accept(message, m => Dispatch(session, m));
+                    session.Link.ScheduleAck(logger);
+                }
+                else
+                {
+                    Dispatch(session, message);
+                }
             }
 
             return AgentClosedTheStream;

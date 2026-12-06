@@ -13,8 +13,13 @@ namespace ContainerForest.Agent.Connection;
 public sealed class AgentChannelFactory(IOptions<AgentOptions> options)
 {
     /// <param name="meter">Counts the bytes of the channel's connections (capped connections), or null.</param>
+    /// <remarks>
+    /// Disposing the channel disposes its handler too, which closes its connections. Without that a quick-connection
+    /// session's connection stayed open after the session, pinging, until the network froze it.
+    /// </remarks>
     public GrpcChannel Create(ConnectionMeter? meter = null) => GrpcChannel.ForAddress(
-        options.Value.ControllerUrl!, new GrpcChannelOptions { HttpHandler = CreateHandler(options.Value.Connection, meter) });
+        options.Value.ControllerUrl!,
+        new GrpcChannelOptions { HttpHandler = CreateHandler(options.Value.Connection, meter), DisposeHttpClient = true });
 
     public static SocketsHttpHandler CreateHandler(ConnectionOptions connection, ConnectionMeter? meter = null)
     {

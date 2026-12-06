@@ -51,6 +51,8 @@ public sealed class AgentSessionRunner(
         {
             hello.LinkId = link.Id;
             hello.DownstreamBudgetBytes = (uint)budget.DownstreamBudgetBytes;
+            hello.LinkAcks = true;
+            hello.LinkAcked = link.Settled;
         }
         else
         {
@@ -64,9 +66,11 @@ public sealed class AgentSessionRunner(
         using var session = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
         using var heartbeatStop = CancellationTokenSource.CreateLinkedTokenSource(session.Token);
         // A capped session ends gracefully, so nothing written on it is lost: no more writes, the agent's side of the
-        // call is closed and the aggregator ends the call once it has read everything. Others end at once.
+        // call is closed and the aggregator ends the call once it has read everything. Others end at once, and so does
+        // a stalled one: its connection froze, nothing more gets through, and the link sends its messages again.
         using var retirement = control?.Retire.Register(
-            link is null ? static s => ((CancellationTokenSource)s!).Cancel() : _ => _ = RetireGracefullyAsync(writer, heartbeatStop, session),
+            link is null ? static s => ((CancellationTokenSource)s!).Cancel()
+            : _ => _ = budget!.Stalled ? session.CancelAsync() : RetireGracefullyAsync(writer, heartbeatStop, session),
             session);
 
         // Terminal calls opened during this session end with it.

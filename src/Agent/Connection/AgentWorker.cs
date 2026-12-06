@@ -129,7 +129,7 @@ public sealed class AgentWorker(
     private async Task KeepRotatingAsync(AgentCredentials credentials, ConnectionOptions connection, CancellationToken stoppingToken)
     {
         using var linkLifetime = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
-        var link = connection.CappedConnections ? new AgentLink(connection.SessionBytes, linkLifetime.Token, logger) : null;
+        var link = connection.CappedConnections ? new AgentLink(connection.SessionBytes, linkLifetime.Token, logger, time) : null;
         var background = link is null ? [] : new List<Task> { containerEvents.RunAsync(link, linkLifetime.Token) };
         using var terminalsOnLink = link is null ? null : terminals.UseLink(link);
         var retiring = new List<Task>();
@@ -173,7 +173,7 @@ public sealed class AgentWorker(
                     previous = null;
                 }
 
-                if (await WaitForRotationAsync(current, connection.SessionLifetime, stoppingToken))
+                if (await WaitForRotationAsync(current, connection.SessionLifetime, link, stoppingToken))
                 {
                     // It served its whole time or budget: the next failure is a fresh one, retried at once. Capped
                     // sessions last seconds, never a stable session, so without this one failed connection after
@@ -233,9 +233,10 @@ public sealed class AgentWorker(
 
     /// <summary>
     /// True when the session should make way for the next: its lifetime is over and nothing runs on it, or, with a
-    /// budget, its connection has nothing left. False when it ended first.
+    /// budget, its connection has nothing left or has stalled. False when it ended first.
     /// </summary>
-    private async Task<bool> WaitForRotationAsync(RotatingSession session, TimeSpan sessionLifetime, CancellationToken stoppingToken)
+    private async Task<bool> WaitForRotationAsync(
+        RotatingSession session, TimeSpan sessionLifetime, AgentLink? link, CancellationToken stoppingToken)
     {
         using var timer = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
         var due = sessionLifetime > TimeSpan.Zero ? Task.Delay(sessionLifetime, time, timer.Token) : Task.Delay(Timeout.Infinite, timer.Token);
@@ -254,6 +255,8 @@ public sealed class AgentWorker(
                 {
                     // Pings and heartbeats use the connection too, when nothing else is written.
                     budget.Check();
+                    // A connection may freeze under its budget anyway: the aggregator's acks stop coming then.
+                    link?.CheckStalled(budget);
                     if (budget.IsSpent || due.IsCompleted)
                     {
                         return true;

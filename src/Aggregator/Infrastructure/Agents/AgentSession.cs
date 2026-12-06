@@ -65,6 +65,9 @@ public sealed class AgentSession
     /// <summary>Bytes of messages this session may carry to the agent (ADR-0023); 0 = no budget and no fragments.</summary>
     public int DownstreamBudgetBytes { get; init; }
 
+    /// <summary>The agent numbers its messages and wants them acknowledged (<see cref="Hello.LinkAcks"/>).</summary>
+    public bool LinkAcks { get; init; }
+
     /// <summary>Shared with the sessions this one replaces or is replaced by, see <see cref="TakeOver"/>.</summary>
     public AgentLink Link { get; private set; } = new("");
 

@@ -30,4 +30,20 @@ The protocol changes are compatible additions (new `oneof` cases and `Hello` fie
 
 - Each session still costs a Hello and a database write on the aggregator; with a 12 KB budget a busy agent opens a new connection every few seconds, an idle one about once a minute.
 - Terminals (ADR-0022) work over a capped network, but slowly: with a 12 KB budget each connection carries a few KB of output, so typing feels normal and a long output comes in bursts. Live log follows work, but slowly, too.
-- A connection that freezes anyway (a budget set too close to the network's limit) is noticed by the HTTP/2 pings after about 40 s; its commands fail as on any lost connection.
+- A connection that freezes anyway (a budget set too close to the network's limit) is noticed by the HTTP/2 pings after about 40 s; its commands fail as on any lost connection. Since the amendment below, a frozen session is noticed by its missing acks and loses nothing.
+
+## Amendment (2026-12-06): acknowledgements
+
+A deployment on a capped host stayed `running` for 15 minutes and then failed with "did not answer within 900 s", although compose had finished in 17 s. A capture on the host showed why: the network froze the agent's direction of some connections at about 9.7-10.4 KB (TLS included, both directions together) for the agent's traffic of small messages, below the budget of 12000 and well below the 16-24 KB measured with bulk transfers. The deployment's last output lines and its result were in the frozen tail of a session that was being retired. Writing them had succeeded (they were in the socket's buffer), so nothing was sent again; the graceful retirement gave up after 10 s and cancelled the session, which counts as a normal rotation, and the aggregator waited for a result that never came. The limit itself is fuzzy: neither bytes, packets nor age separate frozen connections from healthy ones cleanly, so a lower budget makes this rarer but can't rule it out.
+
+So delivery from the agent no longer depends on a connection getting its bytes through:
+
+1. **The agent numbers its messages** on the link (`AgentMessage.link_seq`, from 1 up; not Hello or heartbeats, which belong to a session) and says so in `Hello` (`link_acks`).
+2. **The aggregator handles numbered messages in their order**, whichever session they come on: it skips a number it has had and holds one that comes early (at most 4096) until the gap before it is filled. It acknowledges what it has handled with a cumulative `LinkAck` on the link's newest session: about 0.5 s after messages came, right after a `Hello`, and at once when the agent ends its side of a session.
+3. **The agent keeps every message until it is acknowledged** (at most 1 MB; past that the oldest are given up on, with a warning). When a session ends, its messages get 2 s for their ack, and those still without one are written again on the current session with their numbers.
+4. **A session whose message waits 10 s for its ack is stalled**: the agent opens the next session and cancels the stalled one at once instead of retiring it gracefully, and its messages go again without waiting. A result lost this way arrives some 10-15 s late instead of never.
+5. **`Hello.link_acked`** is the number up to which the agent sends nothing again (acknowledged or given up on). A link the aggregator starts for the session (after a lost session, or after the aggregator restarted) waits for the number after it; a link it takes over moves on to it if behind, so a message the agent gave up on never holds back the rest.
+
+Both sides stay compatible: an aggregator that doesn't know acks never sends `LinkAck`, and the agent then sends nothing again (it only starts once the first ack has come). An agent that doesn't number its messages gets no acks, and its messages are handled as they come.
+
+At the same time the agent disposes each session's HTTP handler with its channel (`GrpcChannelOptions.DisposeHttpClient`). Before, a retired session's connection stayed open with HTTP/2 pings every 20 s until the network froze it; dozens of such connections were open on a capped host at any time.

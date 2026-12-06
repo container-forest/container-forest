@@ -213,10 +213,7 @@ internal sealed class SecretsInitCommand(string name = "init")
         Description = "Files under a path prefix are for one environment, or one stack with its own key: --rule stacks/prod/=prod, --rule stacks/prod/web/=prod/web. Repeat for each.",
     };
 
-    private readonly Option<string[]> recovery = new("--recovery")
-    {
-        Description = "An age public key of your own (age1…) every file is also encrypted for, to recover secrets without the aggregator.",
-    };
+    private readonly Option<string[]> recovery = SecretsRules.RemovedRecoveryOption();
 
     private readonly Option<string[]> patterns = new("--pattern")
     {
@@ -244,9 +241,10 @@ internal sealed class SecretsInitCommand(string name = "init")
     protected override async Task<int> ExecuteAsync(CommandContext context)
     {
         var tree = GitWorkTree.Open(context.Host.WorkingDirectory);
-        var recoveryKeys = SecretsRules.RecoveryKeys(context.Value(recovery));
+        SecretsRules.RefuseRecovery(context.Value(recovery));
         var change = selectors.Read(context);
         var written = !File.Exists(SopsConfigEditing.PathIn(tree)) || context.Value(force);
+        var recoveryRegistered = true;
         if (written)
         {
             if (!context.HasConnection)
@@ -254,9 +252,9 @@ internal sealed class SecretsInitCommand(string name = "init")
                 throw new CliException("Writing .sops.yaml needs the environments' keys: sign in with 'forest login' first.", ExitCodes.Usage);
             }
 
-            await WriteConfigAsync(context, tree, recoveryKeys, change.IsEmpty ? null : change.ApplyTo(SopsSelectors.All));
+            recoveryRegistered = await WriteConfigAsync(context, tree, change.IsEmpty ? null : change.ApplyTo(SopsSelectors.All));
         }
-        else if ((context.Value(rules) ?? []).Length > 0 || (context.Value(targets) ?? []).Length > 0 || recoveryKeys.Count > 0 || !change.IsEmpty)
+        else if ((context.Value(rules) ?? []).Length > 0 || (context.Value(targets) ?? []).Length > 0 || !change.IsEmpty)
         {
             throw new CliException(
                 ".sops.yaml exists already: change its rules with 'forest secrets access set', or write it again with --force.", ExitCodes.Usage);
@@ -286,39 +284,55 @@ internal sealed class SecretsInitCommand(string name = "init")
             context.Output.Note($"Commit {(written ? ".sops.yaml and " : "")}.gitattributes; files that match them are encrypted when you git add them.");
         }
 
-        if (written && recoveryKeys.Count == 0)
+        if (written && !recoveryRegistered)
         {
-            context.Output.Note("Without --recovery only the aggregator can decrypt these files: keep its data volume backed up.");
+            context.Output.Note(
+                "No recovery key is registered for these environments, so only the aggregator can decrypt these files: keep its data " +
+                "volume backed up, or have an administrator register one ('forest recovery-key add') and run 'forest secrets sync'.");
         }
 
         return ExitCodes.Ok;
     }
 
-    private async Task WriteConfigAsync(CommandContext context, GitWorkTree tree, IReadOnlyList<string> recoveryKeys, SopsSelectors? selected)
+    /// <returns>Whether every rule got at least one recovery key.</returns>
+    private async Task<bool> WriteConfigAsync(CommandContext context, GitWorkTree tree, SopsSelectors? selected)
     {
         var config = SopsConfigFile.Parse(SecretsRules.NewConfig);
+        var keys = await AggregatorKeys.LoadAsync(context);
+        var everyRuleRecoverable = true;
+        IReadOnlyList<string> Recovery(IReadOnlyList<string> owners)
+        {
+            var applying = keys.RecoveryFor(owners).Select(k => k.Recipient!).ToList();
+            everyRuleRecoverable &= applying.Count > 0;
+            if (applying.Count > 0)
+            {
+                context.Output.Note($"{string.Join(", ", owners)}: also for {string.Join(", ", applying.Select(keys.Describe))}.");
+            }
+
+            return applying;
+        }
+
         foreach (var rule in context.Value(rules) ?? [])
         {
             var (prefix, target) = rule.Split('=', 2) is [var p, var e] && p.Length > 0 && e.Length > 0
                 ? (p.TrimStart('/'), e)
                 : throw new CliException($"--rule {rule}: expected <path prefix>=<environment> or <environment>/<stack>.", ExitCodes.Usage);
             var (name, recipient) = await SecretsFiles.ResolveKeyAsync(context, target);
-            config.AddPrefixRule(prefix, [name], [recipient, .. recoveryKeys], selected);
+            config.AddPrefixRule(prefix, [name], [recipient, .. Recovery([name])], selected);
         }
 
         if (context.Value(targets) is { Length: > 0 } named)
         {
             var (names, recipients) = await SecretsRules.ResolveTargetsAsync(context, named);
-            config.AddPrefixRule("", names, [.. recipients, .. recoveryKeys], selected);
+            config.AddPrefixRule("", names, [.. recipients, .. Recovery(names)], selected);
             NoteShared(names, "every other file", context.Output);
         }
         else if ((context.Value(rules) ?? []).Length == 0)
         {
-            var keys = await AggregatorKeys.LoadAsync(context);
             var directories = keys.StackDirectories(tree, context.Output.Note);
             foreach (var directory in directories)
             {
-                config.AddPrefixRule(directory.Directory, directory.Owners, [.. directory.Recipients, .. recoveryKeys], selected);
+                config.AddPrefixRule(directory.Directory, directory.Owners, [.. directory.Recipients, .. Recovery(directory.Owners)], selected);
                 context.Output.Note($"{directory.Label} → {string.Join(", ", directory.Owners)}");
                 NoteShared(directory.Owners, directory.Label, context.Output);
             }
@@ -326,7 +340,7 @@ internal sealed class SecretsInitCommand(string name = "init")
             if (directories.Count == 0)
             {
                 var environment = await context.Api.ResolveEnvironmentAsync(null, context.Connection.DefaultEnvironment, context.CancellationToken);
-                config.AddPrefixRule("", [environment.Name!], [await SecretsKeys.RecipientAsync(context, environment), .. recoveryKeys], selected);
+                config.AddPrefixRule("", [environment.Name!], [await SecretsKeys.RecipientAsync(context, environment), .. Recovery([environment.Name!])], selected);
                 context.Output.Note(
                     $"No stack you can see deploys from this repository (by its remotes), so every file is for '{environment.Name}'. " +
                     "Once the stacks exist: forest secrets access set <directory> --for <environment>[/<stack>].");
@@ -334,6 +348,7 @@ internal sealed class SecretsInitCommand(string name = "init")
         }
 
         await File.WriteAllTextAsync(SopsConfigEditing.PathIn(tree), config.ToString(), context.CancellationToken);
+        return everyRuleRecoverable;
     }
 
     private static void NoteShared(IReadOnlyList<string> owners, string files, CliOutput output)
@@ -430,7 +445,12 @@ internal sealed class SecretsProtectCommand(string name = "protect")
                 (prefix, names, recipients) = (directory.Directory, directory.Owners, directory.Recipients);
             }
 
-            config.AddPrefixRule(prefix, names, [.. recipients, .. SecretsRules.CommonOtherKeys(config, keys)], change.IsEmpty ? null : change.ApplyTo(SopsSelectors.All));
+            var recovery = keys.RecoveryFor(names).Select(k => k.Recipient!).ToList();
+            config.AddPrefixRule(prefix, names, [.. recipients, .. recovery], change.IsEmpty ? null : change.ApplyTo(SopsSelectors.All));
+            if (recovery.Count > 0)
+            {
+                context.Output.Note($"The new rule is also for {string.Join(", ", recovery.Select(keys.Describe))}.");
+            }
             rulesAdded++;
             context.Output.Note($"Files under {(prefix.Length == 0 ? "the repository" : prefix)} are for {string.Join(", ", names)} now: a new rule in .sops.yaml.");
         }

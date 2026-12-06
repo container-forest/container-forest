@@ -2,6 +2,7 @@ using System.CommandLine;
 using ContainerForest.Cli.Api;
 using ContainerForest.Cli.Api.Generated.Models;
 using ContainerForest.Cli.Output;
+using Microsoft.Kiota.Abstractions.Serialization;
 
 namespace ContainerForest.Cli.Commands;
 
@@ -339,6 +340,38 @@ internal sealed class SigningKeyRotateCommand() : ForestCommand("rotate", "Repla
         var key = await context.Api.RotateAggregatorSigningKeyAsync(context.CancellationToken);
         context.Output.Done($"New signing key {key.Fingerprint}; add it to the git servers' service users:");
         context.Output.Secret(key.PublicKey ?? "");
+        return ExitCodes.Ok;
+    }
+}
+
+/// <summary>
+/// <c>forest system signing-key verify-token TOKEN</c>: signs the token Gitea or Forgejo shows to verify an SSH key
+/// with the aggregator's active key, which never leaves the aggregator. The armored signature goes to stdout alone
+/// (it is not a secret, so it can be piped to a clipboard tool), the note to stderr.
+/// </summary>
+internal sealed class SigningKeyVerifyTokenCommand() : ForestCommand(
+    "verify-token", "Sign a git server's SSH key verification token with the aggregator's key (administrators).")
+{
+    private readonly Argument<string> token = new("token")
+    {
+        Description = "The token from the git server's Settings > SSH/GPG Keys > Verify.",
+    };
+
+    protected override void Configure(Command command) => command.Add(token);
+
+    protected override async Task<int> ExecuteAsync(CommandContext context)
+    {
+        var signed = await context.Api.SignAggregatorSigningKeyVerificationTokenAsync(context.Value(token), context.CancellationToken);
+        if (context.Output.IsJson)
+        {
+            await context.Output.Out.WriteLineAsync(await KiotaJsonSerializer.SerializeAsStringAsync(signed));
+            return ExitCodes.Ok;
+        }
+
+        context.Output.Note(
+            $"Signed with {signed.Fingerprint} in the \"{signed.Namespace}\" namespace. Paste the signature below into the "
+            + "git server now: its token changes every minute or so.");
+        context.Output.Secret((signed.Signature ?? "").TrimEnd('\n'));
         return ExitCodes.Ok;
     }
 }

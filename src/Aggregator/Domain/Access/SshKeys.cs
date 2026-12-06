@@ -144,6 +144,11 @@ public sealed record SshSignature
     /// <summary>The namespace git signs commits and tags in; a signature made for another purpose is not a commit signature.</summary>
     public const string GitNamespace = "git";
 
+    /// <summary>
+    /// The namespace Gitea and Forgejo check an SSH key ownership challenge in (Settings → SSH/GPG Keys → Verify).
+    /// </summary>
+    public const string GiteaNamespace = "gitea";
+
     private const string Begin = "-----BEGIN SSH SIGNATURE-----";
     private const string End = "-----END SSH SIGNATURE-----";
 

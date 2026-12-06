@@ -91,6 +91,162 @@ public sealed class QuickConnectionTests : IAsyncLifetime
         Assert.Single(aggregator.Calls);
     }
 
+    [Fact]
+    public async Task Capped_sessions_say_hello_with_their_link_and_a_budget_for_the_aggregator()
+    {
+        var worker = await CreateWorkerAsync(new ConnectionOptions { SessionBytes = 12_000 });
+        await worker.StartAsync(Ct);
+
+        var first = await NextCallAsync();
+        first.Outgoing.Writer.TryWrite(new ControllerMessage { SessionFull = new SessionFull() });
+        var second = await NextCallAsync();
+        await first.Closed.Task.WaitAsync(Patience, Ct);
+        await worker.StopAsync(Ct);
+
+        Assert.NotEqual(first.ConnectionId, second.ConnectionId);
+        Assert.Equal(32, first.Hello.LinkId.Length);
+        Assert.Equal(first.Hello.LinkId, second.Hello.LinkId);
+        Assert.InRange(first.Hello.DownstreamBudgetBytes, 1024u, 12_000u);
+    }
+
+    [Fact]
+    public async Task A_command_carries_on_over_a_capped_rotation_and_answers_on_the_next_session()
+    {
+        docker.StopGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var worker = await CreateWorkerAsync(new ConnectionOptions { SessionBytes = 12_000 });
+        await worker.StartAsync(Ct);
+
+        var first = await NextCallAsync();
+        first.Outgoing.Writer.TryWrite(new ControllerMessage
+        {
+            RequestId = "r1",
+            RestartContainer = new RestartContainer { ContainerId = "c1", TimeoutSeconds = 300 },
+        });
+        await docker.StopStarted.Task.WaitAsync(Patience, Ct);
+        first.Outgoing.Writer.TryWrite(new ControllerMessage { SessionFull = new SessionFull() });
+
+        // Unlike a rotation by time, a full session makes way at once, with the command still running.
+        var second = await NextCallAsync();
+        await first.Closed.Task.WaitAsync(Patience, Ct);
+        docker.StopGate.SetResult();
+        var result = await NextResultAsync(second);
+        await worker.StopAsync(Ct);
+
+        Assert.Equal("r1", result.RequestId);
+        Assert.Null(result.Error);
+    }
+
+    [Fact]
+    public async Task A_command_in_fragments_is_joined_and_run()
+    {
+        var worker = await CreateWorkerAsync(new ConnectionOptions { SessionBytes = 12_000 });
+        await worker.StartAsync(Ct);
+        var call = await NextCallAsync();
+
+        var command = new ControllerMessage
+        {
+            RequestId = "r2",
+            RestartContainer = new RestartContainer { ContainerId = new string('c', 600), TimeoutSeconds = 1 },
+        };
+        foreach (var piece in new FragmentSplitter().Split(command, 100)!)
+        {
+            call.Outgoing.Writer.TryWrite(new ControllerMessage { Fragment = piece });
+        }
+
+        var result = await NextResultAsync(call);
+        await worker.StopAsync(Ct);
+
+        Assert.Equal("r2", result.RequestId);
+    }
+
+    [Fact]
+    public async Task A_capped_agent_sends_resource_usage()
+    {
+        var worker = await CreateWorkerAsync(new ConnectionOptions { SessionBytes = 12_000 }, metricsInterval: TimeSpan.FromSeconds(1));
+        await worker.StartAsync(Ct);
+        var call = await NextCallAsync();
+
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        timeout.CancelAfter(Patience);
+        MetricsSample? sample = null;
+        await foreach (var message in call.Received.Reader.ReadAllAsync(timeout.Token))
+        {
+            if (message.Metrics is { } metrics)
+            {
+                sample = metrics;
+                break;
+            }
+        }
+
+        await worker.StopAsync(Ct);
+        Assert.NotNull(sample);
+        Assert.NotEqual(MetricsSource.Unspecified, call.Hello.MetricsSource);
+    }
+
+    [Fact]
+    public async Task Capped_sessions_move_to_a_fresh_connection_before_their_bytes_run_out()
+    {
+        // Cleartext HTTP/2 costs little per connection; 3000 bytes still fit only some twenty results each.
+        var worker = await CreateWorkerAsync(new ConnectionOptions { SessionBytes = 3000 });
+        await worker.StartAsync(Ct);
+        var first = await NextCallAsync();
+
+        var answered = new HashSet<string>();
+        for (var i = 0; i < 60; i++)
+        {
+            var newest = aggregator.Calls.Last();
+            newest.Outgoing.Writer.TryWrite(new ControllerMessage
+            {
+                RequestId = $"r{i}",
+                RestartContainer = new RestartContainer { ContainerId = "c1", TimeoutSeconds = 1 },
+            });
+            await Task.Delay(50, Ct);
+        }
+
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        timeout.CancelAfter(Patience);
+        while (answered.Count < 60)
+        {
+            foreach (var call in aggregator.Calls)
+            {
+                while (call.Received.Reader.TryRead(out var message))
+                {
+                    if (message.Result is { } result)
+                    {
+                        answered.Add(result.RequestId);
+                    }
+                }
+            }
+
+            await Task.Delay(20, timeout.Token);
+        }
+
+        await worker.StopAsync(Ct);
+        Assert.True(aggregator.Calls.Count > 2, $"{aggregator.Calls.Count} sessions");
+        Assert.Equal(aggregator.Calls.Count, aggregator.Calls.Select(c => c.ConnectionId).Distinct().Count());
+        Assert.Single(aggregator.Calls.Select(c => c.Hello.LinkId).Distinct());
+    }
+
+    [Fact]
+    public async Task A_failed_connection_after_many_good_rotations_is_retried_at_once()
+    {
+        // Every other attempt fails. Without a reset after each good session the waits would double: 1, 2, 4, 8 s ...
+        var attempt = 0;
+        aggregator.Refuse = () => Interlocked.Increment(ref attempt) % 2 == 0;
+        var worker = await CreateWorkerAsync(Lifetime);
+        await worker.StartAsync(Ct);
+
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        timeout.CancelAfter(Patience);
+        while (aggregator.Refused < 6)
+        {
+            await Task.Delay(50, timeout.Token);
+        }
+
+        await worker.StopAsync(Ct);
+        Assert.True(aggregator.Calls.Count >= 6, $"{aggregator.Calls.Count} sessions");
+    }
+
     private async Task<ScriptedAggregator.ConnectCall> NextCallAsync() =>
         await aggregator.Arrivals.Reader.ReadAsync(Ct).AsTask().WaitAsync(Patience, Ct);
 
@@ -109,15 +265,18 @@ public sealed class QuickConnectionTests : IAsyncLifetime
         throw new InvalidOperationException("The session ended without a result.");
     }
 
-    private async Task<AgentWorker> CreateWorkerAsync(TimeSpan sessionLifetime)
+    private Task<AgentWorker> CreateWorkerAsync(TimeSpan sessionLifetime) =>
+        CreateWorkerAsync(new ConnectionOptions { SessionLifetime = sessionLifetime });
+
+    private async Task<AgentWorker> CreateWorkerAsync(ConnectionOptions connection, TimeSpan? metricsInterval = null)
     {
         var options = Options.Create(new AgentOptions
         {
             ControllerUrl = aggregator.Url,
             DataDirectory = dataDirectory,
             HeartbeatInterval = TimeSpan.FromMinutes(1),
-            MetricsInterval = TimeSpan.Zero,
-            Connection = new ConnectionOptions { SessionLifetime = sessionLifetime },
+            MetricsInterval = metricsInterval ?? TimeSpan.Zero,
+            Connection = connection,
         });
         var credentialStore = new CredentialStore(options);
         await credentialStore.SaveAsync(new AgentCredentials("0199a8f0-0000-7000-8000-000000000001", "s3cret"), Ct);
@@ -128,11 +287,13 @@ public sealed class QuickConnectionTests : IAsyncLifetime
         var terminals = new TerminalConnector();
         var metricsCollector = new MetricsCollector(
             new FakeMetricsGateway(), options, TimeProvider.System, NullLogger<MetricsCollector>.Instance);
+        var events = new ContainerEventForwarder(docker, TimeProvider.System, NullLogger<ContainerEventForwarder>.Instance);
+        var metrics = new MetricsForwarder(metricsCollector, options, TimeProvider.System, NullLogger<MetricsForwarder>.Instance);
         var runner = new AgentSessionRunner(
             dispatcher,
-            new ContainerEventForwarder(docker, TimeProvider.System, NullLogger<ContainerEventForwarder>.Instance),
+            events,
             metricsCollector,
-            new MetricsForwarder(metricsCollector, options, TimeProvider.System, NullLogger<MetricsForwarder>.Instance),
+            metrics,
             terminals,
             docker,
             new StubBootIds(),
@@ -146,6 +307,8 @@ public sealed class QuickConnectionTests : IAsyncLifetime
             new AgentChannelFactory(options),
             dispatcher,
             terminals,
+            events,
+            metrics,
             options,
             new ApplicationLifetime(NullLogger<ApplicationLifetime>.Instance),
             TimeProvider.System,

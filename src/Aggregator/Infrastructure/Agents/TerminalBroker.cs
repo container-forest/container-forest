@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Security.Cryptography;
+using ContainerForest.Aggregator.Application.Agents;
 using ContainerForest.Aggregator.Domain.Common;
 using ContainerForest.Contracts.Agent;
 
@@ -47,9 +48,16 @@ public sealed class TerminalBroker
     public int PendingCount => pending.Count;
 }
 
+/// <summary>A terminal session as the aggregator gets it from the agent: on a Terminal call, or on the agent's link (ADR-0023).</summary>
+public interface IAgentTerminal : ITerminalSession
+{
+    /// <summary>Set from the agent's TerminalStarted.</summary>
+    new bool Tty { get; set; }
+}
+
 /// <param name="Secret">Never logged.</param>
 public sealed record PendingTerminal(string Id, byte[] Secret, EnvironmentId EnvironmentId)
 {
     /// <summary>Completed with the call once the agent has claimed the session; cancelled by <see cref="TerminalBroker.Forget"/>.</summary>
-    public TaskCompletionSource<AgentTerminal> Claimed { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    public TaskCompletionSource<IAgentTerminal> Claimed { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 }

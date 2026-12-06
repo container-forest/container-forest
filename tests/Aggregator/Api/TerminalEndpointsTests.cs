@@ -129,6 +129,11 @@ public class TerminalEndpointsTests
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
         var error = await ReceiveAsync(socket);
         Assert.Equal("An administrator closed the terminal.", Encoding.UTF8.GetString(error.AsSpan(1)));
+
+        // Answer the server's close as a browser does; otherwise it waits its whole close timeout before ending the call.
+        var closing = await socket.ReceiveAsync(new byte[16], Ct);
+        Assert.Equal(WebSocketMessageType.Close, closing.MessageType);
+        await socket.CloseOutputAsync(WebSocketCloseStatus.NormalClosure, null, Ct);
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(Ct);
         timeout.CancelAfter(TimeSpan.FromSeconds(5));
         Assert.False(await call.ResponseStream.MoveNext(timeout.Token));

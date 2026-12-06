@@ -10,7 +10,7 @@ namespace ContainerForest.Aggregator.Infrastructure.Agents;
 /// One Terminal call of an agent (ADR-0022), seen as a session. The gRPC handler runs <see cref="RunAsync"/> for as
 /// long as the call lives; disposing the session ends it, which ends the call and so the session on the agent.
 /// </summary>
-public sealed class AgentTerminal : ITerminalSession
+public sealed class AgentTerminal : IAgentTerminal
 {
     /// <summary>Output messages waiting for the reader; a full buffer slows the agent through gRPC flow control.</summary>
     public const int Capacity = 64;

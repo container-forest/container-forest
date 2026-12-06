@@ -84,6 +84,17 @@ internal static class ImageUpdateEndpoints
                 ToResponse(await service.RotateAsync(ct)))
             .WithName("RotateAggregatorSigningKey");
 
+        api.MapPost(
+                "/system/signing-key/verification-signature",
+                async (SignVerificationTokenRequest request, AggregatorSigningKeyService service, CancellationToken ct) =>
+                {
+                    var signed = await service.SignVerificationTokenAsync(request.Token, ct);
+                    return new AggregatorSigningKeyVerificationSignatureResponse(
+                        signed.Key.Fingerprint, signed.Key.PublicKey, signed.Namespace, signed.Signature);
+                })
+            .WithName("SignAggregatorSigningKeyVerificationToken")
+            .ProducesProblem(StatusCodes.Status400BadRequest);
+
         api.MapGet("/settings/image-updates", async (ImageUpdateSettingsService service, CancellationToken ct) =>
                 ToResponse(await service.GetAsync(ct)))
             .WithName("GetImageUpdateSettings");

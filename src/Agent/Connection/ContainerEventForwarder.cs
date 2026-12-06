@@ -15,7 +15,7 @@ public sealed partial class ContainerEventForwarder(IDockerGateway docker, TimeP
     public TimeSpan RetryDelay { get; init; } = TimeSpan.FromSeconds(5);
 
     /// <summary>Returns when the session ends.</summary>
-    public async Task RunAsync(AgentStreamWriter writer, CancellationToken session)
+    public async Task RunAsync(IAgentMessageWriter writer, CancellationToken session)
     {
         while (!session.IsCancellationRequested)
         {
@@ -44,7 +44,7 @@ public sealed partial class ContainerEventForwarder(IDockerGateway docker, TimeP
         }
     }
 
-    private async Task ForwardAsync(DockerContainerEvent dockerEvent, AgentStreamWriter writer, CancellationToken cancellationToken)
+    private async Task ForwardAsync(DockerContainerEvent dockerEvent, IAgentMessageWriter writer, CancellationToken cancellationToken)
     {
         if (!ContainerEventFilter.IsRelevant(dockerEvent.Action))
         {

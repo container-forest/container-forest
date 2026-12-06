@@ -1,5 +1,37 @@
 # Changelog
 
+## [0.16.1](https://github.com/container-forest/container-forest/compare/v0.16.0...v0.16.1) (2026-12-05)
+
+
+### Bug Fixes
+
+* **agent:** retry at once after a failed connection on a capped link ([1aaa80c](https://github.com/container-forest/container-forest/commit/1aaa80c544682a12acabdf83cae0130c16c71ba0))
+* **agent:** retry at once after a failed connection on a capped link ([3e5aef1](https://github.com/container-forest/container-forest/commit/3e5aef1fc6e393b9a0a116a60965f61b2b8aa0bb))
+
+## [0.16.0](https://github.com/container-forest/container-forest/compare/v0.15.0...v0.16.0) (2026-12-05)
+
+
+### Features
+
+* **agent:** capped connections for networks that freeze a connection after a few KB ([8b27c79](https://github.com/container-forest/container-forest/commit/8b27c79957908e3616d3af6a1d38247ad8f3ff14))
+* **agent:** capped connections for networks that freeze a connection after a few KB ([5c13eba](https://github.com/container-forest/container-forest/commit/5c13eba10af331ec5cf8b07cf8f7eb5e900ffc66))
+* terminals on the link with capped connections ([e0242e3](https://github.com/container-forest/container-forest/commit/e0242e33308c1dad8b6d0fbfe463db64485063c5))
+* terminals on the link with capped connections ([086f082](https://github.com/container-forest/container-forest/commit/086f082e23c5498794f85dc806bd020e3fd67d74))
+
+
+### Bug Fixes
+
+* **agent:** send resource usage with capped connections ([e761f54](https://github.com/container-forest/container-forest/commit/e761f5498ed5c7d399a7d53bee09d211ad4d3cdb))
+* **agent:** send resource usage with capped connections ([a5a7db1](https://github.com/container-forest/container-forest/commit/a5a7db1707d851c4026b2e07307c282f793c207c))
+
+## [0.15.0](https://github.com/container-forest/container-forest/compare/v0.14.1...v0.15.0) (2026-12-05)
+
+
+### Features
+
+* **agent:** quick connections and a proxy for the connection to the aggregator ([b4a31b7](https://github.com/container-forest/container-forest/commit/b4a31b78cb5753537ab5db6157dee66f07266377))
+* **agent:** quick connections and a proxy for the connection to the aggregator ([3f229e1](https://github.com/container-forest/container-forest/commit/3f229e154c4232b612bfb12c91b64b630129edc3))
+
 ## [0.14.1](https://github.com/container-forest/container-forest/compare/v0.14.0...v0.14.1) (2026-12-04)
 
 

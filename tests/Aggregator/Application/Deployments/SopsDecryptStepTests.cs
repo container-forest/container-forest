@@ -144,6 +144,72 @@ public class SopsDecryptStepTests
         Assert.Equal(["own-identity", "shared-identity"], Assert.Single(sops.Calls).Identities.Order(StringComparer.Ordinal));
     }
 
+    [Fact]
+    public async Task A_key_nobody_registered_is_a_warning_naming_the_file()
+    {
+        const string Stranger = "age1lggyhqrw2nlhcxprm67z43rta597azn8gknawjehu9d9dl0jq3yqqvfafg";
+        var context = Fetched("compose.yaml", File("compose.yaml", "services: {}"), EncryptedFor(".env", "identity", OldRecipient, Stranger));
+        AddKey(context.Environment, OldRecipient, "identity", Now);
+
+        await Step().ExecuteAsync(context, Ct);
+
+        var warning = Assert.Single(Lines(context, DeploymentLogLevel.Warning));
+        Assert.Contains(".env", warning, StringComparison.Ordinal);
+        Assert.Contains($"unregistered key {Stranger}", warning, StringComparison.Ordinal);
+        Assert.Single(sops.Calls);
+    }
+
+    [Fact]
+    public async Task Under_enforce_a_key_nobody_registered_refuses_before_decrypting()
+    {
+        const string Stranger = "age1lggyhqrw2nlhcxprm67z43rta597azn8gknawjehu9d9dl0jq3yqqvfafg";
+        var context = Fetched(Domain.Policies.ComposePolicyMode.Enforce, "compose.yaml", File("compose.yaml", "services: {}"), EncryptedFor(".env", "identity", OldRecipient, Stranger));
+        AddKey(context.Environment, OldRecipient, "identity", Now);
+
+        var error = await Assert.ThrowsAsync<DeploymentFailedException>(() => Step().ExecuteAsync(context, Ct));
+
+        Assert.Contains("forest recovery-key add", error.Message, StringComparison.Ordinal);
+        Assert.Empty(sops.Calls);
+    }
+
+    [Fact]
+    public async Task Recovery_keys_are_registered_only_for_their_environments_and_while_in_use()
+    {
+        const string Backup = "age1lggyhqrw2nlhcxprm67z43rta597azn8gknawjehu9d9dl0jq3yqqvfafg";
+        var context = Fetched(Domain.Policies.ComposePolicyMode.Enforce, "compose.yaml", File("compose.yaml", "services: {}"), EncryptedFor(".env", "identity", OldRecipient, Backup));
+        AddKey(context.Environment, OldRecipient, "identity", Now);
+        var key = Domain.Secrets.RecoveryKey.Create("backup", Backup, null, null, Domain.Common.UserId.New(), "admin", Now);
+        recoveryKeys.Add(key);
+
+        await Step().ExecuteAsync(context, Ct);
+        Assert.Empty(Lines(context, DeploymentLogLevel.Warning));
+
+        key.Remove(Domain.Common.UserId.New(), "admin", Now);
+        var again = Fetched(Domain.Policies.ComposePolicyMode.Audit, "compose.yaml", File("compose.yaml", "services: {}"), EncryptedFor(".env", "identity", OldRecipient, Backup));
+        keys.Add(AgeKey.Create(again.Environment.Id, NewRecipient, protector.Protect(SecretPurpose.AgeIdentity, "identity"), Now));
+        await Step().ExecuteAsync(again, Ct);
+
+        Assert.Contains("removed recovery key 'backup'", Assert.Single(Lines(again, DeploymentLogLevel.Warning)), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_registered_recovery_key_the_file_lacks_is_a_note()
+    {
+        var context = Fetched("compose.yaml", File("compose.yaml", "services: {}"), EncryptedFor(".env", "identity", OldRecipient));
+        AddKey(context.Environment, OldRecipient, "identity", Now);
+        recoveryKeys.Add(Domain.Secrets.RecoveryKey.Create(
+            "backup", "age1lggyhqrw2nlhcxprm67z43rta597azn8gknawjehu9d9dl0jq3yqqvfafg", context.Environment.Id, null, Domain.Common.UserId.New(), "admin", Now));
+
+        await Step().ExecuteAsync(context, Ct);
+
+        Assert.Empty(Lines(context, DeploymentLogLevel.Warning));
+        Assert.Contains(Lines(context, DeploymentLogLevel.Info), l => l.Contains("not yet re-encrypted for recovery key(s) backup", StringComparison.Ordinal));
+    }
+
+    // Dotenv metadata with the age recipients, as sops writes them.
+    private static SourceFile EncryptedFor(string path, string identity, params string[] recipients) =>
+        File(path, $"encrypted for {identity}: TOKEN=x\n" + string.Concat(recipients.Select((r, i) => $"sops_age__list_{i}__map_recipient={r}\n")) + "sops_version=3.13.3\n");
+
     private SopsDecryptStep Step() => new(keys, recoveryKeys, new InMemoryEnvironments(), new InMemoryStacks(), protector, sops);
 
     private void AddKey(DockerEnvironment environment, string recipient, string identity, DateTimeOffset createdAt) =>

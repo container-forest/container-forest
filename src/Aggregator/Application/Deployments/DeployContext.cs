@@ -48,6 +48,12 @@ public sealed class DeployContext(
 
     public DateTimeOffset Now => time.GetUtcNow();
 
+    /// <summary>
+    /// The private keys the SOPS files were decrypted with; set by <see cref="Steps.SopsDecryptStep"/> when there are
+    /// any, so <see cref="Steps.SkipUnchangedStep"/> can decrypt the deployed commit's files the same way. Never logged.
+    /// </summary>
+    public IReadOnlyList<string>? DecryptionIdentities { get; set; }
+
     /// <summary>Files of the stack directory at the deployed commit; set by <see cref="Steps.GitFetchStep"/>.</summary>
     public GitSnapshot Source
     {

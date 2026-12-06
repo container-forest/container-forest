@@ -61,6 +61,8 @@ public static class DependencyInjection
         services.AddScoped<GitConnectionService>();
         services.AddScoped<RegistryCredentialService>();
         services.AddScoped<AgeKeyService>();
+        services.AddScoped<RecoveryKeyService>();
+        services.AddScoped<ReencryptionService>();
         services.AddScoped<SopsSecretsService>();
         services.AddScoped<StackSecretsService>();
         services.AddScoped<StackService>();
@@ -74,6 +76,7 @@ public static class DependencyInjection
         services.AddScoped<IDeployStep, GitFetchStep>();
         services.AddScoped<IDeployStep, VerifyCommitStep>();
         services.AddScoped<IDeployStep, SopsDecryptStep>();
+        services.AddScoped<IDeployStep, SkipUnchangedStep>();
         services.AddScoped<IDeployStep, ValidateComposeStep>();
         services.AddScoped<IDeployStep, BuildBundleStep>();
         services.AddScoped<IDeployStep, ResolveRegistryAuthStep>();

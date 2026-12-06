@@ -24,6 +24,7 @@ public sealed class ComposePolicyStep(
     Images.IImageUpdateRecordRepository updates,
     Images.IImagePolicyRepository imagePolicies,
     Secrets.ISecretEditRecordRepository secretEdits,
+    Secrets.IReencryptionRecordRepository reencryptions,
     DeploymentOptions options) : IDeployStep
 {
     public string Name => "Check compose policy";
@@ -156,7 +157,8 @@ public sealed class ComposePolicyStep(
         {
             CommitEndorsement.Signed => deployment.SignedBy,
             CommitEndorsement.ApprovedUnsigned => deployment.RequestedBy,
-            CommitEndorsement.ImageUpdate or CommitEndorsement.SecretEdit when await ChainKeepsExemptionAsync(context, cancellationToken)
+            CommitEndorsement.ImageUpdate or CommitEndorsement.SecretEdit or CommitEndorsement.Reencryption
+                when await ChainKeepsExemptionAsync(context, cancellationToken)
                 => deployment.SignedBy,
             _ => null,
         };
@@ -197,6 +199,11 @@ public sealed class ComposePolicyStep(
                 }
 
                 commit = edit.Parent;
+            }
+            else if (await reencryptions.FindByCommitAsync(context.Stack.RepositoryId, commit, cancellationToken) is { } reencryption)
+            {
+                // Only recipients changed (ADR-0024 point 8): it adds nobody, so it neither gives nor takes the exemption.
+                commit = reencryption.Parent;
             }
             else
             {

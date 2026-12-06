@@ -10,7 +10,7 @@ namespace ContainerForest.Aggregator.Infrastructure.Secrets;
 /// Decrypts and encrypts with the sops binary. The file goes in through stdin and the result comes back through
 /// stdout, so plain text never touches the disk; the private keys go in SOPS_AGE_KEY of the child process only.
 /// </summary>
-internal sealed partial class SopsCli(IOptions<SopsOptions> options, ILogger<SopsCli> logger) : ISopsDecryptor, ISopsEncryptor
+internal sealed partial class SopsCli(IOptions<SopsOptions> options, ILogger<SopsCli> logger) : ISopsDecryptor, ISopsEncryptor, ISopsReencryptor
 {
     // sops' exit code when no master key could decrypt the data key (cmd/sops/codes.CouldNotRetrieveKey).
     private const int CouldNotRetrieveKey = 128;
@@ -121,6 +121,76 @@ internal sealed partial class SopsCli(IOptions<SopsOptions> options, ILogger<Sop
         LogEncryptFailed(path.Value, result.ExitCode);
         throw new SopsEncryptionException(
             $"sops failed with exit code {result.ExitCode}; check that '{path}' is valid for its format.");
+    }
+
+    /// <summary>
+    /// Re-encrypts for exactly these recipients (ADR-0024) with sops updatekeys, then sops rotate for a new data key.
+    /// Both work on the encrypted file, so only ciphertext touches the disk, in a directory only this process reads;
+    /// the private keys go in SOPS_AGE_KEY of the child process only. The file's metadata, selectors included, stays.
+    /// </summary>
+    public async Task<byte[]> ReencryptAsync(
+        StackFilePath path,
+        byte[] ciphertext,
+        IReadOnlyList<string> identities,
+        IReadOnlyList<string> recipients,
+        bool newDataKey,
+        CancellationToken cancellationToken)
+    {
+        var directory = Directory.CreateTempSubdirectory("cf-sops-");
+        try
+        {
+            if (!OperatingSystem.IsWindows())
+            {
+                directory.UnixFileMode = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute;
+            }
+
+            var config = Path.Combine(directory.FullName, "config.json");
+            var file = Path.Combine(directory.FullName, path.FileName);
+            await File.WriteAllTextAsync(config, ConfigFor(new SopsEncryptionRule(recipients)), cancellationToken);
+            await File.WriteAllBytesAsync(file, ciphertext, cancellationToken);
+            var keys = new Dictionary<string, string> { ["SOPS_AGE_KEY"] = string.Join('\n', identities) };
+
+            await RunInPlaceAsync(["--config", config, "updatekeys", "--yes", file], keys, path, cancellationToken);
+            if (newDataKey)
+            {
+                await RunInPlaceAsync(["--config", config, "rotate", "--in-place", file], keys, path, cancellationToken);
+            }
+
+            return await File.ReadAllBytesAsync(file, cancellationToken);
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    private async Task RunInPlaceAsync(
+        IReadOnlyList<string> arguments, Dictionary<string, string> keys, StackFilePath path, CancellationToken cancellationToken)
+    {
+        var settings = options.Value;
+        CliResult result;
+        try
+        {
+            result = await CliProcess.RunAsync(settings.SopsPath, arguments, keys, null, settings.Timeout, cancellationToken);
+        }
+        catch (CliUnavailableException ex)
+        {
+            LogUnavailable(ex);
+            throw new SopsDecryptionException("sops is not installed on the aggregator.");
+        }
+        catch (TimeoutException)
+        {
+            throw new SopsDecryptionException($"sops did not finish in {settings.Timeout.TotalSeconds:0} s.");
+        }
+
+        if (result.ExitCode != 0)
+        {
+            // updatekeys and rotate decrypt only the data key, or the values in memory; their errors carry no plain text.
+            LogFailed(path.Value, result.ExitCode, result.Stderr);
+            throw new SopsDecryptionException(result.ExitCode == CouldNotRetrieveKey
+                ? "none of the aggregator's age keys is a recipient of the file."
+                : $"sops {arguments[2]} failed with exit code {result.ExitCode}: {FirstLine(result.Stderr)}");
+        }
     }
 
     /// <summary>One creation rule without path_regex: it applies to whatever file sops is given. JSON is YAML too.</summary>

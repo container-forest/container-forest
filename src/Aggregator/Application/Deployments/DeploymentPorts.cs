@@ -132,7 +132,8 @@ public sealed record DeploymentSummary(
     DateTimeOffset? FinishedAt,
     string? Error,
     CommitEndorsement Endorsement = CommitEndorsement.NotChecked,
-    string? SignerName = null);
+    string? SignerName = null,
+    bool Unchanged = false);
 
 /// <summary>Configuration section "Deployments" (env: CF_DEPLOYMENTS__...).</summary>
 public sealed class DeploymentOptions
@@ -192,7 +193,38 @@ public interface ICommitInspector
     /// <exception cref="DeploymentFailedException">The commit has not been fetched.</exception>
     Task<IReadOnlyList<FileCommit>> HistoryAsync(
         GitRepository repository, CommitSha head, string path, int limit, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The regular files of the whole tree at a fetched commit that are at most <paramref name="maxBytesPerFile"/>
+    /// (ADR-0024: the sops files of a repository); larger files, links and submodules are left out.
+    /// </summary>
+    /// <exception cref="DeploymentFailedException">The commit has not been fetched, or the tree is unreasonably large.</exception>
+    Task<IReadOnlyList<RepositoryFile>> ReadFilesAsync(
+        GitRepository repository, CommitSha commit, long maxBytesPerFile, CancellationToken cancellationToken);
+
+    /// <summary>Every path that differs between two fetched commits, '/'-separated.</summary>
+    /// <exception cref="DeploymentFailedException">Either commit has not been fetched.</exception>
+    Task<IReadOnlyList<ChangedPath>> ChangedPathsAsync(GitRepository repository, CommitSha from, CommitSha to, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The messages of the commits reachable from <paramref name="head"/> and not from <paramref name="since"/>; null
+    /// when there are more than <paramref name="limit"/>, or <paramref name="since"/> is not in the clone.
+    /// </summary>
+    /// <exception cref="DeploymentFailedException">The head has not been fetched.</exception>
+    Task<IReadOnlyList<string>?> MessagesSinceAsync(
+        GitRepository repository, CommitSha head, CommitSha since, int limit, CancellationToken cancellationToken);
 }
+
+/// <summary>A file of a repository at a commit.</summary>
+/// <param name="Path">From the repository root, '/'-separated.</param>
+public sealed record RepositoryFile(string Path, byte[] Content)
+{
+    public override string ToString() => $"{nameof(RepositoryFile)} {{ Path = {Path} }}";
+}
+
+/// <summary>A path that differs between two commits.</summary>
+/// <param name="Other">Anything but a change of a regular file's content: added, removed, renamed, a changed mode or type.</param>
+public sealed record ChangedPath(string Path, bool Other);
 
 /// <summary>A commit that changed a file.</summary>
 /// <param name="Subject">The first line of its message.</param>

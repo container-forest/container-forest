@@ -61,6 +61,12 @@ public enum CommitEndorsement
     /// </summary>
     SecretEdit,
 
+    /// <summary>
+    /// A re-encryption commit of the aggregator (ADR-0024) on top of endorsed content, possibly among other aggregator
+    /// commits: it changes only recipients, so the content is the parent's and its endorser the chain's root.
+    /// </summary>
+    Reencryption,
+
     /// <summary>Rehydration of the commit already running: nothing new is deployed, so it is not checked again.</summary>
     AlreadyDeployed,
 
@@ -99,6 +105,9 @@ public enum EndorsementProblem
 
     /// <summary>A secret edit commit whose record does not match, or whose editor may no longer deploy the stack.</summary>
     SecretEditMismatch,
+
+    /// <summary>A re-encryption commit whose record does not match, or whose files no longer decrypt to the parent's plain text.</summary>
+    ReencryptionMismatch,
 }
 
 public enum DeploymentLogLevel
@@ -196,6 +205,16 @@ public sealed class Deployment : Entity<DeploymentId>
 
     /// <summary>The secret edit that endorsed the commit, or that queued a <see cref="DeploymentTrigger.SecretEdit"/>.</summary>
     public SecretEditRecordId? SecretEditId { get; private set; }
+
+    /// <summary>The re-encryption commit (ADR-0024) on top of the endorsed content, when one endorsed the commit.</summary>
+    public ReencryptionRecordId? ReencryptionId { get; private set; }
+
+    /// <summary>
+    /// The deployment found that the commit changes nothing the stack runs: only recipients of sops files whose plain
+    /// text is what was deployed (ADR-0024 point 7). It ended without reaching the agent; the stack's deployed commit
+    /// moved to it.
+    /// </summary>
+    public bool Unchanged { get; private set; }
 
     public DateTimeOffset? StartedAt { get; private set; }
 
@@ -345,6 +364,34 @@ public sealed class Deployment : Entity<DeploymentId>
         SignedBy = signer?.Id;
         SignerName = signer?.Name;
         SigningKeyFingerprint = signer?.Fingerprint;
+    }
+
+    /// <summary>The commit is a re-encryption commit of the aggregator on endorsed content (ADR-0024).</summary>
+    /// <param name="signer">Who signed the content under the aggregator's commits; null when it was approved by its SHA instead.</param>
+    public void RecordReencryption(ReencryptionRecordId recordId, (UserId Id, string Name, string Fingerprint)? signer)
+    {
+        EnsureStatus(DeploymentStatus.Running);
+        Endorsement = CommitEndorsement.Reencryption;
+        EndorsementProblem = null;
+        ReencryptionId = recordId;
+        SignedBy = signer?.Id;
+        SignerName = signer?.Name;
+        SigningKeyFingerprint = signer?.Fingerprint;
+    }
+
+    /// <summary>
+    /// The commit changes nothing the stack runs (ADR-0024 point 7): the deployment ends here, before the agent, and
+    /// succeeds as soon as <see cref="Succeed"/> is called.
+    /// </summary>
+    public void MarkUnchanged()
+    {
+        EnsureStatus(DeploymentStatus.Running);
+        if (Trigger != DeploymentTrigger.Webhook)
+        {
+            throw new DomainConflictException($"Only a push deployment skips an unchanged commit; deployment {Id} is {Trigger}.");
+        }
+
+        Unchanged = true;
     }
 
     /// <summary>The commit is not endorsed by a signature for <paramref name="problem"/>, but it is the approved one.</summary>

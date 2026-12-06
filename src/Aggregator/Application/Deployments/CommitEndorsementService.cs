@@ -1,5 +1,6 @@
 using System.Text;
 using ContainerForest.Aggregator.Application.Access;
+using ContainerForest.Aggregator.Application.Common;
 using ContainerForest.Aggregator.Application.Images;
 using ContainerForest.Aggregator.Application.Secrets;
 using ContainerForest.Aggregator.Domain.Access;
@@ -23,13 +24,15 @@ public sealed record CommitSigner(UserId UserId, string UserName, string Fingerp
 /// <param name="Update">The record of an image update commit; null for any other.</param>
 /// <param name="ApprovedRoot">The content under the aggregator's commits was approved by its SHA rather than signed.</param>
 /// <param name="SecretEdit">The record of a secret edit commit (ADR-0020); null for any other.</param>
+/// <param name="Reencryption">The record of a re-encryption commit (ADR-0024); null for any other.</param>
 public sealed record CommitEndorsementResult(
     EndorsementProblem? Problem,
     string Detail,
     CommitSigner? Signer = null,
     ImageUpdateRecord? Update = null,
     bool ApprovedRoot = false,
-    SecretEditRecord? SecretEdit = null)
+    SecretEditRecord? SecretEdit = null,
+    ReencryptionRecord? Reencryption = null)
 {
     public bool IsEndorsed => Problem is null;
 }
@@ -49,15 +52,24 @@ public sealed class CommitEndorsementService(
     IImageUpdateRecordRepository updates,
     ISecretEditRecordRepository secretEdits,
     IDeploymentRepository deployments,
-    IComposeImageRewriter rewriter)
+    IComposeImageRewriter rewriter,
+    IReencryptionRecordRepository reencryptions,
+    IAgeKeyRepository ageKeys,
+    ISecretProtector protector,
+    ISopsDecryptor sops,
+    ISopsConfigReader configs)
 {
     /// <summary>Aggregator's commits in a row before the content under them must be endorsed by a person again.</summary>
     public const int MaxUpdateChain = 100;
 
-    /// <summary>The record of a commit the aggregator made on this stack; null for any other commit.</summary>
-    public async Task<IAggregatorCommitRecord?> FindRecordAsync(StackId stackId, CommitSha commit, CancellationToken cancellationToken) =>
-        (IAggregatorCommitRecord?)await updates.FindByCommitAsync(stackId, commit, cancellationToken)
-        ?? await secretEdits.FindByCommitAsync(stackId, commit, cancellationToken);
+    /// <summary>
+    /// The record of a commit the aggregator made on this stack, or on its repository's branch (a re-encryption); null
+    /// for any other commit.
+    /// </summary>
+    public async Task<IAggregatorCommitRecord?> FindRecordAsync(Stack stack, CommitSha commit, CancellationToken cancellationToken) =>
+        (IAggregatorCommitRecord?)await updates.FindByCommitAsync(stack.Id, commit, cancellationToken)
+        ?? (IAggregatorCommitRecord?)await secretEdits.FindByCommitAsync(stack.Id, commit, cancellationToken)
+        ?? await reencryptions.FindByCommitAsync(stack.RepositoryId, commit, cancellationToken);
 
     /// <summary>
     /// Null when the aggregator may put a commit of its own on <paramref name="head"/>: for a stack that requires
@@ -99,7 +111,7 @@ public sealed class CommitEndorsementService(
         }
 
         // The aggregator's own key is unknown on purpose: its commits are endorsed by their records, not its signature.
-        var record = await FindRecordAsync(stack.Id, commit, cancellationToken);
+        var record = await FindRecordAsync(stack, commit, cancellationToken);
         return record is null
             ? signed
             : await EvaluateChainAsync(repository, environment, stack, record, operation, cancellationToken);
@@ -113,7 +125,7 @@ public sealed class CommitEndorsementService(
         StackOperation operation,
         CancellationToken cancellationToken)
     {
-        var problem = first is SecretEditRecord ? EndorsementProblem.SecretEditMismatch : EndorsementProblem.ImageUpdateMismatch;
+        var problem = ProblemOf(first);
         var what = Describe(first);
         var record = first;
         for (var step = 0; step < MaxUpdateChain; step++)
@@ -122,12 +134,12 @@ public sealed class CommitEndorsementService(
             {
                 ImageUpdateRecord update => await CheckDiffAsync(repository, update, cancellationToken),
                 SecretEditRecord edit => await CheckSecretEditAsync(repository, environment, stack, edit, operation, cancellationToken),
+                ReencryptionRecord reencryption => await CheckReencryptionAsync(repository, stack, reencryption, cancellationToken),
                 _ => $"commit {record.Commit.Short} has a record of an unknown kind",
             };
             if (mismatch is not null)
             {
-                var kind = record is SecretEditRecord ? EndorsementProblem.SecretEditMismatch : EndorsementProblem.ImageUpdateMismatch;
-                return new CommitEndorsementResult(kind, mismatch);
+                return new CommitEndorsementResult(ProblemOf(record), mismatch);
             }
 
             var parent = record.Parent;
@@ -143,7 +155,7 @@ public sealed class CommitEndorsementService(
             }
 
             if (signed.Problem is not (EndorsementProblem.Unsigned or EndorsementProblem.UnknownKey)
-                || await FindRecordAsync(stack.Id, parent, cancellationToken) is not { } next)
+                || await FindRecordAsync(stack, parent, cancellationToken) is not { } next)
             {
                 return new CommitEndorsementResult(
                     problem, $"commit {first.Commit.Short} is {what}, but the content under it is not endorsed: {signed.Detail}");
@@ -160,13 +172,112 @@ public sealed class CommitEndorsementService(
 
     private static CommitEndorsementResult Endorsed(
         IAggregatorCommitRecord first, string detail, CommitSigner? signer = null, bool approvedRoot = false) =>
-        new(null, detail, signer, first as ImageUpdateRecord, approvedRoot, first as SecretEditRecord);
+        new(null, detail, signer, first as ImageUpdateRecord, approvedRoot, first as SecretEditRecord, first as ReencryptionRecord);
+
+    private static EndorsementProblem ProblemOf(IAggregatorCommitRecord record) => record switch
+    {
+        SecretEditRecord => EndorsementProblem.SecretEditMismatch,
+        ReencryptionRecord => EndorsementProblem.ReencryptionMismatch,
+        _ => EndorsementProblem.ImageUpdateMismatch,
+    };
 
     private static string Describe(IAggregatorCommitRecord record) => record switch
     {
         SecretEditRecord edit => $"a secret edit of {edit.Path} by {edit.EditedByName}",
+        ReencryptionRecord reencryption => $"a re-encryption asked for by {reencryption.RequestedByName}",
         _ => "an image update",
     };
+
+    /// <summary>
+    /// Null when the commit changes exactly the recorded blobs (ADR-0024 point 8), .sops.yaml only in its recipients,
+    /// and each re-encrypted file of the stack decrypts to the plain text its parent had: the content is the parent's,
+    /// so the commit adds nobody to the endorsement. Files outside the stack are bound by their blobs only.
+    /// </summary>
+    private async Task<string?> CheckReencryptionAsync(
+        GitRepository repository, Stack stack, ReencryptionRecord record, CancellationToken cancellationToken)
+    {
+        var expected = record.Files.ToDictionary(f => f.Path, f => f.BlobSha, StringComparer.Ordinal);
+        if (record.SopsConfigBlobSha is { } configBlob)
+        {
+            expected[ReencryptionRecord.SopsConfigPath] = configBlob;
+        }
+
+        var first = expected.Keys.First();
+        var diff = await inspector.DiffAsync(repository, record.Commit, first, cancellationToken);
+        if (diff is null || diff.Parent != record.Parent)
+        {
+            return $"commit {record.Commit.Short} is not the recorded re-encryption on {record.Parent.Short}";
+        }
+
+        if (!diff.ChangedPaths.ToHashSet(StringComparer.Ordinal).SetEquals(expected.Keys))
+        {
+            return $"commit {record.Commit.Short} changes other files than the recorded re-encryption";
+        }
+
+        var directory = stack.ComposePath.Directory;
+        var prefix = directory.Length == 0 ? "" : directory + "/";
+        IReadOnlyList<string>? identities = null;
+        foreach (var (path, blob) in expected)
+        {
+            var file = path == first ? diff : await inspector.DiffAsync(repository, record.Commit, path, cancellationToken);
+            if (file is null || file.ModeChanged || file.Before is null || file.After is null || GitObjects.BlobSha(file.After) != blob)
+            {
+                return $"commit {record.Commit.Short} changes {path} beyond the recorded re-encryption";
+            }
+
+            if (path == ReencryptionRecord.SopsConfigPath)
+            {
+                if (!configs.SameExceptRecipients(Encoding.UTF8.GetString(file.Before), Encoding.UTF8.GetString(file.After)))
+                {
+                    return $"commit {record.Commit.Short} changes .sops.yaml beyond its recipients";
+                }
+
+                continue;
+            }
+
+            if (!path.StartsWith(prefix, StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            identities ??= await IdentitiesAsync(stack, cancellationToken);
+            var filePath = StackFilePath.Parse(path);
+            try
+            {
+                var before = await sops.DecryptAsync(filePath, file.Before, identities, cancellationToken);
+                var after = await sops.DecryptAsync(filePath, file.After, identities, cancellationToken);
+                if (!before.AsSpan().SequenceEqual(after))
+                {
+                    return $"commit {record.Commit.Short} changes the content of {path}, not only its recipients";
+                }
+            }
+            catch (SopsDecryptionException ex)
+            {
+                return $"commit {record.Commit.Short} re-encrypts {path}, which cannot be compared: {ex.Message}";
+            }
+        }
+
+        return null;
+    }
+
+    private async Task<IReadOnlyList<string>> IdentitiesAsync(Stack stack, CancellationToken cancellationToken)
+    {
+        var serving = (await ageKeys.ListByEnvironmentAsync(stack.EnvironmentId, cancellationToken)).Where(k => k.Serves(stack));
+        var identities = new List<string>();
+        foreach (var key in serving)
+        {
+            try
+            {
+                identities.Add(protector.Unprotect(SecretPurpose.AgeIdentity, key.ProtectedIdentity));
+            }
+            catch (SecretUnreadableException)
+            {
+                // A key whose private part is lost decrypts nothing; the others may.
+            }
+        }
+
+        return identities;
+    }
 
     /// <summary>
     /// Null when the commit replaces exactly the recorded file with exactly the recorded blob, and its editor may still

@@ -415,6 +415,66 @@
         }
       }
     },
+    "/api/reencryptions": {
+      "post": {
+        "tags": [
+          "Recovery keys"
+        ],
+        "operationId": "ReencryptRepositories",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReencryptionRequestBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReencryptionResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/webhooks/{repositoryId}": {
       "post": {
         "tags": [
@@ -7132,6 +7192,241 @@
         }
       }
     },
+    "/api/recovery-keys": {
+      "get": {
+        "tags": [
+          "Recovery keys"
+        ],
+        "operationId": "ListRecoveryKeys",
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RecoveryKeyResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Recovery keys"
+        ],
+        "operationId": "RegisterRecoveryKey",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterRecoveryKeyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecoveryKeyResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/recovery-keys/{id}/remove": {
+      "post": {
+        "tags": [
+          "Recovery keys"
+        ],
+        "operationId": "RemoveRecoveryKey",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RemoveRecoveryKeyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
     "/api/git-connections": {
       "get": {
         "tags": [
@@ -12513,6 +12808,11 @@
           "SecretRevealed",
           "SecretRevealedUnverified",
           "SecretEdited",
+          "RecoveryKeyRegistered",
+          "RecoveryKeyRemoved",
+          "ReencryptionRun",
+          "ReencryptionCommitted",
+          "ReencryptionFailed",
           "IdentityConfirmed",
           "SettingsChanged",
           "BackupRequested",
@@ -13070,6 +13370,7 @@
           "ApprovedUnsigned",
           "ImageUpdate",
           "SecretEdit",
+          "Reencryption",
           "AlreadyDeployed",
           "Rejected"
         ]
@@ -14279,6 +14580,10 @@
           },
           "endorsement": {
             "$ref": "#/components/schemas/EndorsementResponse"
+          },
+          "unchanged": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -14404,6 +14709,10 @@
               "null",
               "string"
             ]
+          },
+          "unchanged": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -14621,6 +14930,7 @@
           "ApprovalOutdated",
           "ImageUpdateMismatch",
           "SecretEditMismatch",
+          "ReencryptionMismatch",
           null
         ]
       },
@@ -14673,6 +14983,13 @@
             "format": "uuid"
           },
           "secretEditId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "reencryptionId": {
             "type": [
               "null",
               "string"
@@ -16292,6 +16609,342 @@
           }
         }
       },
+      "RecoveryKeyResponse": {
+        "required": [
+          "id",
+          "name",
+          "recipient",
+          "environmentId",
+          "environmentName",
+          "description",
+          "createdBy",
+          "createdAt",
+          "removedBy",
+          "removedAt",
+          "canRemove"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "recipient": {
+            "type": "string"
+          },
+          "environmentId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "environmentName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "createdBy": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "removedBy": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "removedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "canRemove": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ReencryptionBranchResponse": {
+        "required": [
+          "key",
+          "repositoryId",
+          "repository",
+          "branch",
+          "head",
+          "status",
+          "reason",
+          "rules",
+          "files",
+          "leftOut",
+          "unregistered",
+          "commit",
+          "headMoved"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "repositoryId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "repository": {
+            "type": "string"
+          },
+          "branch": {
+            "type": "string"
+          },
+          "head": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "$ref": "#/components/schemas/ReencryptionStatus"
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "rules": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReencryptionRuleChangeResponse"
+            }
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReencryptionFileChangeResponse"
+            }
+          },
+          "leftOut": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReencryptionLeftOutResponse"
+            }
+          },
+          "unregistered": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "commit": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "headMoved": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ReencryptionFileChangeResponse": {
+        "required": [
+          "path",
+          "newDataKey",
+          "added",
+          "removed"
+        ],
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "newDataKey": {
+            "type": "boolean"
+          },
+          "added": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "removed": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "ReencryptionLeftOutResponse": {
+        "required": [
+          "path",
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      },
+      "ReencryptionRequestBody": {
+        "type": "object",
+        "properties": {
+          "repositoryId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "environmentId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "dropUnregistered": {
+            "type": "boolean",
+            "default": false
+          },
+          "dryRun": {
+            "type": "boolean",
+            "default": true
+          },
+          "expectedHeads": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "ReencryptionResponse": {
+        "required": [
+          "dryRun",
+          "branches",
+          "removedKeys"
+        ],
+        "type": "object",
+        "properties": {
+          "dryRun": {
+            "type": "boolean"
+          },
+          "branches": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReencryptionBranchResponse"
+            }
+          },
+          "removedKeys": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "ReencryptionRuleChangeResponse": {
+        "required": [
+          "rule",
+          "pathRegex",
+          "added",
+          "removed"
+        ],
+        "type": "object",
+        "properties": {
+          "rule": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "pathRegex": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "added": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "removed": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "ReencryptionStatus": {
+        "enum": [
+          "UpToDate",
+          "Planned",
+          "Committed",
+          "Skipped",
+          "Failed"
+        ]
+      },
+      "RegisterRecoveryKeyRequest": {
+        "required": [
+          "name",
+          "recipient"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "recipient": {
+            "type": "string"
+          },
+          "environmentId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "confirmation": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "RegistryCredentialResponse": {
         "required": [
           "id",
@@ -16319,6 +16972,17 @@
           "updatedAt": {
             "type": "string",
             "format": "date-time"
+          }
+        }
+      },
+      "RemoveRecoveryKeyRequest": {
+        "type": "object",
+        "properties": {
+          "confirmation": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -16651,7 +17315,9 @@
         "enum": [
           "Environment",
           "Stack",
-          "Unknown"
+          "Unknown",
+          "Recovery",
+          "RemovedRecovery"
         ]
       },
       "SecretRecipientResponse": {
@@ -17981,6 +18647,9 @@
     },
     {
       "name": "Backup"
+    },
+    {
+      "name": "Recovery keys"
     },
     {
       "name": "Webhooks"

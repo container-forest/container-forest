@@ -46,14 +46,26 @@ public sealed class DeployPipeline(
                 context.Info($"Step: {step.Name}");
                 await step.ExecuteAsync(context, cancellationToken);
                 await unitOfWork.SaveChangesAsync(cancellationToken);
+                if (deployment.Unchanged)
+                {
+                    // Only recipients changed (ADR-0024 point 7): what runs stays, and the agent is not asked.
+                    break;
+                }
             }
 
             context.Info($"Stack '{context.Stack.Name}' is running commit {deployment.Commit?.Short}.");
             deployment.Succeed(context.Now);
-            context.Stack.RecordDeployment(
-                deployment,
-                context.HasSecretFiles,
-                context.ComposeFacts is { } facts ? Policies.ComposeFactsReader.Serialize(facts) : null);
+            if (deployment.Unchanged)
+            {
+                context.Stack.RecordUnchangedDeployment(deployment);
+            }
+            else
+            {
+                context.Stack.RecordDeployment(
+                    deployment,
+                    context.HasSecretFiles,
+                    context.ComposeFacts is { } facts ? Policies.ComposeFactsReader.Serialize(facts) : null);
+            }
         }
         catch (Exception ex)
         {

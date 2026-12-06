@@ -88,6 +88,11 @@ public enum AuditAction
     SecretRevealed,
     SecretRevealedUnverified,
     SecretEdited,
+    RecoveryKeyRegistered,
+    RecoveryKeyRemoved,
+    ReencryptionRun,
+    ReencryptionCommitted,
+    ReencryptionFailed,
 
     // System: settings of the whole system and what depends on them.
     IdentityConfirmed,
@@ -153,7 +158,8 @@ public static class AuditActions
             or AuditAction.ContainerExecEnded or AuditAction.ContainerAttachStarted
             or AuditAction.ContainerAttachEnded or AuditAction.ContainerTerminalClosed => AuditCategory.Containers,
         AuditAction.SecretsDecrypted or AuditAction.SecretRevealed or AuditAction.SecretRevealedUnverified
-            or AuditAction.SecretEdited => AuditCategory.Secrets,
+            or AuditAction.SecretEdited or AuditAction.RecoveryKeyRegistered or AuditAction.RecoveryKeyRemoved
+            or AuditAction.ReencryptionRun or AuditAction.ReencryptionCommitted or AuditAction.ReencryptionFailed => AuditCategory.Secrets,
         AuditAction.IdentityConfirmed or AuditAction.SettingsChanged or AuditAction.BackupRequested
             or AuditAction.GitPushCredentialChanged or AuditAction.AggregatorSigningKeyRotated
             or AuditAction.AggregatorSigningKeyTokenSigned => AuditCategory.System,

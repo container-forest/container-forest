@@ -337,6 +337,25 @@ public sealed class Stack : Entity<StackId>
     }
 
     /// <summary>
+    /// Moves the deployed commit to an unchanged deployment's (ADR-0024 point 7): what runs is the same, so whether it
+    /// runs with secrets and its compose facts stay as they are.
+    /// </summary>
+    public void RecordUnchangedDeployment(Deployment deployment)
+    {
+        if (!deployment.Unchanged)
+        {
+            throw new DomainConflictException($"Deployment {deployment.Id} deployed something; record it as such.");
+        }
+
+        if (DeployedCommit is null)
+        {
+            throw new DomainConflictException($"Stack '{Name}' is not deployed; nothing can be unchanged.");
+        }
+
+        RecordDeployment(deployment, DeployedWithSecrets);
+    }
+
+    /// <summary>
     /// Lets pushes, the deploy hook and image updates deploy the stack again; the next one deploys the branch head.
     /// Nothing is deployed now.
     /// </summary>

@@ -1,4 +1,4 @@
-using ContainerForest.Aggregator.Domain.Common;
+using ContainerForest.Aggregator.Domain.Stacks;
 
 namespace ContainerForest.Aggregator.Domain.Deployments;
 

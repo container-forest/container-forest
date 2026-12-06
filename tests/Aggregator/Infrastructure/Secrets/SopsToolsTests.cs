@@ -195,6 +195,62 @@ public sealed class SopsToolsTests
         Assert.Equal("sops is not installed on the aggregator.", error.Message);
     }
 
+    [Theory]
+    [InlineData("secrets.yaml", "password: hunter2\nuser: bob\n")]
+    [InlineData(".env", "API_KEY=abc123\n")]
+    [InlineData("secrets/db_password", "raw-secret\n")]
+    public async Task Reencrypts_for_exactly_the_given_recipients_keeping_the_plain_text(string path, string plainText)
+    {
+        RequireTools();
+        var generator = new AgeKeygenCli(Options);
+        var first = await generator.GenerateAsync(Ct);
+        var added = await generator.GenerateAsync(Ct);
+        var encrypted = await EncryptAsync(path, plainText, first.Recipient);
+        var file = StackFilePath.Parse(path);
+
+        var both = await Decryptor().ReencryptAsync(file, encrypted, [first.Identity], [first.Recipient, added.Recipient], newDataKey: false, Ct);
+        var onlyAdded = await Decryptor().ReencryptAsync(file, both, [first.Identity], [added.Recipient], newDataKey: true, Ct);
+
+        Assert.Equal(new[] { first.Recipient, added.Recipient }.Order(StringComparer.Ordinal), SopsFile.AgeRecipients(both).Order(StringComparer.Ordinal));
+        Assert.Equal(plainText, Encoding.UTF8.GetString(await Decryptor().DecryptAsync(file, both, [added.Identity], Ct)));
+        Assert.Equal([added.Recipient], SopsFile.AgeRecipients(onlyAdded));
+        Assert.Equal(plainText, Encoding.UTF8.GetString(await Decryptor().DecryptAsync(file, onlyAdded, [added.Identity], Ct)));
+        await Assert.ThrowsAsync<SopsDecryptionException>(() => Decryptor().DecryptAsync(file, onlyAdded, [first.Identity], Ct));
+    }
+
+    [Fact]
+    public async Task Reencrypting_keeps_the_selectors_of_a_partly_encrypted_file()
+    {
+        RequireTools();
+        var generator = new AgeKeygenCli(Options);
+        var first = await generator.GenerateAsync(Ct);
+        var second = await generator.GenerateAsync(Ct);
+        var encrypted = await Decryptor().EncryptAsync(
+            StackFilePath.Parse("values.yaml"), "password: hunter2\nuser: bob\n"u8.ToArray(), new SopsEncryptionRule([first.Recipient], EncryptedRegex: "^password$"), Ct);
+
+        var reencrypted = Encoding.UTF8.GetString(await Decryptor().ReencryptAsync(
+            StackFilePath.Parse("values.yaml"), encrypted, [first.Identity], [second.Recipient], newDataKey: true, Ct));
+
+        Assert.Contains("user: bob", reencrypted, StringComparison.Ordinal);
+        Assert.Contains("encrypted_regex: ^password$", reencrypted, StringComparison.Ordinal);
+        Assert.DoesNotContain("hunter2", reencrypted, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Reencrypting_without_a_recipient_key_fails_without_content()
+    {
+        RequireTools();
+        var generator = new AgeKeygenCli(Options);
+        var key = await generator.GenerateAsync(Ct);
+        var stranger = await generator.GenerateAsync(Ct);
+        var encrypted = await EncryptAsync(".env", "API_KEY=abc123\n", key.Recipient);
+
+        var error = await Assert.ThrowsAsync<SopsDecryptionException>(() =>
+            Decryptor().ReencryptAsync(StackFilePath.Parse(".env"), encrypted, [stranger.Identity], [stranger.Recipient], newDataKey: false, Ct));
+
+        Assert.DoesNotContain("abc123", error.Message, StringComparison.Ordinal);
+    }
+
     private static SopsCli Decryptor() => new(Options, NullLogger<SopsCli>.Instance);
 
     // Encrypts the way a user would: sops encrypt with the recipient, the format taken from the file name.

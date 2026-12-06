@@ -155,6 +155,31 @@ public sealed class GitWriterTests : IDisposable
         Assert.Equal(commit, history[0].Commit);
     }
 
+    [Fact]
+    public async Task Reencryption_commit_replaces_several_files_and_the_range_reads_back()
+    {
+        Push(new() { [".sops.yaml"] = "creation_rules: []\n", ["r2/app.env"] = "A=1\n", ["l1/app.env"] = "B=1\n", ["l1/big.bin"] = new string('x', 2048) });
+        var head = await source.FetchAsync("repo", origin, null, Main, Ct);
+
+        var commit = await source.CreateCommitAsync(
+            "repo",
+            new GitFileCommit(
+                head, "r2/app.env", Encoding.UTF8.GetBytes("A=2\n"), "secrets: re-encrypt\n\nForest-Reencrypt: true\n", "forest", "forest@example.com",
+                DateTimeOffset.UtcNow, OtherFiles: [new GitFileChange(".sops.yaml", Encoding.UTF8.GetBytes("creation_rules: [] # new\n"))]),
+            _ => Task.FromResult(""),
+            Ct);
+        await source.PushAsync("repo", null, commit, Main, Ct);
+
+        var files = await source.ReadFilesAsync("repo", head, 1024, Ct);
+        var changed = await source.ChangedPathsAsync("repo", head, commit, Ct);
+        var messages = await source.MessagesSinceAsync("repo", commit, head, 10, Ct);
+
+        Assert.Equal([".sops.yaml", "l1/app.env", "r2/app.env"], files.Select(f => f.Path).Order(StringComparer.Ordinal));
+        Assert.Equal([new Application.Deployments.ChangedPath(".sops.yaml", false), new Application.Deployments.ChangedPath("r2/app.env", false)], changed.OrderBy(c => c.Path, StringComparer.Ordinal));
+        Assert.Contains("Forest-Reencrypt: true", Assert.Single(messages!), StringComparison.Ordinal);
+        Assert.Empty((await source.MessagesSinceAsync("repo", head, head, 10, Ct))!);
+    }
+
     private void Push(Dictionary<string, string> files)
     {
         using var repository = new Repository(work);

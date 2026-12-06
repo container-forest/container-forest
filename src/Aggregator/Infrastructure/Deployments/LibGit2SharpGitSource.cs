@@ -139,9 +139,22 @@ internal sealed partial class LibGit2SharpGitSource(
 
     public Task<IReadOnlyList<RepositoryFile>> ReadFilesAsync(
         GitRepository repository, CommitSha commit, long maxBytesPerFile, CancellationToken cancellationToken) =>
-        WithLockAsync(repository.Id.ToString(), () =>
+        ReadFilesAsync(repository.Id.ToString(), commit, maxBytesPerFile, cancellationToken);
+
+    public Task<IReadOnlyList<ChangedPath>> ChangedPathsAsync(
+        GitRepository repository, CommitSha from, CommitSha to, CancellationToken cancellationToken) =>
+        ChangedPathsAsync(repository.Id.ToString(), from, to, cancellationToken);
+
+    public Task<IReadOnlyList<string>?> MessagesSinceAsync(
+        GitRepository repository, CommitSha head, CommitSha since, int limit, CancellationToken cancellationToken) =>
+        MessagesSinceAsync(repository.Id.ToString(), head, since, limit, cancellationToken);
+
+    /// <param name="cacheKey">Name of the bare clone's directory, as for <see cref="FetchAsync(string, string, GitCredentials?, BranchName, CancellationToken, bool)"/>.</param>
+    internal Task<IReadOnlyList<RepositoryFile>> ReadFilesAsync(
+        string cacheKey, CommitSha commit, long maxBytesPerFile, CancellationToken cancellationToken) =>
+        WithLockAsync(cacheKey, () =>
         {
-            using var clone = OpenFetched(repository.Id.ToString(), commit, out var found);
+            using var clone = OpenFetched(cacheKey, commit, out var found);
             var files = new List<RepositoryFile>();
             var walked = 0;
             void Walk(Tree tree, string prefix)
@@ -171,11 +184,11 @@ internal sealed partial class LibGit2SharpGitSource(
             return (IReadOnlyList<RepositoryFile>)files;
         }, cancellationToken);
 
-    public Task<IReadOnlyList<ChangedPath>> ChangedPathsAsync(
-        GitRepository repository, CommitSha from, CommitSha to, CancellationToken cancellationToken) =>
-        WithLockAsync(repository.Id.ToString(), () =>
+    internal Task<IReadOnlyList<ChangedPath>> ChangedPathsAsync(
+        string cacheKey, CommitSha from, CommitSha to, CancellationToken cancellationToken) =>
+        WithLockAsync(cacheKey, () =>
         {
-            using var clone = OpenFetched(repository.Id.ToString(), to, out var target);
+            using var clone = OpenFetched(cacheKey, to, out var target);
             var source = clone.Lookup<Commit>(from.Value) ?? throw new DeploymentFailedException($"Commit {from.Short} has not been fetched.");
             var changes = clone.Diff.Compare<TreeChanges>(source.Tree, target.Tree);
             return (IReadOnlyList<ChangedPath>)changes
@@ -187,11 +200,11 @@ internal sealed partial class LibGit2SharpGitSource(
                 .ToList();
         }, cancellationToken);
 
-    public Task<IReadOnlyList<string>?> MessagesSinceAsync(
-        GitRepository repository, CommitSha head, CommitSha since, int limit, CancellationToken cancellationToken) =>
-        WithLockAsync(repository.Id.ToString(), () =>
+    internal Task<IReadOnlyList<string>?> MessagesSinceAsync(
+        string cacheKey, CommitSha head, CommitSha since, int limit, CancellationToken cancellationToken) =>
+        WithLockAsync(cacheKey, () =>
         {
-            using var clone = OpenFetched(repository.Id.ToString(), head, out var commit);
+            using var clone = OpenFetched(cacheKey, head, out var commit);
             if (clone.Lookup<Commit>(since.Value) is not { } ancestor)
             {
                 return null;

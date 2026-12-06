@@ -124,8 +124,8 @@ internal sealed partial class SopsCli(IOptions<SopsOptions> options, ILogger<Sop
     }
 
     /// <summary>
-    /// Re-encrypts for exactly these recipients (ADR-0024) with sops updatekeys, then sops rotate for a new data key.
-    /// Both work on the encrypted file, so only ciphertext touches the disk, in a directory only this process reads;
+    /// Re-encrypts for exactly these recipients (ADR-0024): sops updatekeys keeps the data key, sops rotate with
+    /// --add-age and --rm-age makes a new one. Both work on the encrypted file, so only ciphertext touches the disk, in a directory only this process reads;
     /// the private keys go in SOPS_AGE_KEY of the child process only. The file's metadata, selectors included, stays.
     /// </summary>
     public async Task<byte[]> ReencryptAsync(
@@ -150,10 +150,29 @@ internal sealed partial class SopsCli(IOptions<SopsOptions> options, ILogger<Sop
             await File.WriteAllBytesAsync(file, ciphertext, cancellationToken);
             var keys = new Dictionary<string, string> { ["SOPS_AGE_KEY"] = string.Join('\n', identities) };
 
-            await RunInPlaceAsync(["--config", config, "updatekeys", "--yes", file], keys, path, cancellationToken);
             if (newDataKey)
             {
-                await RunInPlaceAsync(["--config", config, "rotate", "--in-place", file], keys, path, cancellationToken);
+                // One step: decrypted with the keys we hold, then encrypted with a new data key for the new recipients,
+                // even when the keys we hold are among those removed.
+                var current = SopsFile.AgeRecipients(ciphertext);
+                var add = recipients.Except(current).ToList();
+                var remove = current.Except(recipients).ToList();
+                List<string> arguments = ["--config", config, "rotate", "--in-place"];
+                if (add.Count > 0)
+                {
+                    arguments.AddRange(["--add-age", string.Join(',', add)]);
+                }
+
+                if (remove.Count > 0)
+                {
+                    arguments.AddRange(["--rm-age", string.Join(',', remove)]);
+                }
+
+                await RunInPlaceAsync([.. arguments, file], keys, path, cancellationToken);
+            }
+            else
+            {
+                await RunInPlaceAsync(["--config", config, "updatekeys", "--yes", file], keys, path, cancellationToken);
             }
 
             return await File.ReadAllBytesAsync(file, cancellationToken);

@@ -1,4 +1,5 @@
 using System.Threading.RateLimiting;
+using ContainerForest.Aggregator.Api.Access;
 using ContainerForest.Aggregator.Api.Contracts;
 using ContainerForest.Aggregator.Application.Access;
 using ContainerForest.Aggregator.Domain.Access;
@@ -13,6 +14,7 @@ internal static class CliAuthorizationEndpoints
     private const string StartPolicy = "cli-start";
     private const string PollPolicy = "cli-poll";
     private const string CodePolicy = "cli-code";
+    private const string AccessPolicy = "cli-cloudflare-access";
 
     private const string VerificationPath = "/cli/device";
 
@@ -27,6 +29,7 @@ internal static class CliAuthorizationEndpoints
             options.AddPolicy(StartPolicy, context => PerAddress(context, permits: 10));
             options.AddPolicy(PollPolicy, context => PerAddress(context, permits: 30));
             options.AddPolicy(CodePolicy, context => PerAddress(context, permits: 20));
+            options.AddPolicy(AccessPolicy, context => PerAddress(context, permits: 10));
         });
 
     public static IEndpointRouteBuilder MapCliAuthorizationEndpoints(this IEndpointRouteBuilder app)
@@ -64,6 +67,41 @@ internal static class CliAuthorizationEndpoints
             .WithName("ExchangeCliToken")
             .RequireRateLimiting(PollPolicy)
             .ProducesProblem(StatusCodes.Status429TooManyRequests);
+
+        // A browser navigation, not an API call: the CLI behind Cloudflare Access gets the browser's Access token
+        // sealed to its key, through a redirect to its port on 127.0.0.1 (ADR-0025).
+        group.MapGet("/cloudflare-access", (HttpContext http, int? port, string? state, string? key) =>
+            {
+                http.Response.Headers.CacheControl = "no-store";
+                http.Response.Headers["Referrer-Policy"] = "no-referrer";
+                if (port is not (> 0 and <= 65535) || !IsState(state) || string.IsNullOrEmpty(key))
+                {
+                    return Results.Problem(
+                        statusCode: StatusCodes.Status400BadRequest,
+                        title: "Open this page only from the forest CLI.");
+                }
+
+                var assertion = http.Request.Headers[CloudflareAccessHandoff.AssertionHeader].ToString();
+                string query;
+                if (!CloudflareAccessHandoff.LooksLikeJwt(assertion))
+                {
+                    query = "error=not-protected";
+                }
+                else if (CloudflareAccessHandoff.Seal(assertion, key, state!) is { } sealedToken)
+                {
+                    query = $"token={sealedToken}";
+                }
+                else
+                {
+                    return Results.Problem(statusCode: StatusCodes.Status400BadRequest, title: "The CLI's key is not a P-256 public key.");
+                }
+
+                // Always 127.0.0.1 with the port from the request: the page can't send the browser anywhere else.
+                return Results.Redirect($"http://127.0.0.1:{port}/access?state={state}&{query}");
+            })
+            .AllowAnonymous()
+            .RequireRateLimiting(AccessPolicy)
+            .ExcludeFromDescription();
 
         var codes = group.MapGroup("/authorizations/{userCode}")
             .RequireRateLimiting(CodePolicy)
@@ -114,6 +152,10 @@ internal static class CliAuthorizationEndpoints
 
         return app;
     }
+
+    // Base64url, so it goes into the redirect URL as it is.
+    private static bool IsState([System.Diagnostics.CodeAnalysis.NotNullWhen(true)] string? state) =>
+        state is { Length: >= 16 and <= 64 } && state.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_');
 
     private static RateLimitPartition<string> PerAddress(HttpContext context, int permits) =>
         RateLimitPartition.GetFixedWindowLimiter(

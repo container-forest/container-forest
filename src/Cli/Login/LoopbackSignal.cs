@@ -5,35 +5,47 @@ using System.Text;
 namespace ContainerForest.Cli.Login;
 
 /// <summary>
-/// Listens on 127.0.0.1 for the browser coming back from the approval page (ADR-0008), so the CLI asks for its token
-/// at once instead of on its next poll. The request carries no secret, only the decision; whoever else on the machine
-/// calls the port at most makes the CLI poll early.
+/// Listens on 127.0.0.1 for the browser coming back to the CLI. From the approval page (ADR-0008, path <c>/done</c>)
+/// it only makes the CLI ask for its token at once instead of on its next poll: the request carries no secret, and
+/// whoever else on the machine calls the port at most makes the CLI poll early. From the Cloudflare Access handoff
+/// (ADR-0025, path <c>/access</c>) it carries a token sealed to a key only this process has.
 /// </summary>
 internal sealed class LoopbackSignal : IDisposable
 {
-    private const string DonePath = "/done";
+    public const string DonePath = "/done";
+    public const string AccessPath = "/access";
 
+    private readonly string path;
     private readonly TcpListener listener;
     private readonly CancellationTokenSource stopping = new();
-    private readonly TaskCompletionSource<string> decision = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly TaskCompletionSource<IReadOnlyDictionary<string, string>> received =
+        new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-    private LoopbackSignal(TcpListener listener)
+    private LoopbackSignal(TcpListener listener, string path)
     {
         this.listener = listener;
+        this.path = path;
         _ = AcceptAsync();
     }
 
-    /// <summary>The port the panel sends the browser to.</summary>
+    /// <summary>The port the page sends the browser to.</summary>
     public int Port => ((IPEndPoint)listener.LocalEndpoint).Port;
 
-    /// <summary>Completes with "approved" or "denied" when the browser comes back.</summary>
-    public Task<string> Decision => decision.Task;
+    /// <summary>The query of the first request to the path, when the browser comes back.</summary>
+    public Task<IReadOnlyDictionary<string, string>> Received => received.Task;
 
-    public static LoopbackSignal Start()
+    /// <summary>Completes with "approved" or "denied" when the browser comes back from the approval page.</summary>
+    public Task<string> Decision => Received.ContinueWith(
+        query => query.Result.GetValueOrDefault("result") == "denied" ? "denied" : "approved",
+        CancellationToken.None,
+        TaskContinuationOptions.ExecuteSynchronously | TaskContinuationOptions.OnlyOnRanToCompletion,
+        TaskScheduler.Default);
+
+    public static LoopbackSignal Start(string path = DonePath)
     {
         var listener = new TcpListener(IPAddress.Loopback, 0);
         listener.Start();
-        return new LoopbackSignal(listener);
+        return new LoopbackSignal(listener, path);
     }
 
     public void Dispose()
@@ -72,8 +84,8 @@ internal sealed class LoopbackSignal : IDisposable
 
         // "GET /done?result=approved HTTP/1.1"; the headers that follow do not matter.
         var requestLine = await reader.ReadLineAsync(timeout.Token) ?? "";
-        var target = requestLine.Split(' ') is [_, var path, ..] ? path : "";
-        var isDone = target == DonePath || target.StartsWith(DonePath + "?", StringComparison.Ordinal);
+        var target = requestLine.Split(' ') is [_, var requested, ..] ? requested : "";
+        var isDone = target == path || target.StartsWith(path + "?", StringComparison.Ordinal);
 
         var body = isDone
             ? "<!doctype html><meta charset=utf-8><title>forest</title><p>Done. You can close this tab and return to the terminal."
@@ -88,7 +100,27 @@ internal sealed class LoopbackSignal : IDisposable
 
         if (isDone)
         {
-            decision.TrySetResult(target.Contains("result=denied", StringComparison.Ordinal) ? "denied" : "approved");
+            received.TrySetResult(ParseQuery(target));
         }
+    }
+
+    private static Dictionary<string, string> ParseQuery(string target)
+    {
+        var query = new Dictionary<string, string>(StringComparer.Ordinal);
+        var start = target.IndexOf('?', StringComparison.Ordinal);
+        if (start < 0)
+        {
+            return query;
+        }
+
+        foreach (var pair in target[(start + 1)..].Split('&', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var (name, value) = pair.IndexOf('=', StringComparison.Ordinal) is var equals and >= 0
+                ? (pair[..equals], pair[(equals + 1)..])
+                : (pair, "");
+            query.TryAdd(Uri.UnescapeDataString(name), Uri.UnescapeDataString(value.Replace('+', ' ')));
+        }
+
+        return query;
     }
 }

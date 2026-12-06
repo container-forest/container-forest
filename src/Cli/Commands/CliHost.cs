@@ -1,4 +1,5 @@
 using System.CommandLine;
+using ContainerForest.Cli.Access;
 using ContainerForest.Cli.Api;
 using ContainerForest.Cli.Configuration;
 using ContainerForest.Cli.Login;
@@ -60,17 +61,28 @@ public sealed class CliHost(
 
     public CredentialResolver Credentials => new(ConfigStore, GetVariable, Input);
 
-    public static CliHost FromProcess() => new(
-        Console.Out,
-        Console.Error,
-        Console.In,
-        Environment.GetEnvironmentVariable,
-        ConfigStore.Default(Environment.GetEnvironmentVariable),
-        new ForestApiFactory(),
-        new SystemBrowser(),
-        TimeProvider.System,
-        interactiveTerminal: !Console.IsInputRedirected,
-        terminal: new ConsoleTerminal());
+    public static CliHost FromProcess()
+    {
+        var store = ConfigStore.Default(Environment.GetEnvironmentVariable);
+        var browser = new SystemBrowser();
+        // A person sees standard error (git runs the filter so too): only then may the CLI open a browser for Access.
+        var access = new CloudflareAccess(
+            store,
+            Environment.GetEnvironmentVariable,
+            TimeProvider.System,
+            Console.IsErrorRedirected ? null : new BrowserAccessLogin(browser, Console.Error, TimeProvider.System));
+        return new CliHost(
+            Console.Out,
+            Console.Error,
+            Console.In,
+            Environment.GetEnvironmentVariable,
+            store,
+            new ForestApiFactory(access: access),
+            browser,
+            TimeProvider.System,
+            interactiveTerminal: !Console.IsInputRedirected,
+            terminal: new ConsoleTerminal());
+    }
 
     // Not signed in (or a context that does not resolve): the command runs without a server and says what it skipped.
     private Connection? TryResolveCredentials(ParseResult parseResult)

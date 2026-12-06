@@ -97,8 +97,11 @@ internal sealed class LoginCommand() : ForestCommand("login", "Sign in to an agg
             userName = issued.UserName ?? "?";
         }
 
+        // Loaded again: signing in to Cloudflare Access on the way saved a token in the file (ADR-0025).
+        config = host.ConfigStore.Load();
         var previous = config.Contexts.GetValueOrDefault(contextName);
         await RevokeReplacedAsync(context, previous, url, token);
+        config = host.ConfigStore.Load();
 
         config.Contexts[contextName] = new ContextEntry
         {
@@ -176,6 +179,7 @@ internal sealed class LogoutCommand() : ForestCommand("logout", "Revoke the toke
             context.Output.Note("The token was revoked; it came from the command line or the environment, so nothing was removed from the configuration.");
         }
 
+        context.Host.ApiFactory.Access?.Forget(connection.Url);
         context.Output.Note($"Logged out of {connection.Url}.");
         return ExitCodes.Ok;
     }

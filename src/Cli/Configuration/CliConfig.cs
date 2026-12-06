@@ -12,6 +12,12 @@ public sealed class CliConfig
 
     public Dictionary<string, ContextEntry> Contexts { get; set; } = new(StringComparer.Ordinal);
 
+    /// <summary>
+    /// Cloudflare Access tokens by server origin ("https://forest.example.com"), for servers behind Access (ADR-0025).
+    /// Kept apart from the contexts: <c>forest login</c> needs one before there is a context.
+    /// </summary>
+    public Dictionary<string, string>? CloudflareAccess { get; set; }
+
     /// <summary>The current context, or null when there is none or it no longer exists.</summary>
     [JsonIgnore]
     public ContextEntry? Current => CurrentContext is { } name && Contexts.TryGetValue(name, out var entry) ? entry : null;

@@ -52,6 +52,17 @@ public sealed class YamlSopsValueReaderTests
         Assert.Equal(["encrypted_regex: ^TOKEN$"], values.Selectors);
     }
 
+    [Theory]
+    [InlineData(".env", "TOKEN=ENC[AES256_GCM,data:XU+/]\nsops_unencrypted_suffix=_unencrypted\nsops_version=3.13.3\n")]
+    [InlineData("values.yaml", "token: ENC[AES256_GCM,data:XU+/]\nsops:\n    unencrypted_suffix: _unencrypted\n    version: 3.13.3\n")]
+    public void The_suffix_sops_writes_by_default_is_no_selector(string path, string content)
+    {
+        var values = Reader.Read(StackFilePath.Parse(path), Encoding.UTF8.GetBytes(content));
+
+        Assert.Empty(values.Selectors);
+        Assert.False(values.IsPartial);
+    }
+
     [Fact]
     public void Ini_values_are_section_and_key()
     {

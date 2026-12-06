@@ -1,6 +1,6 @@
 # ADR-0024. Recovery keys registered on the aggregator, re-encrypting repositories, and skipping a deploy whose plain text didn't change
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-06
 
 ## Context
@@ -51,7 +51,7 @@ A **recovery key** is an age recipient registered on the aggregator by name:
 - **The aggregator stores only the public recipient.** The private part stays wherever its holder keeps it (offline, a password manager, a YubiKey's paper backup). Invariant 1 doesn't change: the only private age keys on the aggregator are its own.
 - **Who:** an administrator registers and removes any key. An environment's administrator (ADR-0012) registers and removes keys of that environment only. Everyone signed in can list the keys that apply to environments they see: names and public keys aren't secret, and the CLI needs them (point 4).
 - **A session needs a fresh identity confirmation** (ADR-0013) to register or remove a key: a registered key reads secrets. A token needs to be not read-only.
-- **Audit and notifications:** `RecoveryKeyRegistered`, `RecoveryKeyRemoved`, with the name, the recipient and the environment. A new notification event, *recovery keys changed*, so administrators can be told.
+- **Audit and notifications:** `RecoveryKeyRegistered`, `RecoveryKeyRemoved`, with the name, the recipient and the environment. Both raise the existing *account security changed* notification event: a registered key is a way into the secrets, like a new administrator.
 - **A key applies to a rule** when it is global, or its environment is one of the rule's owners' environments (an environment key `R2`, or a stack key `R2/app`, means environment R2).
 - Plugin recipients (`age1yubikey1…`, `age1tpm1…`) and SSH recipients are out of scope for now: the aggregator would need the plugin to encrypt for them.
 
@@ -103,13 +103,13 @@ After registering or removing a key, or creating an environment's new key, a per
    - recovery keys that apply are added, removed ones are dropped;
    - unregistered keys stay, unless `--drop-unregistered`.
 
-   Only the `age` lines change; selectors, comments and everything else stay. The `.sops.yaml` line editor of ADR-0021 moves into a library both the CLI and the aggregator use, so they change the file the same way.
+   Only the `age` values change; selectors, comments and everything else stay. The aggregator replaces each `age` scalar in place by its YAML position (as `YamlComposeImageRewriter` replaces tags), keeping its quoting; a rule whose recipients aren't on one line (a list, a block scalar) is refused. The CLI keeps its own line editor (ADR-0021).
 2. **The files.** Each sops file in the tree (by content, as the deployment finds them) whose rule changed, or whose recipients differ from its rule's, is re-encrypted for the rule's recipients:
    - decrypted with whichever of the aggregator's keys it is encrypted for;
-   - encrypted again keeping its metadata as it is (selectors, `mac_only_encrypted`), with the same data key when recipients are only added, and a **new data key** when any recipient is removed;
+   - encrypted again keeping its metadata as it is (selectors, `mac_only_encrypted`), with the same data key when recipients are only added (`sops updatekeys`), and a **new data key** when any recipient is removed (`sops rotate --add-age … --rm-age …`, one step, so the aggregator's own key may be the one removed);
    - a file the aggregator can't decrypt (encrypted for no key of its own) is listed and left as it is.
 3. **The dry run** returns, per repository branch: the rule changes with keys by name, the files to re-encrypt (and which get a new data key), the files left out and why, the unregistered keys, and why a repository is skipped (no write account; the stack requires signed commits and the head isn't endorsed, `CommitEndorsementService.CheckHeadAsync`; a rollback hold, ADR-0018, does **not** skip it: the commit doesn't deploy anyway, point 7). It returns paths and key names, never content.
-4. **The run** takes the dry run's id and does exactly that plan for each repository whose head hasn't moved; a moved head is planned again and listed as changed. It runs in the background, one repository at a time, and reports per repository. Like an image update: one commit per repository branch, signed with the aggregator's key, the record saved before the push, the push retried on a rejection.
+4. **The run** takes the heads the dry run saw (`expectedHeads`) and plans each branch again at its head: a branch whose head moved is marked as such in the result. It runs within the request, one repository branch at a time, and returns a result per branch; there is no background job to follow. Like an image update: one commit per repository branch, signed with the aggregator's key, the record saved before the push, the push retried on a rejection.
 
 **Who:** an administrator for any repository. An environment's administrator for repositories from which only stacks of environments they administer deploy: a re-encryption also touches the files of every other environment in the repository. The dry run is open to the same people. Audit: `ReencryptionRun` (the scope, the person), and `ReencryptionCommitted` or `ReencryptionFailed` per repository branch.
 
@@ -154,6 +154,15 @@ The record adds **no person** to the endorsement: the content is the parent's, s
 - After a change: *Re-encrypt repositories*, showing the dry run and then each repository's result.
 - The secrets card (ADR-0020) names recovery keys and marks unregistered ones.
 - The deployment view shows an unchanged deployment as such, and the unregistered-key warnings.
+
+## Implementation notes
+
+- Domain: `RecoveryKey`, `ReencryptionRecord` (`Domain/Secrets`); `Deployment.Unchanged`, `CommitEndorsement.Reencryption`, `EndorsementProblem.ReencryptionMismatch`; `Stack.RecordUnchangedDeployment`. `IAggregatorCommitRecord` no longer names a stack, since a re-encryption belongs to a repository branch.
+- Application: `SecretKeyDirectory` classifies recipients for the deploy check, the secrets card and the re-encryption; `SopsDecryptStep` checks them; `SkipUnchangedStep` follows it; `RecoveryKeyService`, `ReencryptionService`.
+- Infrastructure: `ISopsReencryptor` (`SopsCli`), `ISopsConfigReader.ReadRules / RuleIndexFor / WithRecipients / SameExceptRecipients`, `IGitWriter` commits several files (`GitFileCommit.OtherFiles`), `ICommitInspector.ReadFilesAsync / ChangedPathsAsync / MessagesSinceAsync`.
+- API: `/api/recovery-keys` (`POST …/{id}/remove` with the confirmation in the body), `POST /api/reencryptions`.
+- CLI: `forest recovery-key list|add|remove`, `forest repo reencrypt`; `--recovery` stays as a hidden option that fails with the way forward.
+- Panel: the *Keys* page lists the environment's recovery keys, registers and removes them, and runs the re-encryption (dry run, then commit).
 
 ## Consequences
 

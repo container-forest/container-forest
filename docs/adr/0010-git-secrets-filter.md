@@ -67,7 +67,7 @@ Options considered:
 
 - **Plain text in working copies.** Secrets sit in plain text in Editors' working copies: a deliberate trade-off for convenience, like any `sops decrypt` in a terminal. The working copy must be on a trusted machine. A token allowed to decrypt is for a workstation, not for CI.
 - **Role changes.** Removing a role closes access to new decryptions, but not to what's already in clones: after people change, change the environment's secrets.
-- **Dependence on the aggregator.** Without `--recovery` or your own key, only the aggregator decrypts the files: losing its data volume (the key ring) means losing the secrets. `forest secrets init` warns about this.
+- **Dependence on the aggregator.** (Amended by ADR-0024: `--recovery` is gone; recovery keys are registered on the aggregator and the CLI adds them.) Without `--recovery` or your own key, only the aggregator decrypts the files: losing its data volume (the key ring) means losing the secrets. `forest secrets init` warns about this.
 - **Separate rules per environment.** A file encrypted for several environments can be read by an Editor of any of them. `forest secrets init --rule` gives each environment its own rule, and `forest secrets status` warns about such files.
 - **A stack's Editor.** A stack's Editor can decrypt the whole environment's secrets, not just their stack's: they're effectively root on the host anyway (see "Permissions" in `architecture.md`).
 - **Audit.** The aggregator logs who decrypted which path, without content. The endpoints are rate-limited per user, so a stolen token can't become a fast decryption service. *Update (October 2026):* decryption is also recorded in the audit log, together with denied attempts.

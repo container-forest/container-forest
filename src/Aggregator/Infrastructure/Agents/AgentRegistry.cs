@@ -73,8 +73,21 @@ public sealed class AgentRegistry(ILogger<AgentRegistry> logger)
         }
     }
 
-    public bool TryGet(EnvironmentId environmentId, [NotNullWhen(true)] out AgentSession? session) =>
-        sessions.TryGetValue(environmentId, out session) && !session.IsClosed;
+    /// <summary>
+    /// The environment's live session. <see cref="Open"/> hands the old session of a link over before it registers the
+    /// new one: in between, the registered session is handed over, and the link's newest session is the live one.
+    /// </summary>
+    public bool TryGet(EnvironmentId environmentId, [NotNullWhen(true)] out AgentSession? session)
+    {
+        if (!sessions.TryGetValue(environmentId, out var registered))
+        {
+            session = null;
+            return false;
+        }
+
+        session = registered.IsHandedOver ? registered.Link.Current : registered;
+        return session is not null && !session.IsClosed;
+    }
 
     public bool IsOnline(EnvironmentId environmentId) => TryGet(environmentId, out _);
 }

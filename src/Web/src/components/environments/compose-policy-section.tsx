@@ -21,6 +21,7 @@ import {
   parseLines,
   policyModes,
   policySchema,
+  protectedPathsInDataRoot,
   sortReport,
 } from "@/features/compose-policy/model";
 import { describeError } from "@/features/environments/model";
@@ -74,6 +75,7 @@ function PolicyEditor({ environmentId, policy }: { environmentId: string; policy
     formState: { errors },
   } = useForm<PolicyForm>({ resolver: zodResolver(policySchema), defaultValues: formOf(policy) });
   const mode = watch("mode");
+  const insideDataRoot = protectedPathsInDataRoot(watch("dataRoot"), policy.protectedPaths, policy.dataRoot);
   const readOnly = !policy.canChange;
   const saveError = update.error ? describeError(update.error) : undefined;
 
@@ -125,6 +127,9 @@ function PolicyEditor({ environmentId, policy }: { environmentId: string; policy
           {...register("dataRoot")}
         />
         <p className="text-muted-foreground text-sm">{t("composePolicy.dataRootHint")}</p>
+        {insideDataRoot.length > 0 && (
+          <p className="text-sm">{t("composePolicy.dataRootAboveProtected", { paths: insideDataRoot.join(", ") })}</p>
+        )}
         <FieldError id="policy-data-root-error" message={errors.dataRoot?.message} />
       </div>
 

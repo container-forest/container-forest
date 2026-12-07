@@ -1,7 +1,6 @@
 using ContainerForest.Aggregator.Api.Contracts;
 using ContainerForest.Aggregator.Application.Policies;
 using ContainerForest.Aggregator.Domain.Common;
-using ContainerForest.Aggregator.Domain.Policies;
 
 namespace ContainerForest.Aggregator.Api.Endpoints;
 
@@ -45,6 +44,6 @@ internal static class PolicyEndpoints
         view.Policy.DataRoot,
         view.Policy.SystemReadOnlyPaths,
         view.Policy.Allowances,
-        ComposePolicy.ProtectedPaths,
+        view.Policy.EnvironmentProtectedPaths(),
         view.CanChange);
 }

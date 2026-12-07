@@ -132,6 +132,27 @@ public class ComposePolicyTests
     }
 
     [Fact]
+    public async Task Protected_paths_include_the_environment_data_root()
+    {
+        await using var app = new AggregatorApp();
+        var environment = await app.CreateEnvironmentAsync();
+        var client = app.CreateClient();
+
+        var initial = await client.GetFromJsonAsync<PolicyView>($"/api/environments/{environment.Id}/compose-policy", AggregatorApp.Json, Ct);
+        Assert.Contains("/var/lib/container-forest/data", initial!.ProtectedPaths);
+        Assert.Contains("/home", initial.ProtectedPaths);
+
+        var changed = await client.PutAsJsonAsync(
+            $"/api/environments/{environment.Id}/compose-policy",
+            new { mode = "Audit", dataRoot = "/srv/forest", systemReadOnlyPaths = Array.Empty<string>(), allowances = Array.Empty<string>() },
+            Ct);
+        await HttpAssert.StatusAsync(HttpStatusCode.OK, changed);
+        var policy = await changed.Content.ReadFromJsonAsync<PolicyView>(AggregatorApp.Json, Ct);
+        Assert.Contains("/srv/forest", policy!.ProtectedPaths);
+        Assert.DoesNotContain("/var/lib/container-forest/data", policy.ProtectedPaths);
+    }
+
+    [Fact]
     public async Task Editors_read_the_policy_but_only_administrators_change_it()
     {
         await using var app = new AggregatorApp();
@@ -217,7 +238,7 @@ public class ComposePolicyTests
 
     private sealed record DeploymentView(Guid Id, string Status, string? Error);
 
-    private sealed record PolicyView(string Mode, bool CanChange);
+    private sealed record PolicyView(string Mode, bool CanChange, string[] ProtectedPaths);
 
     private sealed record ViolationView(string? Service, string Message, string? Allowance);
 

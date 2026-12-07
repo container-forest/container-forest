@@ -112,6 +112,34 @@ public class ComposePolicyEvaluatorTests
         Assert.True(Evaluate(service, stackAllowances: [$"path:{path}"]).Passes);
     }
 
+    [Theory]
+    [InlineData("/var/lib", "docker", "/var/lib/docker")]
+    [InlineData("/var/lib", "containerd", "/var/lib/containerd/io.containerd.content.v1.content")]
+    [InlineData("/opt", "container-forest", "/opt/container-forest")]
+    [InlineData("/var", "run", "/var/run")]
+    [InlineData("/var", "lib", "/var/lib")]
+    public void Data_directory_reaching_a_host_protected_path_needs_the_stacks_exact_allowance(string dataRoot, string stack, string path)
+    {
+        var service = Service(mounts: [Bind(path, readOnly: false)]);
+        var root = Policy(dataRoot: dataRoot, allowances: [$"path-rw:{path}"]);
+
+        var violation = Assert.Single(Evaluate(service, root, stackName: stack).Violations);
+        Assert.True(violation.StackOnly);
+        Assert.Equal($"path-rw:{path}", violation.Allowance?.Value);
+        Assert.True(Evaluate(service, root, [$"path-rw:{path}"], stack).Passes);
+    }
+
+    [Fact]
+    public void Data_root_above_protected_paths_still_gives_each_stack_its_data_directory_but_not_another_stacks()
+    {
+        var root = Policy(dataRoot: "/var/lib");
+
+        Assert.True(Evaluate(Service(mounts: [Bind("/var/lib/web/db", readOnly: false)]), root).Passes);
+        var other = Assert.Single(Evaluate(Service(mounts: [Bind("/var/lib/other", readOnly: true)]), root).Violations);
+        Assert.True(other.StackOnly);
+        Assert.True(Evaluate(Service(mounts: [Bind("/var/lib/other", readOnly: true)]), root, ["path:/var/lib/other"]).Passes);
+    }
+
     [Fact]
     public void Writable_stack_directory_needs_an_exact_allowance_and_writable_subdirectories_warn()
     {
@@ -267,8 +295,9 @@ public class ComposePolicyEvaluatorTests
     private ComposeFacts Facts(params ServiceFacts[] services) =>
         new(StackDirectory, AgentDirectories, services, [], [], [], []);
 
-    private PolicyEvaluation Evaluate(ServiceFacts service, ComposePolicy? with = null, string[]? stackAllowances = null) =>
-        ComposePolicyEvaluator.Evaluate(Facts(service), with ?? policy, "web", stackAllowances ?? []);
+    private PolicyEvaluation Evaluate(
+        ServiceFacts service, ComposePolicy? with = null, string[]? stackAllowances = null, string stackName = "web") =>
+        ComposePolicyEvaluator.Evaluate(Facts(service), with ?? policy, stackName, stackAllowances ?? []);
 
     private static ComposePolicy Policy(string dataRoot = ComposePolicy.DefaultDataRoot, string[]? allowances = null)
     {

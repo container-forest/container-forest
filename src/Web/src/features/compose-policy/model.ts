@@ -107,12 +107,35 @@ export function kindOf(kind: AllowanceKind) {
   return allowanceKinds.find((k) => k.kind === kind)!;
 }
 
-/** Whether an allowance gives the stack root on the host: a "root" kind, or a path the policy protects. */
-export function givesRoot(allowance: string, protectedPaths: readonly string[]): boolean {
+/**
+ * What an allowance risks, for the badge and the confirmation: "root" when it gives the stack root on the host (or
+ * every stack's data) whatever else the policy says, "protected" when it opens a path the policy protects without
+ * doing that, so a person has to judge what lies there. Only the panel's labels: the aggregator checks paths itself.
+ */
+export type AllowanceRisk = "root" | "protected";
+
+/** Host paths that give root mounted even read-only: the runtime's sockets, raw devices, the kernel, Docker's state. */
+const rootPaths = ["/run", "/var/run", "/dev", "/proc", "/sys", "/var/lib/docker", "/var/lib/containerd", "/opt/container-forest"];
+
+/** Host paths that give root mounted writable: the system's programs, configuration and boot, root's home. */
+const rootWhenWritablePaths = ["/bin", "/sbin", "/lib", "/lib32", "/lib64", "/libx32", "/usr", "/etc", "/boot", "/root"];
+
+const isAtOrUnder = (path: string, dir: string) => dir === "/" || path === dir || path.startsWith(`${dir}/`);
+
+export function allowanceRisk(allowance: string, protectedPaths: readonly string[]): AllowanceRisk | undefined {
   const parsed = parseAllowance(allowance);
-  if (!parsed) return false;
-  if (kindOf(parsed.kind).root) return true;
-  return parsed.kind === "path" && parsed.value !== null && isProtected(parsed.value, protectedPaths);
+  if (!parsed) return undefined;
+  if (kindOf(parsed.kind).root) return "root";
+  if (parsed.kind !== "path" || parsed.value === null) return undefined;
+
+  const path = parsed.value;
+  const contains = (p: string) => p !== "/" && p !== path && isAtOrUnder(p, path);
+  if (path === "/" || protectedPaths.some(contains)) return "root";
+  if (rootPaths.some((p) => isAtOrUnder(path, p))) return "root";
+  if (parsed.writable && rootWhenWritablePaths.some((p) => isAtOrUnder(path, p))) return "root";
+  // A whole home directory, writable, runs code as its user (shell profile, SSH keys), who may have sudo.
+  if (parsed.writable && /^\/home(\/[^/]+)?$/.test(path)) return "root";
+  return isProtected(path, protectedPaths) ? "protected" : undefined;
 }
 
 /** As the aggregator: the path is protected, lies under a protected path or above one ("/" only itself). */

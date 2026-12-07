@@ -364,8 +364,7 @@ public static class ComposePolicyEvaluator
         /// <summary>The fixed protected paths, the data root (other stacks' data) and the agent's own directories.</summary>
         public IReadOnlyList<string> ProtectedPaths { get; } =
         [
-            .. ComposePolicy.ProtectedPaths,
-            policy.DataRoot,
+            .. policy.EnvironmentProtectedPaths(),
             .. facts.AgentDirectories.Select(HostPath.TryNormalize).OfType<string>(),
         ];
 

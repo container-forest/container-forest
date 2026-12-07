@@ -7,8 +7,10 @@
   buildDotnetModule,
   dotnetCorePackages,
   clang,
+  darwin,
   openssl,
   patchelf,
+  swift,
 }:
 
 let
@@ -49,6 +51,11 @@ buildDotnetModule {
 
   # ILCompiler links by calling `clang`; the Darwin stdenv's compiler is only on PATH as `cc`.
   nativeBuildInputs = [ clang ] ++ lib.optionals stdenv.hostPlatform.isLinux [ patchelf ];
+  # On macOS the runtime links Swift (CryptoKit) and libicucore, like nixpkgs' own NativeAOT test of the SDK.
+  buildInputs = lib.optionals stdenv.hostPlatform.isDarwin [
+    swift
+    darwin.ICU
+  ];
 
   # No wrapper: it would put LD_LIBRARY_PATH (and ICU, which InvariantGlobalization doesn't need) into the
   # environment of every git process the CLI starts. The binary is linked to $out/bin directly instead.

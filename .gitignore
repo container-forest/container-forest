@@ -143,3 +143,7 @@ data-protection-keys/
 _site/
 api/*.yml
 api/.manifest
+
+# Nix
+result
+result-*

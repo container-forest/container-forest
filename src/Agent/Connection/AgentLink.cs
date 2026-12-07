@@ -146,6 +146,7 @@ public sealed partial class AgentLink(int sessionBytes, CancellationToken stoppi
                 budget.RequestRotation();
                 return null;
             case ControllerMessage.BodyOneofCase.LinkAck:
+                budget.MarkAcknowledged();
                 Acknowledge(message.LinkAck.Received);
                 return null;
             case ControllerMessage.BodyOneofCase.Fragment:
@@ -556,6 +557,16 @@ public sealed class SessionBudget(ConnectionMeter meter, int sessionBytes, int d
     public bool Stalled => Volatile.Read(ref stalled);
 
     private bool stalled;
+
+    private readonly TaskCompletionSource acknowledged = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    /// <summary>
+    /// Completes with the first <see cref="LinkAck"/> on the session. The aggregator sends one right after it has
+    /// registered the session's Hello, so from then on the link belongs to this session there.
+    /// </summary>
+    public Task Acknowledged => acknowledged.Task;
+
+    public void MarkAcknowledged() => acknowledged.TrySetResult();
 
     public void MarkStalled()
     {

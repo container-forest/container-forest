@@ -119,6 +119,10 @@ message Hello {
   // With link_acks: the agent will send nothing numbered up to this again (acknowledged, or given up on). A link the
   // aggregator starts for this session waits for link_acked + 1 next; one it takes over moves on to it if behind.
   uint64 link_acked = 11;
+  // With link_acks: when the link is lost, the agent answers each command it cancels with a failed result, sent on the
+  // link's next session. So a session of the link that ends abruptly (a reset, e.g. a stalled one the agent cancels)
+  // keeps its requests waiting for the next session, as a graceful end does, instead of failing them at once.
+  bool link_reports_lost = 12;
 }
 
 // A piece of one AgentMessage or ControllerMessage, serialized, for capped connections (ADR-0023): some networks

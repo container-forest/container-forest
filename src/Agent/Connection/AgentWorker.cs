@@ -35,6 +35,9 @@ public sealed class AgentWorker(
     /// <summary>How often a session past its lifetime checks whether its commands and terminals are done.</summary>
     private static readonly TimeSpan BusyRecheck = TimeSpan.FromSeconds(1);
 
+    /// <summary>How long a stalled session waits for the aggregator to acknowledge its successor before it is cancelled.</summary>
+    public static readonly TimeSpan HandOverTimeout = TimeSpan.FromSeconds(5);
+
     private readonly ReconnectBackoff backoff = new(
         Random.Shared, options.Value.Connection.QuickConnections ? QuickStableSession : null);
 
@@ -167,7 +170,7 @@ public sealed class AgentWorker(
                     {
                         // A graceful end takes a round trip: the new session works meanwhile.
                         retiring.RemoveAll(t => t.IsCompleted);
-                        retiring.Add(previous.DisposeAsync().AsTask());
+                        retiring.Add(RetireAsync(previous, current, stoppingToken));
                     }
 
                     previous = null;
@@ -213,6 +216,32 @@ public sealed class AgentWorker(
                 await link.DrainAsync();
             }
         }
+    }
+
+    /// <summary>
+    /// Retires <paramref name="previous"/> once <paramref name="next"/> has replaced it. A stalled session is cancelled,
+    /// not ended gracefully, and the aggregator sees the reset at once: if it came before the next session's Hello, the
+    /// aggregator would count the link as lost and fail its requests. So a stalled session waits for the first ack on
+    /// the next one, which shows the aggregator has moved the link there (at most <see cref="HandOverTimeout"/>).
+    /// </summary>
+    private async Task RetireAsync(RotatingSession previous, RotatingSession next, CancellationToken stoppingToken)
+    {
+        if (previous.Budget is { Stalled: true } && next.Budget is { } budget)
+        {
+            try
+            {
+                await Task.WhenAny(budget.Acknowledged, next.Run).WaitAsync(HandOverTimeout, time, stoppingToken);
+            }
+            catch (TimeoutException)
+            {
+                logger.LogDebug("No ack on the new session within {Seconds:0} s; ending the stalled one anyway", HandOverTimeout.TotalSeconds);
+            }
+            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+            {
+            }
+        }
+
+        await previous.DisposeAsync();
     }
 
     private RotatingSession StartSession(AgentCredentials credentials, bool rotation, AgentLink? link, CancellationToken stoppingToken)

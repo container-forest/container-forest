@@ -47,11 +47,8 @@ buildDotnetModule {
   dotnet-runtime = null;
   selfContainedBuild = true;
 
-  # ILCompiler links with clang on Linux.
-  nativeBuildInputs = lib.optionals stdenv.hostPlatform.isLinux [
-    clang
-    patchelf
-  ];
+  # ILCompiler links by calling `clang`; the Darwin stdenv's compiler is only on PATH as `cc`.
+  nativeBuildInputs = [ clang ] ++ lib.optionals stdenv.hostPlatform.isLinux [ patchelf ];
 
   # No wrapper: it would put LD_LIBRARY_PATH (and ICU, which InvariantGlobalization doesn't need) into the
   # environment of every git process the CLI starts. The binary is linked to $out/bin directly instead.

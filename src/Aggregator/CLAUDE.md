@@ -14,6 +14,7 @@ Subsystem descriptions are in [docs/design/](../../docs/design/README.md); read 
 ## Agent connections
 
 - When an agent reconnects, `AgentRegistry.Open` closes the old session. Closing a session completes all pending requests with `AgentDisconnectedException`.
+- A capped agent's session of the same link is taken over instead (ADR-0023): its pending requests carry on in the new session. A link session that ends gracefully, or abruptly from an agent with `Hello.link_reports_lost`, waits `HelloTimeout` for its successor (`WaitForHandOverAsync`; `StopWriting` sends its writes there) before closing fails anything.
 - The aggregator sends `CancelRequest` in `AgentSession.RequestAsync` when it stops waiting for a result (a timeout or the caller's cancellation) and the session is alive. It's best effort with its own 5 s write timeout: a failed send doesn't replace `AgentTimeoutException`. Without it, compose would keep changing the stack after the 15-minute deployment timeout.
 - gRPC limits messages to 4 MB by default: set an explicit deployment bundle size limit on the aggregator and reject larger bundles.
 

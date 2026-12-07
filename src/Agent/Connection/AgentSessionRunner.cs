@@ -53,6 +53,7 @@ public sealed class AgentSessionRunner(
             hello.DownstreamBudgetBytes = (uint)budget.DownstreamBudgetBytes;
             hello.LinkAcks = true;
             hello.LinkAcked = link.Settled;
+            hello.LinkReportsLost = true;
         }
         else
         {
@@ -96,11 +97,12 @@ public sealed class AgentSessionRunner(
                 commands.RemoveAll(c => c.IsCompleted);
                 if (link is null)
                 {
-                    commands.Add(RunCommandAsync(call.ResponseStream.Current, writer, session.Token));
+                    commands.Add(RunCommandAsync(call.ResponseStream.Current, writer, session.Token, session.Token));
                 }
                 else if (link.Receive(call.ResponseStream.Current, budget!) is { } command)
                 {
-                    link.Track(RunCommandAsync(command, link, link.Commands));
+                    // The result of a command the lost link cancelled still goes, on the next session (Hello.link_reports_lost).
+                    link.Track(RunCommandAsync(command, link, link.Commands, stoppingToken));
                 }
             }
         }
@@ -195,17 +197,40 @@ public sealed class AgentSessionRunner(
         }
     }
 
-    private async Task RunCommandAsync(ControllerMessage message, IAgentMessageWriter writer, CancellationToken sessionToken)
+    /// <param name="commandToken">Cancels the command: the session's token, or the link's, which a lost link cancels.</param>
+    /// <param name="resultToken">
+    /// Stops sending the result. With a link only the agent's shutdown does, so the aggregator learns that the command was
+    /// cancelled; without one the session's token, since the aggregator has already failed the request.
+    /// </param>
+    private async Task RunCommandAsync(
+        ControllerMessage message, IAgentMessageWriter writer, CancellationToken commandToken, CancellationToken resultToken)
     {
+        CommandResult? result;
         try
         {
             var progress = new StreamCommandProgress(message.RequestId, writer);
-            if (await dispatcher.DispatchAsync(message, progress, sessionToken) is { } result)
-            {
-                await writer.WriteAsync(new AgentMessage { Result = result }, sessionToken);
-            }
+            result = await dispatcher.DispatchAsync(message, progress, commandToken);
         }
-        catch (OperationCanceledException) when (sessionToken.IsCancellationRequested)
+        catch (OperationCanceledException) when (commandToken.IsCancellationRequested)
+        {
+            result = new CommandResult { RequestId = message.RequestId, Error = new CommandError { Code = ErrorCode.Cancelled } };
+        }
+
+        if (result is null)
+        {
+            return;
+        }
+
+        if (commandToken.IsCancellationRequested && result.Error?.Code == ErrorCode.Cancelled)
+        {
+            result.Error.Message = LostConnectionMessage;
+        }
+
+        try
+        {
+            await writer.WriteAsync(new AgentMessage { Result = result }, resultToken);
+        }
+        catch (OperationCanceledException) when (resultToken.IsCancellationRequested)
         {
             // The connection is gone, so the result has nowhere to go; the aggregator already failed the request.
         }
@@ -214,6 +239,9 @@ public sealed class AgentSessionRunner(
             logger.LogWarning("Could not send the result of request {RequestId}: {Reason}", message.RequestId, ex.Message);
         }
     }
+
+    /// <summary>The error of a command cancelled because the connection to the aggregator was lost.</summary>
+    public const string LostConnectionMessage = "The agent lost its connection to the aggregator, which cancelled the command.";
 
     private static bool IsSessionCancellation(Exception ex, CancellationTokenSource session, CancellationToken stoppingToken) =>
         session.IsCancellationRequested

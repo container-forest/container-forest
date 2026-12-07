@@ -139,6 +139,61 @@ public sealed class QuickConnectionTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_command_the_lost_link_cancelled_reports_it_on_the_next_session()
+    {
+        docker.StopGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var worker = await CreateWorkerAsync(new ConnectionOptions { SessionBytes = 12_000 });
+        await worker.StartAsync(Ct);
+
+        var first = await NextCallAsync();
+        first.Outgoing.Writer.TryWrite(new ControllerMessage
+        {
+            RequestId = "r1",
+            RestartContainer = new RestartContainer { ContainerId = "c1", TimeoutSeconds = 300 },
+        });
+        await docker.StopStarted.Task.WaitAsync(Patience, Ct);
+        await first.Aborting.CancelAsync();
+
+        var second = await NextCallAsync();
+        var result = await NextResultAsync(second);
+        await worker.StopAsync(Ct);
+
+        Assert.True(first.Hello.LinkReportsLost);
+        Assert.Equal("r1", result.RequestId);
+        Assert.Equal(ErrorCode.Cancelled, result.Error.Code);
+        Assert.Equal(AgentSessionRunner.LostConnectionMessage, result.Error.Message);
+    }
+
+    [Fact]
+    public async Task A_stalled_session_is_cancelled_only_once_the_aggregator_acknowledges_the_next()
+    {
+        // A budget no session spends in the test: only the stall makes it rotate.
+        var worker = await CreateWorkerAsync(new ConnectionOptions { SessionBytes = 1_000_000 });
+        await worker.StartAsync(Ct);
+
+        var first = await NextCallAsync();
+        first.Outgoing.Writer.TryWrite(new ControllerMessage { LinkAck = new LinkAck { Received = 0 } });
+        first.Outgoing.Writer.TryWrite(new ControllerMessage
+        {
+            RequestId = "r1",
+            RestartContainer = new RestartContainer { ContainerId = "c1", TimeoutSeconds = 1 },
+        });
+        var result = await NextMessageAsync(first, m => m.Result is not null);
+
+        // The result is never acknowledged: after StallTimeout the session counts as stalled and the next one connects.
+        var second = await aggregator.Arrivals.Reader.ReadAsync(Ct).AsTask().WaitAsync(AgentLink.StallTimeout + Patience, Ct);
+        await Task.Delay(TimeSpan.FromMilliseconds(500), Ct);
+        Assert.False(first.Closed.Task.IsCompleted, "The stalled session ended before the aggregator had the next one.");
+
+        second.Outgoing.Writer.TryWrite(new ControllerMessage { LinkAck = new LinkAck { Received = 0 } });
+        await first.Closed.Task.WaitAsync(Patience, Ct);
+        var again = await NextMessageAsync(second, m => m.Result is not null);
+        await worker.StopAsync(Ct);
+
+        Assert.Equal(result.LinkSeq, again.LinkSeq);
+    }
+
+    [Fact]
     public async Task A_command_carries_on_over_a_capped_rotation_and_answers_on_the_next_session()
     {
         docker.StopGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);

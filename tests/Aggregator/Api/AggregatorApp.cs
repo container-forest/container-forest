@@ -126,12 +126,18 @@ internal sealed class AggregatorApp : WebApplicationFactory<Program>
     }
 
     public async Task<FakeAgent> EnrollAndConnectAsync(
-        string bootId = "boot-1", TerminalSupport terminals = TerminalSupport.Full, string linkId = "", bool linkAcks = false)
+        string bootId = "boot-1",
+        TerminalSupport terminals = TerminalSupport.Full,
+        string linkId = "",
+        bool linkAcks = false,
+        bool linkReportsLost = false,
+        uint downstreamBudgetBytes = 0)
     {
         var environment = await CreateEnvironmentAsync();
         var credentials = await Gateway.EnrollAsync(
             new EnrollRequest { EnrollmentToken = environment.EnrollmentToken, Hostname = "test-host", AgentVersion = "0.0.1" });
-        var agent = await FakeAgent.ConnectAsync(Gateway, credentials, bootId, terminals, linkId, linkAcks);
+        var agent = await FakeAgent.ConnectAsync(
+            Gateway, credentials, bootId, terminals, linkId, linkAcks, linkReportsLost, downstreamBudgetBytes);
         await WaitUntilOnlineAsync(environment.Id);
         return agent;
     }
@@ -420,12 +426,24 @@ internal sealed class FakeAgent : IAsyncDisposable
         string bootId,
         TerminalSupport terminals = TerminalSupport.Full,
         string linkId = "",
-        bool linkAcks = false)
+        bool linkAcks = false,
+        bool linkReportsLost = false,
+        uint downstreamBudgetBytes = 0)
     {
         var call = gateway.Connect(Credentials(credentials.AgentId, credentials.AgentSecret));
         await call.RequestStream.WriteAsync(new AgentMessage
         {
-            Hello = new Hello { AgentVersion = "0.0.1", DockerVersion = "29.8.0", BootId = bootId, TerminalSupport = terminals, LinkId = linkId, LinkAcks = linkAcks },
+            Hello = new Hello
+            {
+                AgentVersion = "0.0.1",
+                DockerVersion = "29.8.0",
+                BootId = bootId,
+                TerminalSupport = terminals,
+                LinkId = linkId,
+                LinkAcks = linkAcks,
+                LinkReportsLost = linkReportsLost,
+                DownstreamBudgetBytes = downstreamBudgetBytes,
+            },
         });
         return new FakeAgent(credentials, call);
     }

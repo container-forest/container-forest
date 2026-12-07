@@ -254,6 +254,7 @@ The address is the panel's (the Vite dev server): the CLI opens its confirmation
 
 - Changed the aggregator's API: after building `src/Aggregator/Api`, regenerate the client with `dotnet tool restore && scripts/generate-cli-client.sh` and commit the generated files (CI checks them).
 - A single binary with no runtime (NativeAOT, needs clang): `dotnet publish src/Cli -r linux-x64 -c Release -o out` → `out/forest`.
+- **Nix.** `flake.nix` builds the same binary from source with `buildDotnetModule` (`nix/forest.nix`): `nix build .#forest` → `result/bin/forest`. The build restores offline from `nix/forest-deps.json`, so after changing the CLI's packages (`Directory.Packages.props`, its `.csproj`) or `nix flake update`, run `scripts/update-nix-deps.sh` and commit the file; the `Nix` workflow fails while it's stale. The ILCompiler packages come with nixpkgs' .NET SDK, not from that file. The package has no wrapper: `libssl`, which .NET loads with `dlopen`, is in the binary's RUNPATH, so no `LD_LIBRARY_PATH` reaches the `git` processes the CLI starts.
 
 ## Running the whole system in Docker
 
@@ -296,6 +297,8 @@ GitHub Actions (`.github/workflows/ci.yml`) runs on every PR and every push to `
 2. The committed `src/Aggregator/Api/openapi/*.json` must match what the build generated. If this step fails, build `src/Aggregator/Api` locally and commit the JSON. The same goes for the CLI client: `scripts/generate-cli-client.sh` must not change anything in `src/Cli/Api/Generated`.
 3. `dotnet test --solution ContainerForest.slnx`.
 4. A separate job for the panel (`src/Web`): `npm ci`, a check that `src/api/schema.gen.ts` matches the OpenAPI document, `npm run build` (type checks and the build), and a check that `src/routeTree.gen.ts` is committed up to date.
+
+The `Nix` workflow (`.github/workflows/nix.yml`) builds the flake's CLI on x86_64-linux, aarch64-linux and aarch64-darwin when the CLI, its packages or the Nix files change.
 
 The documentation workflow (`.github/workflows/docs.yml`) builds the site and runs `scripts/check-docs`:
 

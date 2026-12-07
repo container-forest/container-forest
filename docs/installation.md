@@ -167,6 +167,36 @@ docker compose pull && docker compose up -d
 - The aggregator migrates its database on start and keeps `aggregator.db.before-migration` in its volume until the next migration.
 - The CLI: download the new binary from the [releases](https://github.com/container-forest/container-forest/releases).
 
+## The CLI
+
+Every release attaches `forest` binaries for Linux x64 and arm64, macOS arm64 and Windows x64 (with `SHA256SUMS`). Then `forest login https://forest.example.com`.
+
+**Nix.** The repository is a flake with the CLI as `packages.<system>.forest` (also `default`, and `overlays.default` adds `pkgs.forest`) for `x86_64-linux`, `aarch64-linux` and `aarch64-darwin`, built from source as the same NativeAOT binary:
+
+```sh
+nix run github:container-forest/container-forest -- login https://forest.example.com
+nix profile install github:container-forest/container-forest/vX.Y.Z   # a release tag pins the version
+```
+
+On NixOS, in the system flake:
+
+```nix
+{
+  inputs.container-forest.url = "github:container-forest/container-forest";
+  inputs.container-forest.inputs.nixpkgs.follows = "nixpkgs";  # optional: needs a nixpkgs with .NET 10
+
+  outputs = { nixpkgs, container-forest, ... }: {
+    nixosConfigurations.host = nixpkgs.lib.nixosSystem {
+      modules = [
+        ({ pkgs, ... }: {
+          environment.systemPackages = [ container-forest.packages.${pkgs.stdenv.hostPlatform.system}.forest ];
+        })
+      ];
+    };
+  };
+}
+```
+
 ## Troubleshooting
 
 - **A server stays offline.** Check the agent's log (`docker compose logs`). It must reach `https://<CF_DOMAIN>` over HTTP/2. If enrollment fails, the token may have been used, expired or replaced: issue a new one.

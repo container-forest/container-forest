@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.19.0](https://github.com/container-forest/container-forest/compare/v0.18.1...v0.19.0) (2026-12-07)
+
+
+### Features
+
+* **cli:** package the CLI as a Nix flake ([5de4414](https://github.com/container-forest/container-forest/commit/5de4414c469f5c77b4bec54078e55db10f410cb9))
+* **cli:** package the CLI as a Nix flake ([c61b442](https://github.com/container-forest/container-forest/commit/c61b442a1b9ac0c5d49fd6e6c15c438aea9d27f8))
+
+
+### Bug Fixes
+
+* **aggregator:** don't exempt a data directory that reaches a protected path ([aad6a23](https://github.com/container-forest/container-forest/commit/aad6a23e11ff3bcd790b4852a89eb1bb33081eaf))
+* **aggregator:** keep an agent online while its link moves to a new session ([dc3ebb9](https://github.com/container-forest/container-forest/commit/dc3ebb904d2183813fad1d179a776b657257be6f))
+* **aggregator:** keep an agent online while its link moves to a new session ([2854084](https://github.com/container-forest/container-forest/commit/285408437e485141574026c2a4443b6f69cba5cf))
+* **cli:** link Swift and ICU for the Nix build on macOS ([8824d54](https://github.com/container-forest/container-forest/commit/8824d5409c3917d5393b4d4ee7f039ec49929040))
+* **cli:** put clang on PATH for the Nix build on macOS ([c218634](https://github.com/container-forest/container-forest/commit/c218634fa8825352226725c7d09bd24b5afdaaae))
+* **web,aggregator:** label allowances by risk, protect data directories that reach host paths ([b1ddc84](https://github.com/container-forest/container-forest/commit/b1ddc84e3b58381cfd53f3c89c3dd726c4fbaf9f))
+* **web,aggregator:** label allowances by what they really risk ([200581e](https://github.com/container-forest/container-forest/commit/200581eda00290849c22f360fed478a8656376a6))
+
 ## [0.18.1](https://github.com/container-forest/container-forest/compare/v0.18.0...v0.18.1) (2026-12-07)
 
 

@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.18.1](https://github.com/container-forest/container-forest/compare/v0.18.0...v0.18.1) (2026-12-07)
+
+
+### Bug Fixes
+
+* **agent,aggregator:** keep a link's requests through a stalled session's reset ([d89b8df](https://github.com/container-forest/container-forest/commit/d89b8dfd87e27bd4f37e9ec3e9db760f0544ce0d))
+* **agent,aggregator:** keep a link's requests through a stalled session's reset ([6e0607f](https://github.com/container-forest/container-forest/commit/6e0607f940907a3b3a51d91bcd603c0ec527c9a2))
+
 ## [0.18.0](https://github.com/container-forest/container-forest/compare/v0.17.0...v0.18.0) (2026-12-06)
 
 

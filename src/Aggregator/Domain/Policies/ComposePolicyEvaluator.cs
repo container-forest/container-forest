@@ -295,7 +295,9 @@ public static class ComposePolicyEvaluator
             return;
         }
 
-        if (HostPath.IsAtOrUnder(path, context.Policy.DataDirectoryOf(context.StackName)))
+        // The stack's own data directory needs no allowance, unless it reaches the host's protected paths: with the
+        // data root /var/lib, the data directory of a stack named "docker" is Docker's state.
+        if (HostPath.IsAtOrUnder(path, context.Policy.DataDirectoryOf(context.StackName)) && context.ReachedHostPath(path) is null)
         {
             return;
         }
@@ -367,6 +369,17 @@ public static class ComposePolicyEvaluator
             .. policy.EnvironmentProtectedPaths(),
             .. facts.AgentDirectories.Select(HostPath.TryNormalize).OfType<string>(),
         ];
+
+        /// <summary>The protected paths of the host itself: the fixed ones and the agent's directories, not the data root.</summary>
+        private readonly IReadOnlyList<string> hostProtectedPaths =
+        [
+            .. ComposePolicy.ProtectedPaths,
+            .. facts.AgentDirectories.Select(HostPath.TryNormalize).OfType<string>(),
+        ];
+
+        /// <summary>The host's protected path <paramref name="path"/> lies in, under or above; null when none.</summary>
+        public string? ReachedHostPath(string path) =>
+            hostProtectedPaths.FirstOrDefault(p => p == "/" ? path == "/" : HostPath.Overlaps(path, p));
 
         public bool IsSystemPath(string path) => Policy.SystemReadOnlyPaths.Any(p => HostPath.IsAtOrUnder(path, p));
 

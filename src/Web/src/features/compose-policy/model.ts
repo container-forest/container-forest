@@ -144,6 +144,16 @@ export function isProtected(path: string, protectedPaths: readonly string[]): bo
   return protectedPaths.some((p) => (p === "/" ? path === "/" : under(path, p) || under(p, path)));
 }
 
+/**
+ * The host's protected paths that lie inside a data root, such as /var/lib/docker in /var/lib: a stack whose data
+ * directory reaches one gets it only with its exact allowance. `currentDataRoot` is left out: the response lists it.
+ */
+export function protectedPathsInDataRoot(dataRoot: string, protectedPaths: readonly string[], currentDataRoot: string): string[] {
+  const root = normalizePath(dataRoot);
+  if (!isHostPath(root) || root === "/") return [];
+  return protectedPaths.filter((p) => p !== currentDataRoot && p !== root && p.startsWith(`${root}/`));
+}
+
 /** Trailing slashes off, as the aggregator normalizes paths. */
 export function normalizePath(path: string): string {
   const trimmed = path.trim();

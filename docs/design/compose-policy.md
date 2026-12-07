@@ -12,7 +12,7 @@ Code: `Domain/Policies`, `Application/Policies`, `Application/Deployments/Steps/
 
 ## Model
 
-- `ComposePolicy` (table `ComposePolicies`, key `EnvironmentId`; no row means `Default`): lists are JSON columns (`JsonListStorage`). The default `DataRoot` isn't inside a protected directory.
+- `ComposePolicy` (table `ComposePolicies`, key `EnvironmentId`; no row means `Default`): lists are JSON columns (`JsonListStorage`). `DataRoot` can't lie in a protected directory but may lie above one (`/var/lib`); the evaluator then doesn't exempt a stack's data directory that reaches a protected path (`/var/lib/docker` for a stack named `docker`): it needs the stack's exact allowance like any protected path.
 - `Stack.PolicyAllowances`, `Stack.DeployedComposeFacts` (written by `Stack.RecordDeployment(..., composeFacts)`), `Stack.PolicyUnrestricted`.
 - `PolicyAllowance` normalises the string (`capability:cap_sys_admin` → `capability:SYS_ADMIN`, a path without a trailing `/`). `Covers` is a prefix match for paths, and `path-rw` covers reading too; `CoversExactly` is for protected paths. `HostPath` compares by segments.
 - `ComposePolicyEvaluator.Evaluate` returns violations, with or without a possible allowance (some can't be lifted at all: devices, nesting into a read-write source, links, a path the agent can't see), and warnings. `KnownServiceKeys` is the allowlist of service keys. `ComposeFactsReader` turns the compose model into `ComposeFacts`.

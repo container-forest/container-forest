@@ -797,6 +797,7 @@ const en = {
     },
     dataRoot: "Stacks' data directory",
     dataRootHint: "Each stack may mount <directory>/<stack> read-write.",
+    dataRootAboveProtected: "Protected paths lie inside it ({{paths}}): a stack whose data directory reaches one, such as a stack named after it, needs the stack's allowance with the exact path.",
     systemPaths: "Read-only system paths",
     systemPathsHint: "One per line. Any stack may mount them, read-only.",
     allowances: "Allowances for every stack",

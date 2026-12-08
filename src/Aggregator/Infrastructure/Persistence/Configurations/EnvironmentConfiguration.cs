@@ -17,6 +17,12 @@ internal sealed class EnvironmentConfiguration : IEntityTypeConfiguration<Docker
         builder.Property(e => e.Name).HasMaxLength(DockerEnvironment.MaxNameLength).UseCollation("NOCASE");
         builder.HasIndex(e => e.Name).IsUnique();
 
+        // Null only between the migration that adds it and DatabaseMigrator filling it from the name.
+        builder.Property(e => e.Slug).HasMaxLength(DockerEnvironment.MaxSlugLength).IsRequired(false);
+        builder.HasIndex(e => e.Slug).IsUnique();
+        // A JSON array; former slugs are checked for clashes in code, among the few environments there are.
+        builder.PrimitiveCollection(e => e.FormerSlugs).HasField("formerSlugs").UsePropertyAccessMode(PropertyAccessMode.Field);
+
         builder.Property(e => e.EnrollmentTokenHash).HasMaxLength(Sha256HexLength);
         builder.HasIndex(e => e.EnrollmentTokenHash).IsUnique();
         builder.Property(e => e.AgentSecretHash).HasMaxLength(Sha256HexLength);

@@ -605,7 +605,11 @@ const en = {
     form: {
       name: "Name",
       nameInvalid: "The name is 1 to 64 characters without control characters.",
-      nameTaken: "An environment with this name already exists.",
+      nameTaken: "Another environment already has this name or slug.",
+      slug: "Slug",
+      slugPlaceholder: "made from the name",
+      slugHint: "The environment's name in the panel's links (/env/<slug>/…): lowercase letters, digits and hyphens. Links with the old slug keep working.",
+      slugInvalid: "Up to 63 lowercase letters, digits and hyphens, starting with a letter or a digit.",
       private: "Private environment",
       privateHint: "A private environment is visible only to users with a role on it or on one of its stacks.",
     },
@@ -620,7 +624,7 @@ const en = {
     },
     edit: {
       title: "Edit environment",
-      description: "Name and privacy. The environment's agent and stacks stay as they are.",
+      description: "Name, slug and privacy. The environment's agent and stacks stay as they are.",
       submit: "Save",
     },
     registry: {
@@ -1129,8 +1133,10 @@ const en = {
   },
   navigation: {
     backTo: "Back to {{name}}",
-    backToStack: "Back to the stack",
     backToAudit: "Back to the audit log",
+    environmentNotFound: "There is no such environment, or you can't see it.",
+    stackNotFound: "There is no such stack in this environment, or you can't see it.",
+    deploymentNotFound: "This stack has no deployment with that number.",
   },
   discord: {
     oauth: {

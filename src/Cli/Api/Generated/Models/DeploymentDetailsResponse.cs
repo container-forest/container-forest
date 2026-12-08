@@ -50,6 +50,8 @@ namespace ContainerForest.Cli.Api.Generated.Models
 #else
         public List<global::ContainerForest.Cli.Api.Generated.Models.DeploymentLogLineResponse> Log { get; set; }
 #endif
+        /// <summary>The number property</summary>
+        public int? Number { get; set; }
         /// <summary>The pullPolicy property</summary>
         public global::ContainerForest.Cli.Api.Generated.Models.ImagePullPolicy? PullPolicy { get; set; }
         /// <summary>The queuedAt property</summary>
@@ -70,6 +72,7 @@ namespace ContainerForest.Cli.Api.Generated.Models
         public DeploymentDetailsResponse()
         {
             AdditionalData = new Dictionary<string, object>();
+            Number = 0;
             Unchanged = false;
         }
         /// <summary>
@@ -96,6 +99,7 @@ namespace ContainerForest.Cli.Api.Generated.Models
                 { "finishedAt", n => { FinishedAt = n.GetDateTimeOffsetValue(); } },
                 { "id", n => { Id = n.GetGuidValue(); } },
                 { "log", n => { Log = n.GetCollectionOfObjectValues<global::ContainerForest.Cli.Api.Generated.Models.DeploymentLogLineResponse>(global::ContainerForest.Cli.Api.Generated.Models.DeploymentLogLineResponse.CreateFromDiscriminatorValue)?.AsList(); } },
+                { "number", n => { Number = n.GetIntValue(); } },
                 { "pullPolicy", n => { PullPolicy = n.GetEnumValue<global::ContainerForest.Cli.Api.Generated.Models.ImagePullPolicy>(); } },
                 { "queuedAt", n => { QueuedAt = n.GetDateTimeOffsetValue(); } },
                 { "stackId", n => { StackId = n.GetGuidValue(); } },
@@ -118,6 +122,7 @@ namespace ContainerForest.Cli.Api.Generated.Models
             writer.WriteDateTimeOffsetValue("finishedAt", FinishedAt);
             writer.WriteGuidValue("id", Id);
             writer.WriteCollectionOfObjectValues<global::ContainerForest.Cli.Api.Generated.Models.DeploymentLogLineResponse>("log", Log);
+            writer.WriteIntValue("number", Number);
             writer.WriteEnumValue<global::ContainerForest.Cli.Api.Generated.Models.ImagePullPolicy>("pullPolicy", PullPolicy);
             writer.WriteDateTimeOffsetValue("queuedAt", QueuedAt);
             writer.WriteGuidValue("stackId", StackId);

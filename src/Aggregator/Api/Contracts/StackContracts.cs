@@ -216,7 +216,8 @@ public sealed record DeploymentResponse(
     string? Error,
     CommitEndorsement Endorsement,
     string? SignedBy,
-    bool Unchanged = false);
+    bool Unchanged = false,
+    int Number = 0);
 
 public sealed record DeploymentDetailsResponse(
     Guid Id,
@@ -231,6 +232,7 @@ public sealed record DeploymentDetailsResponse(
     string? Error,
     IReadOnlyList<DeploymentLogLineResponse> Log,
     EndorsementResponse Endorsement,
-    bool Unchanged = false);
+    bool Unchanged = false,
+    int Number = 0);
 
 public sealed record DeploymentLogLineResponse(DateTimeOffset At, DeploymentLogLevel Level, string Text);

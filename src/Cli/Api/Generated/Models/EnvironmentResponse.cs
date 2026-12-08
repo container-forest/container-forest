@@ -34,6 +34,14 @@ namespace ContainerForest.Cli.Api.Generated.Models
         public bool? CanAdminister { get; set; }
         /// <summary>The enrollmentTokenExpiresAt property</summary>
         public DateTimeOffset? EnrollmentTokenExpiresAt { get; set; }
+        /// <summary>The formerSlugs property</summary>
+#if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
+#nullable enable
+        public List<string>? FormerSlugs { get; set; }
+#nullable restore
+#else
+        public List<string> FormerSlugs { get; set; }
+#endif
         /// <summary>The id property</summary>
         public Guid? Id { get; set; }
         /// <summary>The isEnrolled property</summary>
@@ -54,6 +62,14 @@ namespace ContainerForest.Cli.Api.Generated.Models
 #endif
         /// <summary>The role property</summary>
         public global::ContainerForest.Cli.Api.Generated.Models.Role? Role { get; set; }
+        /// <summary>The slug property</summary>
+#if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
+#nullable enable
+        public string? Slug { get; set; }
+#nullable restore
+#else
+        public string Slug { get; set; }
+#endif
         /// <summary>
         /// Instantiates a new <see cref="global::ContainerForest.Cli.Api.Generated.Models.EnvironmentResponse"/> and sets the default values.
         /// </summary>
@@ -83,6 +99,7 @@ namespace ContainerForest.Cli.Api.Generated.Models
                 { "agentVersion", n => { AgentVersion = n.GetStringValue(); } },
                 { "canAdminister", n => { CanAdminister = n.GetBoolValue(); } },
                 { "enrollmentTokenExpiresAt", n => { EnrollmentTokenExpiresAt = n.GetDateTimeOffsetValue(); } },
+                { "formerSlugs", n => { FormerSlugs = n.GetCollectionOfPrimitiveValues<string>()?.AsList(); } },
                 { "id", n => { Id = n.GetGuidValue(); } },
                 { "isEnrolled", n => { IsEnrolled = n.GetBoolValue(); } },
                 { "isOnline", n => { IsOnline = n.GetBoolValue(); } },
@@ -90,6 +107,7 @@ namespace ContainerForest.Cli.Api.Generated.Models
                 { "lastSeenAt", n => { LastSeenAt = n.GetDateTimeOffsetValue(); } },
                 { "name", n => { Name = n.GetStringValue(); } },
                 { "role", n => { Role = n.GetEnumValue<global::ContainerForest.Cli.Api.Generated.Models.Role>(); } },
+                { "slug", n => { Slug = n.GetStringValue(); } },
             };
         }
         /// <summary>
@@ -103,6 +121,7 @@ namespace ContainerForest.Cli.Api.Generated.Models
             writer.WriteStringValue("agentVersion", AgentVersion);
             writer.WriteBoolValue("canAdminister", CanAdminister);
             writer.WriteDateTimeOffsetValue("enrollmentTokenExpiresAt", EnrollmentTokenExpiresAt);
+            writer.WriteCollectionOfPrimitiveValues<string>("formerSlugs", FormerSlugs);
             writer.WriteGuidValue("id", Id);
             writer.WriteBoolValue("isEnrolled", IsEnrolled);
             writer.WriteBoolValue("isOnline", IsOnline);
@@ -110,6 +129,7 @@ namespace ContainerForest.Cli.Api.Generated.Models
             writer.WriteDateTimeOffsetValue("lastSeenAt", LastSeenAt);
             writer.WriteStringValue("name", Name);
             writer.WriteEnumValue<global::ContainerForest.Cli.Api.Generated.Models.Role>("role", Role);
+            writer.WriteStringValue("slug", Slug);
             writer.WriteAdditionalData(AdditionalData);
         }
     }

@@ -10056,6 +10056,77 @@
         }
       }
     },
+    "/api/stacks/{id}/deployments/{number}": {
+      "get": {
+        "tags": [
+          "Stacks"
+        ],
+        "operationId": "GetDeploymentByNumber",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "number",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeploymentDetailsResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/stacks/{id}/rollback": {
       "post": {
         "tags": [
@@ -13876,6 +13947,12 @@
           },
           "isPrivate": {
             "type": "boolean"
+          },
+          "slug": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -14584,6 +14661,15 @@
           "unchanged": {
             "type": "boolean",
             "default": false
+          },
+          "number": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32",
+            "default": 0
           }
         }
       },
@@ -14713,6 +14799,15 @@
           "unchanged": {
             "type": "boolean",
             "default": false
+          },
+          "number": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32",
+            "default": 0
           }
         }
       },
@@ -15036,6 +15131,10 @@
           "expiresAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "slug": {
+            "type": "string",
+            "default": ""
           }
         }
       },
@@ -15103,6 +15202,8 @@
         "required": [
           "id",
           "name",
+          "slug",
+          "formerSlugs",
           "isPrivate",
           "isEnrolled",
           "isOnline",
@@ -15121,6 +15222,15 @@
           },
           "name": {
             "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "formerSlugs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           },
           "isPrivate": {
             "type": "boolean"
@@ -17308,6 +17418,15 @@
             "items": {
               "$ref": "#/components/schemas/SecretValueRangeResponse"
             }
+          },
+          "deploymentNumber": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
           }
         }
       },
@@ -18261,6 +18380,12 @@
           },
           "isPrivate": {
             "type": "boolean"
+          },
+          "slug": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

@@ -22,12 +22,15 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { type CreateStackForm, createStackSchema, describeError } from "@/features/stacks/model";
+import { stackLink } from "@/features/navigation/paths";
+import { useEnvironmentSlug } from "@/components/navigation/use-environment-slug";
 
 const emptyForm: CreateStackForm = { name: "", repositoryId: "", branch: "main", composePath: "compose.yaml" };
 
 /** "New stack" in an environment: name and source; deploying it is a separate step on the stack's screen. */
 export function CreateStackDialog({ environmentId }: { environmentId: string }) {
   const { t } = useTranslation();
+  const env = useEnvironmentSlug();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const repositories = useQuery({ ...repositoriesQuery, enabled: open });
@@ -52,7 +55,7 @@ export function CreateStackDialog({ environmentId }: { environmentId: string }) 
     create.mutate(form, {
       onSuccess: (stack) => {
         onOpenChange(false);
-        void navigate({ to: "/stacks/$stackId", params: { stackId: stack.id } });
+        void navigate(stackLink(env, stack.name));
       },
     }),
   );

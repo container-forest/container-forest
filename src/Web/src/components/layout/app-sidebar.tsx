@@ -1,9 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link, useNavigate, useParams, useRouterState, useSearch } from "@tanstack/react-router";
-import { type ComponentType, type ReactNode, type SVGProps, useEffect } from "react";
+import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
+import { type ComponentType, type ReactNode, type SVGProps } from "react";
 import { useTranslation } from "react-i18next";
 import { useLogoutMutation } from "@/api/auth";
-import { environmentsQuery, meQuery, stackQuery } from "@/api/queries";
+import { environmentsQuery, meQuery } from "@/api/queries";
 import { isEditorRole } from "@/api/users";
 import {
   BackupIcon,
@@ -33,39 +33,24 @@ import type { Environment } from "@/features/containers/model";
 import {
   type EnvironmentSection,
   chooseEnvironment,
-  environmentOfPage,
+  environmentPathOf,
   readRememberedEnvironment,
-  rememberEnvironment,
-  sectionOf,
 } from "@/features/navigation/model";
+import { containersLink, environmentLink, keysLink, stacksLink } from "@/features/navigation/paths";
 import { cn } from "@/lib/utils";
 
 /**
- * The environment the sidebar works with and the environment section that is open. The page decides when it is
- * about an environment; otherwise the one the user worked with last stays selected.
+ * The environment the sidebar works with and the environment section that is open. A page under `/env/<slug>/`
+ * decides (the route there remembers it); elsewhere the one the user worked with last stays selected.
  */
 function useCurrentEnvironment() {
   const { data: environments = [] } = useQuery(environmentsQuery);
   const pathname = useRouterState({ select: (state) => state.location.pathname });
-  const params = useParams({ strict: false }) as { environmentId?: string; stackId?: string };
-  const search = useSearch({ strict: false }) as { environment?: string };
-  // The stack page has the stack loaded already; its environment is the page's.
-  const stack = useQuery({ ...stackQuery(params.stackId ?? ""), enabled: params.stackId !== undefined });
-
-  const fromPage = environmentOfPage({
-    environmentIdParam: params.environmentId,
-    environmentSearch: search.environment,
-    stackEnvironmentId: params.stackId === undefined ? undefined : stack.data?.environmentId,
-  });
+  const page = environmentPathOf(pathname);
+  const fromPage = environments.find((e) => e.slug === page?.slug)?.id;
   const id = chooseEnvironment(environments, fromPage, readRememberedEnvironment());
 
-  useEffect(() => {
-    if (fromPage !== undefined && fromPage === id) {
-      rememberEnvironment(fromPage);
-    }
-  }, [fromPage, id]);
-
-  return { environments, environment: environments.find((e) => e.id === id), section: sectionOf(pathname), pathname };
+  return { environments, environment: environments.find((e) => e.id === id), section: page?.section, pathname };
 }
 
 const itemClass =
@@ -125,17 +110,21 @@ function EnvironmentSwitcher({
   const navigate = useNavigate();
 
   const open = (id: string) => {
-    rememberEnvironment(id);
+    const env = environments.find((e) => e.id === id)?.slug;
+    if (env === undefined) {
+      return;
+    }
+
     onNavigate();
     switch (section) {
       case "containers":
-        return navigate({ to: "/containers", search: { environment: id } });
+        return navigate(containersLink(env));
       case "keys":
-        return navigate({ to: "/keys", search: { environment: id } });
+        return navigate(keysLink(env));
       case "settings":
-        return navigate({ to: "/environments/$environmentId", params: { environmentId: id } });
+        return navigate(environmentLink(env));
       default:
-        return navigate({ to: "/stacks", search: { environment: id } });
+        return navigate(stacksLink(env));
     }
   };
 
@@ -209,22 +198,17 @@ export function SidebarContent({ onNavigate = () => {} }: { onNavigate?: () => v
           {environment && (
             <nav className="grid gap-0.5" aria-label={t("layout.nav.environment")}>
               <NavItem active={section === "stacks"} icon={LayersIcon} label={t("layout.nav.stacks")}>
-                {(props) => <Link to="/stacks" search={{ environment: environment.id }} onClick={onNavigate} {...props} />}
+                {(props) => <Link {...stacksLink(environment.slug)} onClick={onNavigate} {...props} />}
               </NavItem>
               <NavItem active={section === "containers"} icon={BoxIcon} label={t("layout.nav.containers")}>
-                {(props) => <Link to="/containers" search={{ environment: environment.id }} onClick={onNavigate} {...props} />}
+                {(props) => <Link {...containersLink(environment.slug)} onClick={onNavigate} {...props} />}
               </NavItem>
               <NavItem active={section === "keys"} icon={KeyIcon} label={t("layout.nav.keys")}>
-                {(props) => <Link to="/keys" search={{ environment: environment.id }} onClick={onNavigate} {...props} />}
+                {(props) => <Link {...keysLink(environment.slug)} onClick={onNavigate} {...props} />}
               </NavItem>
               <NavItem active={section === "settings"} icon={SettingsIcon} label={t("layout.nav.settings")}>
                 {(props) => (
-                  <Link
-                    to="/environments/$environmentId"
-                    params={{ environmentId: environment.id }}
-                    onClick={onNavigate}
-                    {...props}
-                  />
+                  <Link {...environmentLink(environment.slug)} onClick={onNavigate} {...props} />
                 )}
               </NavItem>
             </nav>

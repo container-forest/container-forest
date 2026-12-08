@@ -1,8 +1,8 @@
-import { useSuspenseQuery } from "@tanstack/react-query";
+import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { openTerminalsQuery } from "@/api/queries";
+import { environmentsQuery, openTerminalsQuery } from "@/api/queries";
 import { useCloseTerminalMutation } from "@/api/terminals";
 import { ConfirmAction } from "@/components/confirm-action";
 import { ErrorText } from "@/components/form-messages";
@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { describeError } from "@/features/stacks/model";
 import { sessionKindKey, sessionLength } from "@/features/terminal/model";
+import { containerLogsLink, slugOf } from "@/features/navigation/paths";
 import { formatTimestamp } from "@/lib/format";
 
 export const Route = createFileRoute("/_authed/terminals")({
@@ -23,6 +24,7 @@ function OpenTerminalsScreen() {
   const { t, i18n } = useTranslation();
   // Sessions open and close without an event: reading every few seconds is enough for this screen.
   const { data: terminals } = useSuspenseQuery({ ...openTerminalsQuery, refetchInterval: 5_000 });
+  const { data: environments } = useQuery(environmentsQuery);
   const close = useCloseTerminalMutation();
   const closeError = close.error ? describeError(close.error) : undefined;
   const [now, setNow] = useState(() => new Date());
@@ -58,13 +60,10 @@ function OpenTerminalsScreen() {
                 <TableCell className="font-medium">{terminal.userName}</TableCell>
                 <TableCell>
                   <div className="grid gap-0.5">
-                    <Link
-                      to="/containers/$environmentId/$containerId/logs"
-                      params={{ environmentId: terminal.environmentId, containerId: terminal.containerName }}
-                      className="font-mono break-all hover:underline"
-                    >
-                      {terminal.containerName}
-                    </Link>
+                    <ContainerName
+                      env={slugOf(environments, terminal.environmentId)}
+                      name={terminal.containerName}
+                    />
                     <span className="text-muted-foreground text-xs">{terminal.environmentName}</span>
                   </div>
                 </TableCell>
@@ -113,4 +112,15 @@ function OpenTerminalsLoadError() {
   const { t } = useTranslation();
 
   return <ErrorText>{t("openTerminals.loadFailed")}</ErrorText>;
+}
+
+/** The container's name, linked to its log while its environment is known. */
+function ContainerName({ env, name }: { env: string | undefined; name: string }) {
+  return env === undefined ? (
+    <span className="font-mono break-all">{name}</span>
+  ) : (
+    <Link {...containerLogsLink(env, name)} className="font-mono break-all hover:underline">
+      {name}
+    </Link>
+  );
 }

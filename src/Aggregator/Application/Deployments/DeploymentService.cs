@@ -160,6 +160,14 @@ public sealed class DeploymentService(
         return deployment;
     }
 
+    /// <summary>One deployment of a stack by its number within the stack, with its log.</summary>
+    public async Task<Deployment> GetByNumberAsync(StackId stackId, int number, CancellationToken cancellationToken)
+    {
+        await LoadVisibleStackAsync(stackId, cancellationToken);
+        return await deployments.FindByNumberAsync(stackId, number, cancellationToken)
+            ?? throw new NotFoundException("Deployment", $"{stackId}#{number}");
+    }
+
     /// <exception cref="NotFoundException">The stack does not exist or the user may not see it.</exception>
     private async Task<VisibleStack> LoadVisibleStackAsync(StackId stackId, CancellationToken cancellationToken)
     {

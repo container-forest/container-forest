@@ -65,6 +65,8 @@ import {
 } from "@/features/stacks/model";
 import { formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { deploymentLink } from "@/features/navigation/paths";
+import { useEnvironmentSlug } from "@/components/navigation/use-environment-slug";
 
 const textAreaClass =
   "border-input bg-background focus-visible:border-ring focus-visible:ring-ring/50 min-h-64 w-full rounded-md border px-3 py-2 font-mono text-sm shadow-xs outline-none focus-visible:ring-[3px]";
@@ -216,6 +218,7 @@ export function StackSecretsCard({ stack }: { stack: Stack }) {
       {opened?.editing && (
         <SecretEditorDialog
           stackId={stack.id}
+          stackName={stack.name}
           opened={opened}
           withConfirmation={withConfirmation}
           onClose={close}
@@ -472,11 +475,13 @@ function SecretViewerDialog({
 
 function SecretEditorDialog({
   stackId,
+  stackName,
   opened,
   withConfirmation,
   onClose,
 }: {
   stackId: string;
+  stackName: string;
   opened: Opened;
   withConfirmation: (action: (token: string) => void) => void;
   onClose: () => void;
@@ -489,6 +494,7 @@ function SecretEditorDialog({
   const [review, setReview] = useState<SecretEditResult>();
   const [allowPlain, setAllowPlain] = useState(false);
   const [shown, setShown] = useState(false);
+  const env = useEnvironmentSlug();
   const [done, setDone] = useState<SecretEditResult>();
   useIdleClose(onClose);
   const error = edit.error ? describeError(edit.error) : undefined;
@@ -540,12 +546,8 @@ function SecretEditorDialog({
                 commit: shortCommit(done.commit ?? ""),
               })}
             </p>
-            {done.deploymentId && (
-              <Link
-                to="/deployments/$deploymentId"
-                params={{ deploymentId: done.deploymentId }}
-                className="underline"
-              >
+            {done.deploymentNumber != null && (
+              <Link {...deploymentLink(env, stackName, done.deploymentNumber)} className="underline">
                 {t("secrets.editor.deployment")}
               </Link>
             )}

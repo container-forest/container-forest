@@ -1,5 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Link } from "@tanstack/react-router";
+import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { type Control, Controller, type FieldErrors, type UseFormRegister, useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
@@ -26,13 +26,15 @@ import {
   type EnvironmentForm,
   describeError,
   environmentFormSchema,
+  environmentRequestOf,
 } from "@/features/environments/model";
+import { environmentLink, withEnvironmentSlug } from "@/features/navigation/paths";
 
-const emptyForm: EnvironmentForm = { name: "", isPrivate: false };
+const emptyForm: EnvironmentForm = { name: "", isPrivate: false, slug: "" };
 
 /** The answer that created an environment. Its token exists only here, in this dialog's state. */
 interface Created {
-  id: string;
+  slug: string;
   name: string;
   token: string;
   expiresAt: string;
@@ -65,9 +67,9 @@ export function CreateEnvironmentDialog() {
   };
 
   const onSubmit = handleSubmit((form) =>
-    create.mutate(form, {
+    create.mutate(environmentRequestOf(form), {
       onSuccess: (answer) => {
-        setCreated({ id: answer.id, name: answer.name, token: answer.enrollmentToken, expiresAt: answer.expiresAt });
+        setCreated({ slug: answer.slug, name: answer.name, token: answer.enrollmentToken, expiresAt: answer.expiresAt });
         // The answer holds the token; the mutation should not keep it.
         create.reset();
       },
@@ -92,7 +94,7 @@ export function CreateEnvironmentDialog() {
             <EnrollmentInstructions environmentName={created.name} token={created.token} expiresAt={created.expiresAt} />
             <DialogFooter>
               <Button asChild variant="outline">
-                <Link to="/environments/$environmentId" params={{ environmentId: created.id }}>
+                <Link {...environmentLink(created.slug)}>
                   {t("environments.create.open")}
                 </Link>
               </Button>
@@ -130,7 +132,9 @@ export function EditEnvironmentDialog({ environment }: { environment: Environmen
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const update = useUpdateEnvironmentMutation(environment.id);
-  const current: EnvironmentForm = { name: environment.name, isPrivate: environment.isPrivate };
+  const navigate = useNavigate();
+  const location = useLocation();
+  const current: EnvironmentForm = { name: environment.name, isPrivate: environment.isPrivate, slug: environment.slug };
   const {
     register,
     control,
@@ -147,7 +151,16 @@ export function EditEnvironmentDialog({ environment }: { environment: Environmen
     }
   };
 
-  const onSubmit = handleSubmit((form) => update.mutate(form, { onSuccess: () => onOpenChange(false) }));
+  const onSubmit = handleSubmit((form) => update.mutate(environmentRequestOf(form), {
+      onSuccess: (updated) => {
+        onOpenChange(false);
+        // The open page's URL names the environment: follow the new slug instead of a redirect from the old one.
+        const href = withEnvironmentSlug(location.href, environment.slug, updated.slug);
+        if (href !== location.href) {
+          void navigate({ href, replace: true });
+        }
+      },
+    }));
   const idPrefix = `edit-environment-${environment.id}`;
 
   return (
@@ -205,6 +218,23 @@ function EnvironmentFields({
           {...register("name")}
         />
         <FieldError id={`${idPrefix}-name-error`} message={errors.name?.message} />
+      </div>
+      <div className="grid gap-1.5">
+        <Label htmlFor={`${idPrefix}-slug`}>{t("environments.form.slug")}</Label>
+        <Input
+          id={`${idPrefix}-slug`}
+          autoComplete="off"
+          spellCheck={false}
+          className="font-mono"
+          placeholder={t("environments.form.slugPlaceholder")}
+          aria-invalid={errors.slug ? true : undefined}
+          aria-describedby={`${idPrefix}-slug-hint${errors.slug ? ` ${idPrefix}-slug-error` : ""}`}
+          {...register("slug")}
+        />
+        <p id={`${idPrefix}-slug-hint`} className="text-muted-foreground text-sm">
+          {t("environments.form.slugHint")}
+        </p>
+        <FieldError id={`${idPrefix}-slug-error`} message={errors.slug?.message} />
       </div>
       <div className="grid gap-1">
         <div className="flex items-center gap-2">

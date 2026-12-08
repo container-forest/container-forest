@@ -104,6 +104,7 @@ public sealed record SecretEditRequest(
 /// <param name="BecomingPlain">Values encrypted in git now that the commit would store in plain text.</param>
 /// <param name="NewPlain">New values the rule does not encrypt.</param>
 /// <param name="EncryptedValues">Where the values the commit encrypts are in the edited plain text, so the review can mask them.</param>
+/// <param name="DeploymentNumber">The queued deployment's number within the stack; null without one.</param>
 public sealed record SecretEditResult(
     bool Committed,
     CommitSha? Commit,
@@ -112,7 +113,8 @@ public sealed record SecretEditResult(
     IReadOnlyList<string> RecipientsAfter,
     IReadOnlyList<string> BecomingPlain,
     IReadOnlyList<string> NewPlain,
-    IReadOnlyList<SopsValueRange> EncryptedValues);
+    IReadOnlyList<SopsValueRange> EncryptedValues,
+    int? DeploymentNumber = null);
 
 /// <summary>
 /// A stack's SOPS files in the panel (ADR-0020): listing them, revealing one at any commit of its history, and editing
@@ -399,7 +401,7 @@ public sealed partial class StackSecretsService(
 
             LogEdited(actor.UserName, request.Path.Value, commit.Short, key!.Fingerprint);
             var deployment = await QueueAsync(stack, commit, record, cancellationToken);
-            return preview with { Committed = true, Commit = commit, DeploymentId = deployment?.Id };
+            return preview with { Committed = true, Commit = commit, DeploymentId = deployment?.Id, DeploymentNumber = deployment?.Number };
         }
     }
 

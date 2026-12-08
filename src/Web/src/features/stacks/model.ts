@@ -27,15 +27,17 @@ export type StackKindFilter = (typeof stackKindFilters)[number];
 export const stackStateFilters = ["all", "running", "notRunning"] as const;
 export type StackStateFilter = (typeof stackStateFilters)[number];
 
-/** The stacks screen's URL: which environment is open, and the list's filters, so a link shows the same view. */
+/** The stacks screen's filters in its URL, so a link shows the same view; the environment is in the path. */
 export const stacksSearchSchema = z.object({
-  environment: z.string().optional().catch(undefined),
   kind: z.enum(stackKindFilters).optional().catch(undefined),
   state: z.enum(stackStateFilters).optional().catch(undefined),
   q: z.string().optional().catch(undefined),
 });
 
 export type StacksSearch = z.infer<typeof stacksSearchSchema>;
+
+/** The old `/stacks?environment=<id>` URL, which redirects to the environment's path with the same filters. */
+export const legacyStacksSearchSchema = stacksSearchSchema.extend({ environment: z.string().optional().catch(undefined) });
 
 /** Whether any of the list's filters narrows it; the environment does not count. */
 export function isStacksFiltered(search: StacksSearch): boolean {

@@ -53,6 +53,8 @@ namespace ContainerForest.Aggregator.Api.Contracts;
 //
 // The enrollment token is shown once, in the answer that issues it: the aggregator keeps only its hash.
 
+/// <param name="Slug">The environment in the panel's URLs (<c>/env/&lt;slug&gt;/…</c>).</param>
+/// <param name="FormerSlugs">Slugs it had before; the panel redirects links that use them.</param>
 /// <param name="IsOnline">Whether the environment's agent is connected right now.</param>
 /// <param name="EnrollmentTokenExpiresAt">Until when an issued enrollment token is valid; null when there is none, and for non-administrators.</param>
 /// <param name="Role">The user's role on the environment as a whole; null for administrators and for users who see it only through stack roles.</param>
@@ -60,6 +62,8 @@ namespace ContainerForest.Aggregator.Api.Contracts;
 public sealed record EnvironmentResponse(
     Guid Id,
     string Name,
+    string Slug,
+    IReadOnlyList<string> FormerSlugs,
     bool IsPrivate,
     bool IsEnrolled,
     bool IsOnline,
@@ -120,12 +124,14 @@ public sealed record ContainerLogEventResponse(IReadOnlyList<ContainerLogLineRes
 public sealed record ContainerLogLineResponse(DateTimeOffset? At, LogStream Stream, string Text);
 
 /// <param name="IsPrivate">Visible only to users with a role on it or on one of its stacks.</param>
-public sealed record CreateEnvironmentRequest(string Name, bool IsPrivate);
+/// <param name="Slug">Its name in the panel's URLs; null makes one from the name.</param>
+public sealed record CreateEnvironmentRequest(string Name, bool IsPrivate, string? Slug = null);
 
-public sealed record UpdateEnvironmentRequest(string Name, bool IsPrivate);
+/// <param name="Slug">A new slug; null keeps the current one. The old slug keeps working as a redirect.</param>
+public sealed record UpdateEnvironmentRequest(string Name, bool IsPrivate, string? Slug = null);
 
 /// <param name="EnrollmentToken">Shown only here: the agent's first start takes it (CF_AGENT__ENROLLMENTTOKEN).</param>
-public sealed record EnvironmentCreatedResponse(Guid Id, string Name, string EnrollmentToken, DateTimeOffset ExpiresAt);
+public sealed record EnvironmentCreatedResponse(Guid Id, string Name, string EnrollmentToken, DateTimeOffset ExpiresAt, string Slug = "");
 
 /// <param name="EnrollmentToken">Shown only here.</param>
 public sealed record EnrollmentTokenResponse(string EnrollmentToken, DateTimeOffset ExpiresAt);

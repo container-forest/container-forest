@@ -164,7 +164,29 @@ public sealed class Deployment : Entity<DeploymentId>
     // For EF Core.
     private Deployment() { }
 
+    /// <summary>Gives a new deployment its number within the stack; done once, when it is saved.</summary>
+    public void AssignNumber(int number)
+    {
+        if (Number != 0)
+        {
+            throw new DomainConflictException("The deployment already has a number.");
+        }
+
+        if (number <= 0)
+        {
+            throw new DomainValidationException("A deployment number must be positive.");
+        }
+
+        Number = number;
+    }
+
     public StackId StackId { get; private init; }
+
+    /// <summary>
+    /// The deployment's number within its stack: 1 for the first, and so on. 0 until it is saved, when the database
+    /// gives it the next number (the panel's URLs carry it).
+    /// </summary>
+    public int Number { get; private set; }
 
     public DeploymentTrigger Trigger { get; private init; }
 

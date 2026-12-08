@@ -6,6 +6,7 @@ Aggregator paths are relative to `src/Aggregator`.
 
 - **Environments** are created and deleted only by administrators. An administrator or the environment's administrator (ADR-0012) issues enrollment tokens, revokes the agent and changes the environment.
 - **Visibility:** environment and container lists are filtered by `AccessPolicy`. An inaccessible environment is a 404, not a 403, and no request reaches the agent.
+- **Slugs** (ADR-0026): every environment has a `Slug` for the panel's URLs, `^[a-z0-9][a-z0-9-]*\z`, up to 63 characters, unique. `DockerEnvironment.SlugFrom` makes it from the name on creation (with `-2`, `-3`… when taken, `UniqueSlug`); renaming the environment keeps it. Whoever changes the environment can change it (`UpdateEnvironmentRequest.slug`); the old one goes to `FormerSlugs` (at most 20), which the panel redirects. A slug another environment has now is a 409; one it had before is taken over (`ClaimSlug`). Environments from before slugs get one at the aggregator's start (`EnvironmentSlugs.FillMissingAsync` after the migrations).
 - **Finding a container** (`ContainerLookup`) works as in the docker CLI: the full id, then the exact name, then a unique id prefix (an ambiguous prefix is a 409).
 
 ## Container actions

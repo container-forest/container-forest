@@ -31,6 +31,7 @@ import { cn } from "@/lib/utils";
 import { useLiveStatus } from "@/components/live/hub-provider";
 import { pollingInterval } from "@/features/live/model";
 import { MetricsSettingsCard } from "@/components/metrics/metrics-settings-card";
+import { environmentLink } from "@/features/navigation/paths";
 
 export const Route = createFileRoute("/_authed/environments/")({
   validateSearch: environmentsSearchSchema,
@@ -197,8 +198,7 @@ function EnvironmentRow({
     <TableRow className={rowClass}>
       <TableCell>
         <Link
-          to="/environments/$environmentId"
-          params={{ environmentId: environment.id }}
+          {...environmentLink(environment.slug)}
           className={cn("font-medium", rowLinkClass)}
         >
           {environment.name}

@@ -192,6 +192,9 @@ internal sealed class DeploymentRepository(AggregatorDbContext db)
     public Task<bool> HasSucceededAsync(StackId stackId, CommitSha commit, CancellationToken cancellationToken) =>
         Set.AnyAsync(d => d.StackId == stackId && d.Commit == commit && d.Status == DeploymentStatus.Succeeded, cancellationToken);
 
+    public Task<Deployment?> FindByNumberAsync(StackId stackId, int number, CancellationToken cancellationToken) =>
+        Set.FirstOrDefaultAsync(d => d.StackId == stackId && d.Number == number, cancellationToken);
+
     // The projection leaves the log out of the query.
     public async Task<IReadOnlyList<DeploymentSummary>> ListByStackAsync(
         StackId stackId, int limit, CancellationToken cancellationToken) =>
@@ -200,7 +203,7 @@ internal sealed class DeploymentRepository(AggregatorDbContext db)
             .Take(limit)
             .Select(d => new DeploymentSummary(
                 d.Id, d.Status, d.Trigger, d.PullPolicy, d.Commit, d.QueuedAt, d.StartedAt, d.FinishedAt, d.Error, d.Endorsement, d.SignerName,
-                d.Unchanged))
+                d.Unchanged, d.Number))
             .ToListAsync(cancellationToken);
 }
 

@@ -46,6 +46,7 @@ const en = {
       notifications: "Notifications",
       audit: "Audit log",
       backup: "Backup",
+      systemSettings: "System settings",
       terminals: "Open terminals",
       account: "My account",
       tokens: "API tokens",
@@ -112,6 +113,13 @@ const en = {
   },
   user: {
     back: "All users",
+    tabs: {
+      label: "User sections",
+      profile: "Profile",
+      roles: "Roles",
+      security: "Security",
+      tokens: "Tokens",
+    },
     notFound: "User not found.",
     loadFailed: "Could not load the user.",
     createdAt: "Created {{date}}",
@@ -2052,6 +2060,17 @@ const en = {
       confirmTitle: "Delete connection {{name}}?",
       confirmDescription: "Its token and webhook secret are deleted for good.",
       failed: "Could not delete the connection.",
+    },
+  },
+  systemSettings: {
+    title: "System settings",
+    description: "Settings of the whole installation: they apply to every environment and every user.",
+    label: "System settings sections",
+    sections: {
+      signIn: "Sign-in",
+      resourceUsage: "Resource usage",
+      imageUpdates: "Image updates",
+      backup: "Backup",
     },
   },
   backup: {

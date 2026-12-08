@@ -44,6 +44,7 @@ const uk: Translation = {
       notifications: "Сповіщення",
       audit: "Журнал аудиту",
       backup: "Бекап",
+      systemSettings: "Системні налаштування",
       terminals: "Відкриті термінали",
       account: "Мій обліковий запис",
       tokens: "API-токени",
@@ -110,6 +111,13 @@ const uk: Translation = {
   },
   user: {
     back: "Усі користувачі",
+    tabs: {
+      label: "Розділи користувача",
+      profile: "Профіль",
+      roles: "Ролі",
+      security: "Безпека",
+      tokens: "Токени",
+    },
     notFound: "Користувача не знайдено.",
     loadFailed: "Не вдалося завантажити користувача.",
     createdAt: "Створено {{date}}",
@@ -2049,6 +2057,17 @@ const uk: Translation = {
       confirmTitle: "Видалити підключення {{name}}?",
       confirmDescription: "Токен і секрет webhook буде видалено назавжди.",
       failed: "Не вдалося видалити підключення.",
+    },
+  },
+  systemSettings: {
+    title: "Системні налаштування",
+    description: "Налаштування всієї інсталяції: вони діють на всі середовища й усіх користувачів.",
+    label: "Розділи системних налаштувань",
+    sections: {
+      signIn: "Вхід",
+      resourceUsage: "Використання ресурсів",
+      imageUpdates: "Оновлення образів",
+      backup: "Бекап",
     },
   },
   backup: {

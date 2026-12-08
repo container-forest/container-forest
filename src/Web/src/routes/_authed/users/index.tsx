@@ -13,7 +13,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { CreateUserDialog } from "@/components/users/create-user-dialog";
 import { UserKindBadge, UserStatusBadge, UserTwoFactorBadge } from "@/components/users/user-badges";
-import { SignInSettingsCard } from "@/components/two-factor/sign-in-settings-card";
 import { formatDate } from "@/lib/format";
 import { rowClass, rowLinkClass } from "@/lib/row-link";
 import { cn } from "@/lib/utils";
@@ -94,7 +93,6 @@ function UsersScreen() {
         </div>
       </div>
 
-      <SignInSettingsCard />
 
       <Table>
         <TableHeader>

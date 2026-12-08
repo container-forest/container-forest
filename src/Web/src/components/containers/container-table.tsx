@@ -41,6 +41,7 @@ import { rowActionsClass, rowClass, rowLinkClass } from "@/lib/row-link";
 import { containerLogsLink } from "@/features/navigation/paths";
 import { useEnvironmentSlug } from "@/components/navigation/use-environment-slug";
 import { cn } from "@/lib/utils";
+import { Meter } from "@/components/layout/meter";
 
 /** The outcome of the last action. Kept as a key, not text, so it follows a language switch. */
 interface Notice {
@@ -334,17 +335,6 @@ function UsageCells({ current, usage }: { current: CurrentContainer | undefined;
         <Meter text={formatBytes(memory)} ratio={usage.memoryBytes > 0 ? memory / usage.memoryBytes : 0} />
       </TableCell>
     </>
-  );
-}
-
-function Meter({ text, ratio }: { text: string; ratio: number }) {
-  return (
-    <span className="grid w-20 gap-1">
-      <span className="text-xs tabular-nums">{text}</span>
-      <span className="bg-muted h-1 overflow-hidden rounded-full" aria-hidden>
-        <span className="bg-primary block h-full rounded-full" style={{ width: `${Math.min(100, Math.max(2, ratio * 100))}%` }} />
-      </span>
-    </span>
   );
 }
 

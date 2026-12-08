@@ -13,6 +13,7 @@ import { isKnownAction } from "@/features/audit/model";
 import {
   type AttentionItem,
   type EnvironmentData,
+  type EnvironmentSummary,
   type Health,
   type PlacedDeployment,
   environmentSummary,
@@ -76,34 +77,50 @@ export function EnvironmentCards({ data, latest }: { data: readonly EnvironmentD
                 <span className="text-muted-foreground ml-auto shrink-0 text-xs">{t("home.environment.stacks", { count: d.stacks.length })}</span>
               )}
             </div>
-            <div className="flex min-h-3 flex-wrap gap-1" aria-hidden>
-              {stacks?.map(({ stack, health }) => (
-                <span key={stack.id} title={`${stack.name}: ${t(`home.health.${health}`)}`} className={cn("size-3 rounded-[3px]", healthColor[health])} />
-              ))}
-            </div>
-            <p
-              className={cn(
-                "text-xs",
-                summary.kind === "offline" || (summary.kind === "problems" && summary.failing > 0)
-                  ? "text-red-600 dark:text-red-400"
-                  : summary.kind === "problems"
-                    ? "text-amber-700 dark:text-amber-300"
-                    : "text-muted-foreground",
-              )}
-            >
-              {summary.kind === "problems"
-                ? [
-                    summary.failing > 0 && t("home.environment.failing", { count: summary.failing }),
-                    summary.warnings > 0 && t("home.environment.warnings", { count: summary.warnings }),
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")
-                : t(`home.environment.${summary.kind}`)}
-            </p>
+            <StackSquares stacks={stacks} />
+            <SummaryText summary={summary} />
           </li>
         );
       })}
     </ul>
+  );
+}
+
+/** A square per managed stack, coloured by its health, worst first. */
+export function StackSquares({ stacks }: { stacks: ReturnType<typeof stackHealths> }) {
+  const { t } = useTranslation();
+  return (
+    <div className="flex min-h-3 flex-wrap gap-1" aria-hidden>
+      {stacks?.map(({ stack, health }) => (
+        <span key={stack.id} title={`${stack.name}: ${t(`home.health.${health}`)}`} className={cn("size-3 rounded-[3px]", healthColor[health])} />
+      ))}
+    </div>
+  );
+}
+
+/** One line about an environment's stacks: all running, how many fail, or why nothing is known. */
+export function SummaryText({ summary }: { summary: EnvironmentSummary }) {
+  const { t } = useTranslation();
+  return (
+    <p
+      className={cn(
+        "text-xs",
+        summary.kind === "offline" || (summary.kind === "problems" && summary.failing > 0)
+          ? "text-red-600 dark:text-red-400"
+          : summary.kind === "problems"
+            ? "text-amber-700 dark:text-amber-300"
+            : "text-muted-foreground",
+      )}
+    >
+      {summary.kind === "problems"
+        ? [
+            summary.failing > 0 && t("home.environment.failing", { count: summary.failing }),
+            summary.warnings > 0 && t("home.environment.warnings", { count: summary.warnings }),
+          ]
+            .filter(Boolean)
+            .join(" · ")
+        : t(`home.environment.${summary.kind}`)}
+    </p>
   );
 }
 

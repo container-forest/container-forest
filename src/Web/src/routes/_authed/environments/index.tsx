@@ -1,30 +1,37 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQueries, useQuery } from "@tanstack/react-query";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
-import { environmentsQuery } from "@/api/queries";
+import { currentMetricsQuery, environmentsQuery } from "@/api/queries";
 import { CreateEnvironmentDialog, EditEnvironmentDialog } from "@/components/environments/environment-dialogs";
 import { ErrorText } from "@/components/form-messages";
-import { FilterXIcon, LockIcon, Loader2Icon, RefreshCwIcon, SearchIcon } from "@/components/icons";
+import { HealthDot, StackSquares, SummaryText } from "@/components/home/home-cards";
+import { useHomeData } from "@/components/home/use-home-data";
+import { LockIcon, Loader2Icon, SearchIcon } from "@/components/icons";
+import { FilterChips } from "@/components/layout/filter-chips";
+import { Meter } from "@/components/layout/meter";
 import { useRememberListSearch } from "@/components/navigation/use-remember-list-search";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import {
-  type AgentStatus,
+  DISK_FULL_RATIO,
   type Environment,
   type EnvironmentsSearch,
+  type FleetFilter,
+  type HostUsage,
   STATUS_REFRESH_MS,
   agentStatusOf,
-  agentStatuses,
   describeError,
-  environmentsSearchSchema,
-  filterEnvironments,
-  statusVariant,
+  environmentsSearchOf,
+  filterEnvironmentsByText,
+  fleetFilters,
+  hostUsageOf,
+  isAgentBehind,
+  matchesFleetFilter,
+  newestAgentVersion,
   tokenStateOf,
 } from "@/features/environments/model";
+import { type EnvironmentData, environmentSummary, stackHealths } from "@/features/home/model";
 import { formatDateTime } from "@/lib/format";
 import { rowActionsClass, rowClass, rowLinkClass } from "@/lib/row-link";
 import { cn } from "@/lib/utils";
@@ -33,7 +40,7 @@ import { pollingInterval } from "@/features/live/model";
 import { environmentLink } from "@/features/navigation/paths";
 
 export const Route = createFileRoute("/_authed/environments/")({
-  validateSearch: environmentsSearchSchema,
+  validateSearch: (raw: Record<string, unknown>) => environmentsSearchOf(raw),
   loader: ({ context }) => context.queryClient.ensureQueryData(environmentsQuery),
   component: EnvironmentsScreen,
 });
@@ -58,72 +65,61 @@ function EnvironmentsScreen() {
   };
 
   const all = environments.data ?? [];
-  const shown = filterEnvironments(all, search);
-  const filtered = search.status !== undefined || !!search.q;
+  // Host usage from the aggregator's latest sample; stack health as on Home.
+  const metrics = useQueries({
+    queries: all.map((e) => ({ ...currentMetricsQuery(e.id), enabled: e.isOnline })),
+  });
+  const usageById = new Map(all.map((e, i) => [e.id, e.isOnline ? hostUsageOf(metrics[i]?.data) : undefined]));
+  const { data, latest } = useHomeData({ fetchAgents: true });
+  const dataById = new Map(data.map((d) => [d.environment.id, d]));
+  const newest = newestAgentVersion(all);
+
+  const byText = filterEnvironmentsByText(all, search.q);
+  const show = search.show ?? "all";
+  const shown = byText.filter((e) => matchesFleetFilter(e, show, newest, usageById.get(e.id)));
+  const count = (filter: FleetFilter) => byText.filter((e) => matchesFleetFilter(e, filter, newest, usageById.get(e.id))).length;
   const error = environments.error ? describeError(environments.error) : undefined;
+  const online = all.filter((e) => agentStatusOf(e) === "online").length;
+  const stackCount = data.reduce((sum, d) => sum + (d.stacks?.length ?? 0), 0);
 
   return (
-    <div className="grid gap-6">
+    <div className="grid grid-cols-1 gap-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="font-heading text-2xl font-semibold">{t("environments.title")}</h1>
-          <p className="text-muted-foreground mt-1">{t("environments.description")}</p>
+          <p className="text-muted-foreground mt-1 flex flex-wrap gap-x-3 gap-y-1 text-sm">
+            <span>{t("environments.summary.online", { online, total: all.length })}</span>
+            <span>{t("home.counts.stacks", { count: stackCount })}</span>
+            {newest && <span>{t("environments.summary.newest", { version: newest })}</span>}
+          </p>
         </div>
         {/* Only a convenience: the aggregator refuses non-administrators anyway. */}
         {me.isAdmin && <CreateEnvironmentDialog />}
       </div>
 
-      <div className="flex flex-wrap items-end gap-3">
-        <div className="grid gap-1.5">
-          <Label htmlFor="environment-status">{t("environments.filters.status")}</Label>
-          <Select
-            value={search.status ?? "all"}
-            // Radix Select also reports its current value, or "" while it matches no item; neither is a choice.
-            onValueChange={(value) =>
-              value !== "" && setSearch({ status: value === "all" ? undefined : (value as AgentStatus) })
-            }
-          >
-            <SelectTrigger id="environment-status" className="min-w-44">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">{t("environments.filters.allStatuses")}</SelectItem>
-              {agentStatuses.map((status) => (
-                <SelectItem key={status} value={status}>
-                  {t(`environments.status.${status}`)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <FilterChips
+          label={t("environments.filters.label")}
+          value={show}
+          onChange={(key) => setSearch({ show: key === "all" ? undefined : (key as FleetFilter) })}
+          chips={fleetFilters.map((filter) => ({
+            key: filter,
+            label: t(`environments.filters.${filter}`),
+            count: count(filter),
+            tone: filter === "offline" ? "bad" : filter === "all" ? undefined : "warn",
+          }))}
+        />
+        <div className="relative w-full sm:w-64">
+          <SearchIcon className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2" />
+          <Input
+            type="search"
+            aria-label={t("environments.filters.search")}
+            placeholder={t("environments.filters.search")}
+            className="pl-8"
+            value={search.q ?? ""}
+            onChange={(event) => setSearch({ q: event.target.value === "" ? undefined : event.target.value })}
+          />
         </div>
-
-        <div className="grid min-w-64 flex-1 gap-1.5">
-          <Label htmlFor="environment-search">{t("environments.filters.search")}</Label>
-          <div className="relative">
-            <SearchIcon className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2" />
-            <Input
-              id="environment-search"
-              type="search"
-              className="pl-8"
-              value={search.q ?? ""}
-              onChange={(event) => setSearch({ q: event.target.value === "" ? undefined : event.target.value })}
-            />
-          </div>
-        </div>
-
-        <Button variant="ghost" disabled={!filtered} onClick={() => setSearch({ status: undefined, q: undefined })}>
-          <FilterXIcon data-icon="inline-start" />
-          {t("environments.filters.reset")}
-        </Button>
-
-        <Button variant="outline" disabled={environments.isFetching} onClick={() => void environments.refetch()}>
-          {environments.isFetching ? (
-            <Loader2Icon data-icon="inline-start" className="animate-spin" />
-          ) : (
-            <RefreshCwIcon data-icon="inline-start" />
-          )}
-          {t("environments.refresh")}
-        </Button>
       </div>
 
       {error && all.length > 0 && (
@@ -145,23 +141,35 @@ function EnvironmentsScreen() {
         <p className="text-muted-foreground">{me.isAdmin ? t("environments.emptyAdmin") : t("environments.empty")}</p>
       ) : (
         <>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>{t("environments.columns.name")}</TableHead>
-                <TableHead>{t("environments.columns.status")}</TableHead>
-                <TableHead className="hidden md:table-cell">{t("environments.columns.host")}</TableHead>
-                <TableHead className="hidden lg:table-cell">{t("environments.columns.version")}</TableHead>
-                <TableHead className="hidden sm:table-cell">{t("environments.columns.lastSeen")}</TableHead>
-                {me.isAdmin && <TableHead className="text-right">{t("environments.columns.actions")}</TableHead>}
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {shown.map((environment) => (
-                <EnvironmentRow key={environment.id} environment={environment} isAdmin={me.isAdmin} language={i18n.resolvedLanguage} />
-              ))}
-            </TableBody>
-          </Table>
+          <div className="bg-card overflow-x-auto rounded-xl border">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>{t("environments.columns.name")}</TableHead>
+                  <TableHead className="hidden md:table-cell">{t("environments.columns.cpu")}</TableHead>
+                  <TableHead className="hidden md:table-cell">{t("environments.columns.memory")}</TableHead>
+                  <TableHead className="hidden sm:table-cell">{t("environments.columns.disk")}</TableHead>
+                  <TableHead className="hidden lg:table-cell">{t("environments.columns.stacks")}</TableHead>
+                  <TableHead>{t("environments.columns.status")}</TableHead>
+                  {me.isAdmin && <TableHead className="w-0" />}
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {shown.map((environment) => (
+                  <EnvironmentRow
+                    key={environment.id}
+                    environment={environment}
+                    usage={usageById.get(environment.id)}
+                    data={dataById.get(environment.id)}
+                    latest={latest}
+                    behind={isAgentBehind(environment, newest)}
+                    isAdmin={me.isAdmin}
+                    language={i18n.resolvedLanguage}
+                  />
+                ))}
+              </TableBody>
+            </Table>
+          </div>
           <p className="text-muted-foreground text-sm">
             {shown.length === 0 ? t("environments.noMatches") : t("environments.count", { shown: shown.length, total: all.length })}
             {environments.dataUpdatedAt > 0 && (
@@ -179,49 +187,87 @@ function EnvironmentsScreen() {
   );
 }
 
+const percent = (ratio: number) => `${Math.round(ratio * 100)}%`;
+
+function UsageCell({ ratio, warnAt, className }: { ratio: number | null | undefined; warnAt?: number; className?: string }) {
+  return (
+    <TableCell className={className}>
+      {ratio === null || ratio === undefined ? (
+        <span className="text-muted-foreground">—</span>
+      ) : (
+        <Meter text={percent(ratio)} ratio={ratio} warnAt={warnAt} />
+      )}
+    </TableCell>
+  );
+}
+
 function EnvironmentRow({
   environment,
+  usage,
+  data,
+  latest,
+  behind,
   isAdmin,
   language,
 }: {
   environment: Environment;
+  usage: HostUsage | undefined;
+  data: EnvironmentData | undefined;
+  latest: Parameters<typeof stackHealths>[1];
+  behind: boolean;
   isAdmin: boolean;
   language: string | undefined;
 }) {
   const { t } = useTranslation();
   const status = agentStatusOf(environment);
   const token = tokenStateOf(environment, new Date());
+  const stacks = data ? stackHealths(data, latest) : undefined;
+  const summary = environmentSummary(stacks?.map((s) => s.health), environment);
 
   return (
     <TableRow className={rowClass}>
-      <TableCell>
-        <Link
-          {...environmentLink(environment.slug)}
-          className={cn("font-medium", rowLinkClass)}
-        >
-          {environment.name}
-        </Link>
-        {environment.isPrivate && (
-          <span className="text-muted-foreground ml-2 inline-flex items-center gap-1 text-xs">
-            <LockIcon className="size-3.5" />
-            {t("environments.private")}
-          </span>
-        )}
+      <TableCell className="whitespace-normal">
+        <span className="flex items-center gap-2">
+          <HealthDot health={status === "online" ? "ok" : status === "offline" ? "bad" : "idle"} />
+          <Link {...environmentLink(environment.slug)} className={cn("font-medium", rowLinkClass)}>
+            {environment.name}
+          </Link>
+          {environment.isPrivate && (
+            <span className="text-muted-foreground inline-flex items-center gap-1 text-xs" title={t("environments.private")}>
+              <LockIcon className="size-3.5" />
+              <span className="sr-only">{t("environments.private")}</span>
+            </span>
+          )}
+        </span>
+        <span className="text-muted-foreground block pl-4 font-mono text-xs break-all">{environment.agentHostname ?? "—"}</span>
       </TableCell>
-      <TableCell>
-        <Badge variant={statusVariant(status)}>{t(`environments.status.${status}`)}</Badge>
-        {status === "notEnrolled" && token !== "none" && (
-          <div className="text-muted-foreground mt-1 text-xs">{t(`environments.token.${token}`)}</div>
-        )}
+      <UsageCell ratio={usage?.cpu} className="hidden md:table-cell" />
+      <UsageCell ratio={usage?.memory} className="hidden md:table-cell" />
+      <UsageCell ratio={usage?.disk} warnAt={DISK_FULL_RATIO} className="hidden sm:table-cell" />
+      <TableCell className="hidden lg:table-cell">
+        <div className="grid max-w-56 gap-1">
+          <StackSquares stacks={stacks} />
+          <SummaryText summary={summary} />
+        </div>
       </TableCell>
-      <TableCell className="hidden font-mono text-xs md:table-cell">{environment.agentHostname ?? "—"}</TableCell>
-      <TableCell className="hidden text-sm lg:table-cell">{environment.agentVersion ?? "—"}</TableCell>
-      <TableCell className="hidden text-sm whitespace-nowrap sm:table-cell">
-        {status === "online"
-          ? t("environments.connectedNow")
-          : environment.lastSeenAt
-            ? formatDateTime(environment.lastSeenAt, language)
-            : "—"}
+      <TableCell className="whitespace-normal">
+        <span className="flex flex-wrap items-center gap-1.5 text-sm">
+          {environment.agentVersion ?? "—"}
+          {behind && <Badge variant="outline" className="border-amber-500/50 text-amber-700 dark:text-amber-300">{t("environments.behind")}</Badge>}
+        </span>
+        <span className={cn("block text-xs", status === "offline" ? "text-red-600 dark:text-red-400" : "text-muted-foreground")}>
+          {status === "online"
+            ? usage
+              ? t("environments.uptime", { count: Math.floor(usage.uptimeSeconds / 86_400), hours: Math.floor((usage.uptimeSeconds % 86_400) / 3600) })
+              : t("environments.status.online")
+            : status === "offline"
+              ? environment.lastSeenAt
+                ? t("environments.lastSeen", { time: formatDateTime(environment.lastSeenAt, language) })
+                : t("environments.status.offline")
+              : token !== "none"
+                ? t(`environments.token.${token}`)
+                : t("environments.status.notEnrolled")}
+        </span>
       </TableCell>
       {isAdmin && (
         <TableCell className={cn("text-right", rowActionsClass)}>

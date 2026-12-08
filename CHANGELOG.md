@@ -1,5 +1,42 @@
 # Changelog
 
+## [0.20.0](https://github.com/container-forest/container-forest/compare/v0.19.0...v0.20.0) (2026-12-08)
+
+
+### Features
+
+* **aggregator:** environment slugs and per-stack deployment numbers ([9ba45c2](https://github.com/container-forest/container-forest/commit/9ba45c20c1ff7cfc67cceabd3ece9390822a5055))
+* commit subjects, branch status and the aggregator version ([babdf33](https://github.com/container-forest/container-forest/commit/babdf33d46f100d68f5572ab366f9b6ef5a66126))
+* **web:** add sidebar pins, a user menu, and an icon rail ([b9ae068](https://github.com/container-forest/container-forest/commit/b9ae068884db8997d2a4120b07f4d201280f9b69))
+* **web:** add system settings and user tabs ([df4c06c](https://github.com/container-forest/container-forest/commit/df4c06c2329edbc078ebc66a5788e095ba769ae4))
+* **web:** complete the container-forest panel redesign ([127bc0d](https://github.com/container-forest/container-forest/commit/127bc0d2280d16219170cded3f041bea2e88f91e))
+* **web:** confirm container actions opened from search ([0a84dc6](https://github.com/container-forest/container-forest/commit/0a84dc65f74581b71a6fc9afd9186072c0ae79ad))
+* **web:** containers grouped by stack with problem chips and current usage ([5ac157d](https://github.com/container-forest/container-forest/commit/5ac157d5e1c28d754e5056a8d8b3e59805f16470))
+* **web:** Ctrl K jump dialog ([e0c2b4b](https://github.com/container-forest/container-forest/commit/e0c2b4bbd3c34dfa776285ec28d5f54d29ba334c))
+* **web:** environment and container pages with a header and tabs ([ad0dc0f](https://github.com/container-forest/container-forest/commit/ad0dc0fa370308e7cf3d22820ff1bbb982ab01c0))
+* **web:** environment pages under /env/&lt;slug&gt;/ with names and deployment numbers ([8808807](https://github.com/container-forest/container-forest/commit/88088076c2b0129081b9c26301a1c81b36dd3535))
+* **web:** environments as a fleet table ([c76e159](https://github.com/container-forest/container-forest/commit/c76e15993f0d44563370397d0b791734120bc3a9))
+* **web:** group related account and administration pages ([9f1715a](https://github.com/container-forest/container-forest/commit/9f1715a4742cbd74bb8edc035bf9547464595510))
+* **web:** home page across environments with type-to-search ([96b6b17](https://github.com/container-forest/container-forest/commit/96b6b172eea2fef398337b483e5430c34d9cfa29))
+* **web:** keys tabs with key usage, deployment facts beside the log ([a662f01](https://github.com/container-forest/container-forest/commit/a662f01d6042d1432e7a17dc39aa0b77c6d0b4ab))
+* **web:** merge my settings, repositories with connections, and the audit log with open terminals ([28adb50](https://github.com/container-forest/container-forest/commit/28adb5007ec59d39e6a4e68bafe104b043e40d6e))
+* **web:** notification rules as one grid ([31a562b](https://github.com/container-forest/container-forest/commit/31a562b5d3ec3ed79ce7e18acfb01175ba5725e5))
+* **web:** panel URLs by environment slug, names and deployment numbers ([9fc065b](https://github.com/container-forest/container-forest/commit/9fc065b6733637923982418d616ec432a8a9b3a7))
+* **web:** present system and environment settings as rows ([111f06c](https://github.com/container-forest/container-forest/commit/111f06cc47a778a57cdaa7aed376479c0fd3fddc))
+* **web:** show a copyable SOPS rule on the environment keys page ([14e733f](https://github.com/container-forest/container-forest/commit/14e733f2b1037048a8b5489c1e86fa2552d41aba))
+* **web:** sidebar with a user menu, pinned stacks, folding administration and an icon rail ([20861f7](https://github.com/container-forest/container-forest/commit/20861f74635d279131bd4b43203750730bdfc3bc))
+* **web:** stack page as a header with tabs ([c36d3ab](https://github.com/container-forest/container-forest/commit/c36d3abf9c28246e255fcd3c9ab081f169931701))
+* **web:** stack page as a header with tabs ([b9a3f53](https://github.com/container-forest/container-forest/commit/b9a3f53cc926bbad5a21cb47bf392b1205fb325b))
+* **web:** stack settings as rows ([27628da](https://github.com/container-forest/container-forest/commit/27628dac55d7760124c2059468354ad43783e105))
+* **web:** stacks list with health, chips and rows that fold open to containers ([73a0e27](https://github.com/container-forest/container-forest/commit/73a0e27bd94cd80d8e688998fb10f08dd91ff35c))
+* **web:** system settings page and user page tabs ([344f465](https://github.com/container-forest/container-forest/commit/344f46562df36740d0b6c8cabfa9522ad793c4fe))
+
+
+### Bug Fixes
+
+* **cli:** regenerate client for API version and commit details ([7ebae5f](https://github.com/container-forest/container-forest/commit/7ebae5f294af8982ea53d8f367dc75289353a9f1))
+* **web:** render suggested pages without a query match ([22d33d8](https://github.com/container-forest/container-forest/commit/22d33d889b7fed7fa430c4fc195be05cf186da4b))
+
 ## [0.19.0](https://github.com/container-forest/container-forest/compare/v0.18.1...v0.19.0) (2026-12-07)
 
 

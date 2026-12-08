@@ -34,7 +34,7 @@ import { formatTimestamp } from "@/lib/format";
 /** Radix Select cannot hold an empty value; "all" stands for "no filter", which the URL leaves out. */
 const ALL = "all";
 
-export const Route = createFileRoute("/_authed/audit")({
+export const Route = createFileRoute("/_authed/audit/")({
   validateSearch: auditSearchSchema,
   loaderDeps: ({ search }) => auditQueryOf(search),
   loader: ({ context, deps }) => context.queryClient.ensureQueryData(auditQuery(deps)),
@@ -61,8 +61,7 @@ function AuditScreen() {
     <div className="grid gap-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="max-w-3xl">
-          <h1 className="font-heading text-2xl font-semibold">{t("audit.title")}</h1>
-          <p className="text-muted-foreground mt-1">{t("audit.description")}</p>
+          <p className="text-muted-foreground">{t("audit.description")}</p>
         </div>
         <Button variant="outline" disabled={log.isFetching} onClick={() => void log.refetch()}>
           {log.isFetching ? <Loader2Icon data-icon="inline-start" className="animate-spin" /> : <RefreshCwIcon data-icon="inline-start" />}

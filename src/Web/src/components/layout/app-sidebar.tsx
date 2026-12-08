@@ -23,7 +23,6 @@ import {
   PaletteIcon,
   TokenIcon,
   SettingsIcon,
-  TerminalIcon,
   UserIcon,
   UsersIcon,
 } from "@/components/icons";
@@ -212,10 +211,9 @@ export function SidebarContent({ onNavigate = () => {}, rail = false }: { onNavi
   const at = (...prefixes: string[]) => prefixes.some((p) => pathname === p || pathname.startsWith(`${p}/`));
   const adminItems = [
     isAdmin && { key: "environments" as const, active: pathname === "/environments" || pathname === "/environments/", icon: ServerIcon, to: "/environments" as const },
-    canSeeRepositories && { key: "repositories" as const, active: at("/repositories", "/git-connections"), icon: FolderGitIcon, to: "/repositories" as const },
+    canSeeRepositories && { key: "repositories" as const, active: at("/repositories"), icon: FolderGitIcon, to: "/repositories" as const },
     isAdmin && { key: "users" as const, active: at("/users"), icon: UsersIcon, to: "/users" as const },
     isAdmin && { key: "notifications" as const, active: at("/notifications"), icon: BellIcon, to: "/notifications" as const },
-    isAdmin && { key: "terminals" as const, active: at("/terminals"), icon: TerminalIcon, to: "/terminals" as const },
     isAdmin && { key: "audit" as const, active: at("/audit"), icon: FileSearchIcon, to: "/audit" as const },
     isAdmin && { key: "systemSettings" as const, active: at("/admin/settings"), icon: TuneIcon, to: "/admin/settings" as const },
   ].filter((item) => item !== false);
@@ -382,8 +380,8 @@ function UserMenu({ rail, pathname, onNavigate }: { rail: boolean; pathname: str
   const logout = useLogoutMutation();
   const [, setRail] = useStoredState(sidebarRailState);
   const name = me?.userName ?? t("layout.nav.account");
-  const mine = ["/account", "/discord", "/tokens", "/appearance"].some((p) => pathname === p || pathname.startsWith(`${p}/`));
-  const go = (to: "/account" | "/discord" | "/tokens" | "/appearance") => {
+  const mine = pathname === "/me" || pathname.startsWith("/me/");
+  const go = (to: "/me" | "/me/discord" | "/me/tokens" | "/me/appearance") => {
     onNavigate();
     void navigate({ to });
   };
@@ -419,19 +417,19 @@ function UserMenu({ rail, pathname, onNavigate }: { rail: boolean; pathname: str
           <span className="text-muted-foreground text-xs font-normal">{me?.isAdmin ? t("layout.nav.administrator") : t("layout.nav.mine")}</span>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
-        <DropdownMenuItem onSelect={() => go("/account")}>
+        <DropdownMenuItem onSelect={() => go("/me")}>
           <UserIcon />
           {t("layout.nav.account")}
         </DropdownMenuItem>
-        <DropdownMenuItem onSelect={() => go("/discord")}>
+        <DropdownMenuItem onSelect={() => go("/me/discord")}>
           <DiscordIcon />
           {t("layout.nav.discord")}
         </DropdownMenuItem>
-        <DropdownMenuItem onSelect={() => go("/tokens")}>
+        <DropdownMenuItem onSelect={() => go("/me/tokens")}>
           <TokenIcon />
           {t("layout.nav.tokens")}
         </DropdownMenuItem>
-        <DropdownMenuItem onSelect={() => go("/appearance")}>
+        <DropdownMenuItem onSelect={() => go("/me/appearance")}>
           <PaletteIcon />
           {t("layout.nav.appearance")}
         </DropdownMenuItem>

@@ -1901,6 +1901,7 @@ const en = {
   },
   repositories: {
     title: "Repositories",
+    tabs: "Repositories and connections",
     description: "Git repositories stacks are deployed from, over HTTPS: public ones or through a connection to a git server with its token.",
     new: "Add repository",
     connections: "Connections",
@@ -2062,6 +2063,12 @@ const en = {
       failed: "Could not delete the connection.",
     },
   },
+  myAccount: {
+    title: "My account",
+    description: "Your sign-in and its security, the Discord link, API tokens and how the panel looks to you.",
+    label: "My account sections",
+    account: "Account and security",
+  },
   systemSettings: {
     title: "System settings",
     description: "Settings of the whole installation: they apply to every environment and every user.",
@@ -2143,6 +2150,7 @@ const en = {
   },
   audit: {
     title: "Audit log",
+    tabs: { label: "Audit log sections", log: "Log" },
     description:
       "Who did what: sign-ins, changes to users and roles, tokens, environments, stacks, deployments, container actions and secret decryption. Denied and failed attempts are recorded too. Passwords, tokens and file contents never are.",
     loadFailed: "Could not load the log.",

@@ -2516,6 +2516,7 @@ export interface components {
             canRemove: boolean;
             canExec: boolean;
             canAttach: boolean;
+            completed: boolean;
         };
         ContainerSeriesResponse: {
             name: string;

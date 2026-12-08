@@ -47,7 +47,7 @@ public sealed partial class DockerDotNetGateway : IDockerGateway, IDockerMetrics
             async ct =>
             {
                 var containers = await client.Containers.ListContainersAsync(new ContainersListParameters { All = true }, ct);
-                return containers.Select(ContainerInfoMapper.ToContainerInfo).ToList();
+                return ContainerInfoMapper.ToContainerInfos(containers);
             },
             cancellationToken);
 

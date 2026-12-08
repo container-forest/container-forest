@@ -13800,7 +13800,8 @@
           "isSystem",
           "canRemove",
           "canExec",
-          "canAttach"
+          "canAttach",
+          "completed"
         ],
         "type": "object",
         "properties": {
@@ -13851,6 +13852,9 @@
             "type": "boolean"
           },
           "canAttach": {
+            "type": "boolean"
+          },
+          "completed": {
             "type": "boolean"
           }
         }

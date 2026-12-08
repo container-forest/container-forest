@@ -19,6 +19,7 @@ import {
   environmentSummary,
   stackHealths,
 } from "@/features/home/model";
+import { expectedStackContainers } from "@/features/stacks/model";
 import { pinnedStacksState, useStoredState } from "@/features/navigation/sidebar";
 import {
   containerLogsLink,
@@ -252,7 +253,7 @@ export function PinnedCard({ data, latest }: { data: readonly EnvironmentData[];
         ) : (
           <ul className="-mx-2 grid gap-0.5">
             {rows.map(({ d, stack, health }) => {
-              const own = d.containers?.filter((c) => c.stackName === stack.name);
+              const own = d.containers && expectedStackContainers(d.containers.filter((c) => c.stackName === stack.name));
               const running = own?.filter((c) => c.state === "Running").length;
               return (
                 <li key={stack.id} className={cn("flex items-center gap-3 rounded-md px-2 py-1.5", rowClass)}>

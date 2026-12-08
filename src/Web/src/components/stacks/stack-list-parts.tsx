@@ -7,25 +7,27 @@ import { TableCell, TableRow } from "@/components/ui/table";
 import type { Container } from "@/features/containers/model";
 import { containerHealth } from "@/features/home/model";
 import { containerLogsLink, containerMetricsLink, containerTerminalLink } from "@/features/navigation/paths";
+import { expectedStackContainers } from "@/features/stacks/model";
 import { cn } from "@/lib/utils";
 
 /** A bar per container, coloured by its health, and "running of total"; a dash without containers or while unknown. */
 export function ContainerBars({ containers }: { containers: readonly Container[] | undefined }) {
   const { t } = useTranslation();
-  if (containers === undefined || containers.length === 0) {
+  const expected = containers && expectedStackContainers(containers);
+  if (expected === undefined || expected.length === 0) {
     return <span className="text-muted-foreground">—</span>;
   }
 
-  const running = containers.filter((c) => c.state === "Running").length;
+  const running = expected.filter((c) => c.state === "Running").length;
   return (
     <span className="inline-flex items-center gap-2 whitespace-nowrap">
       <span className="flex gap-0.5" aria-hidden>
-        {containers.slice(0, 12).map((c) => (
+        {expected.slice(0, 12).map((c) => (
           <span key={c.id} className={cn("h-3.5 w-1.5 rounded-[2px]", healthColor[containerHealth(c)])} />
         ))}
       </span>
-      <span className="text-sm tabular-nums" aria-label={t("home.pinned.running", { running, total: containers.length })}>
-        {running}/{containers.length}
+      <span className="text-sm tabular-nums" aria-label={t("home.pinned.running", { running, total: expected.length })}>
+        {running}/{expected.length}
       </span>
     </span>
   );
@@ -103,7 +105,7 @@ export function StackContainerRows({
       </TableCell>
       {columns.map((column, i) => (
         <TableCell key={i} className={cn("text-muted-foreground text-xs whitespace-normal", column.className)}>
-          {column.show === "state" && <span className="text-foreground">{t(`containers.states.${container.state}`)}</span>}
+          {column.show === "state" && <span className="text-foreground">{t(container.completed ? "containers.states.Completed" : `containers.states.${container.state}`)}</span>}
           {(column.show === "image" || column.show === "imageAndStatus") && <span className="font-mono break-all">{container.image}</span>}
           {column.show === "imageAndStatus" && " · "}
           {(column.show === "status" || column.show === "imageAndStatus") && container.statusText}

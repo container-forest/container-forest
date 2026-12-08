@@ -347,6 +347,7 @@ const en = {
       Paused: "paused",
       Restarting: "restarting",
       Removing: "removing",
+      Completed: "completed",
       Exited: "exited",
       Dead: "dead",
     },
@@ -1490,6 +1491,7 @@ const en = {
       unknown: "Deployed",
       running: "Running · {{running}}/{{total}}",
       partial: "Running · {{running}}/{{total}}",
+      completed: "Completed",
       stopped: "Stopped · {{running}}/{{total}}",
     },
     tabs: {

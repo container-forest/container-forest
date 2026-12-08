@@ -1381,9 +1381,11 @@ const en = {
       },
       unmanaged: "unmanaged",
       image: "image {{image}}",
-      imageContainers: "containers: {{count}}",
+      imageContainers: "used by containers: {{count}}",
+      open: "open",
+      keys: { choose: "choose", open: "open", newTab: "new tab", actions: "actions", close: "close" },
       actionsOf: "Actions of {{name}}",
-      hintInline: "Enter opens · Tab shows actions · Ctrl+Enter opens a new tab",
+      jumpPlaceholder: "Jump to a stack, container, environment or page",
       action: {
         logs: "Logs",
         metrics: "Metrics",

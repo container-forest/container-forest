@@ -36,7 +36,7 @@ export function JumpDialog() {
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogContent className="top-[15vh] translate-y-0 gap-0 p-4 sm:max-w-2xl" showCloseButton={false}>
+      <DialogContent className="top-[15vh] translate-y-0 gap-0 overflow-hidden p-0 sm:max-w-2xl" showCloseButton={false}>
         <DialogTitle className="sr-only">{t("jump.title")}</DialogTitle>
         <DialogDescription className="sr-only">{t("jump.description")}</DialogDescription>
         {open && <JumpSearch onPick={() => setOpen(false)} />}

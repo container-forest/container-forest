@@ -1379,9 +1379,11 @@ const uk: Translation = {
       },
       unmanaged: "некерований",
       image: "образ {{image}}",
-      imageContainers: "контейнерів: {{count}}",
+      imageContainers: "використовують контейнерів: {{count}}",
+      open: "відкрити",
+      keys: { choose: "вибір", open: "відкрити", newTab: "нова вкладка", actions: "дії", close: "закрити" },
       actionsOf: "Дії з {{name}}",
-      hintInline: "Enter відкриває · Tab показує дії · Ctrl+Enter відкриває нову вкладку",
+      jumpPlaceholder: "Перейти до стека, контейнера, середовища чи сторінки",
       action: {
         logs: "Логи",
         metrics: "Метрики",

@@ -280,7 +280,7 @@ function ApproveCommit({ deployment, stack }: { deployment: DeploymentDetails; s
 
 const levelClasses: Record<DeploymentLogLine["level"], string> = {
   Info: "",
-  Warning: "text-amber-600 dark:text-amber-400",
+  Warning: "text-warn",
   Error: "text-destructive",
 };
 

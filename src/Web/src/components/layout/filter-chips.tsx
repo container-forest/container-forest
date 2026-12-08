@@ -39,7 +39,7 @@ export function FilterChips({
             )}
           >
             {chip.tone && (
-              <span aria-hidden className={cn("size-1.5 rounded-full", chip.tone === "bad" ? "bg-red-500" : "bg-amber-500")} />
+              <span aria-hidden className={cn("size-1.5 rounded-full", chip.tone === "bad" ? "bg-bad" : "bg-warn")} />
             )}
             {chip.label}
             {chip.count !== undefined && <span className="text-foreground font-semibold tabular-nums">{chip.count}</span>}

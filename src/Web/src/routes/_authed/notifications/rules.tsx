@@ -126,7 +126,7 @@ function RuleCell({ kind, rules, loading }: { kind: NotificationEventKind; rules
                 className={cn(
                   "focus-visible:ring-ring/50 rounded-md border px-2 py-0.5 text-xs outline-none focus-visible:ring-3",
                   problem
-                    ? "border-red-500/30 bg-red-500/10 text-red-700 hover:bg-red-500/20 dark:text-red-300"
+                    ? "border-bad/30 bg-bad/10 text-bad hover:bg-bad/20"
                     : "border-primary/30 bg-primary/10 hover:bg-primary/20",
                   !rule.isEnabled && "line-through opacity-50",
                 )}

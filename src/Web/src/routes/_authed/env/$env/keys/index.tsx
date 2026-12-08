@@ -249,7 +249,7 @@ function UsedBy({
   return (
     <span
       className={cn(
-        usage.files === 0 ? "text-muted-foreground" : previous && "text-amber-700 dark:text-amber-300",
+        usage.files === 0 ? "text-muted-foreground" : previous && "text-warn",
       )}
       title={usage.partial && !loading ? t("keys.usagePartial") : undefined}
     >

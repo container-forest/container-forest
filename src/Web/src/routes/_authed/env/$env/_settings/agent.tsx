@@ -33,7 +33,7 @@ function AgentVersionSection({ environment }: { environment: Environment }) {
     >
       {behind ? (
         <div className="grid gap-2">
-          <p className="text-sm text-amber-700 dark:text-amber-300">{t("environment.agentVersion.behind")}</p>
+          <p className="text-sm text-warn">{t("environment.agentVersion.behind")}</p>
           <p className="text-sm">{t("environment.agentVersion.howTo")}</p>
           <div className="flex flex-wrap items-center gap-2">
             <code className="bg-muted rounded px-2 py-1 font-mono text-sm break-all">{upgradeCommand}</code>

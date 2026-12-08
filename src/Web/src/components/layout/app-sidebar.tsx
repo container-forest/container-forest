@@ -33,7 +33,6 @@ import { LanguageSwitcher } from "@/components/language-switcher";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { LiveIndicator } from "@/components/live/live-indicator";
 import { Button } from "@/components/ui/button";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Brand } from "@/components/layout/brand";
 import { Logo } from "@/components/layout/logo";
 import {
@@ -57,7 +56,8 @@ import { containersLink, environmentLink, keysLink, stackLink, stacksLink } from
 import { cn } from "@/lib/utils";
 import { openJumpDialog } from "@/components/search/jump-dialog";
 import { useHomeData } from "@/components/home/use-home-data";
-import { attentionOf, hasCrashed, isUnhealthy } from "@/features/home/model";
+import { attentionOf, hasCrashed, isUnhealthy, stackHealths } from "@/features/home/model";
+import { HealthDot } from "@/components/home/home-cards";
 
 /**
  * The environment the sidebar works with and the environment section that is open. A page under `/env/<slug>/`
@@ -74,9 +74,9 @@ function useCurrentEnvironment() {
 }
 
 const itemClass =
-  "flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring [&>svg]:size-5 [&>svg]:shrink-0";
-const activeClass = "bg-sidebar-accent text-sidebar-accent-foreground font-semibold";
-const inactiveClass = "text-sidebar-foreground/75 hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground";
+  "flex items-center gap-2.5 rounded-lg px-2.5 py-[7px] text-sm transition-colors outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring [&>svg]:size-[18px] [&>svg]:shrink-0";
+const activeClass = "bg-sidebar-accent text-sidebar-accent-foreground font-semibold [&>svg]:text-sidebar-primary";
+const inactiveClass = "text-sidebar-foreground hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground";
 
 /**
  * A sidebar entry. Which one is active is decided here from the path, not by the router's link matching. In the icon
@@ -115,7 +115,7 @@ function NavItem({
         <Icon aria-hidden />
         {!rail && <span className="truncate">{label}</span>}
         {!rail && hint && (
-          <span className={cn("ml-auto truncate text-xs", alert ? "font-semibold text-red-600 dark:text-red-400" : "text-muted-foreground")}>
+          <span className={cn("ml-auto truncate text-xs", alert ? "font-semibold text-bad" : "text-muted-foreground")}>
             {hint}
           </span>
         )}
@@ -124,11 +124,16 @@ function NavItem({
   });
 }
 
-function NavGroup({ label, children }: { label: ReactNode; children: ReactNode }) {
+function NavGroup({ label, extra, children }: { label: string; extra?: ReactNode; children: ReactNode }) {
   return (
-    <div className="grid gap-1">
-      <p className="text-muted-foreground px-3 text-xs font-semibold tracking-wider uppercase">{label}</p>
-      <nav className="grid gap-0.5">{children}</nav>
+    <div className="grid gap-0.5">
+      <p className="text-muted-foreground flex items-center justify-between px-2.5 pb-0.5 text-xs font-bold">
+        {label}
+        {extra}
+      </p>
+      <nav className="grid gap-0.5" aria-label={label}>
+        {children}
+      </nav>
     </div>
   );
 }
@@ -158,8 +163,9 @@ function useOpenEnvironment(environments: Environment[], section: EnvironmentSec
 }
 
 /**
- * Picks the environment the "Environment" group works on. Switching keeps the open section, so on the containers
- * of one environment it opens the containers of the other.
+ * The environment the sidebar's environment items work on, as a card (name, host, whether its agent is online) that
+ * opens a menu of the others. Switching keeps the open section, so on the containers of one environment it opens the
+ * containers of the other.
  */
 function EnvironmentSwitcher({
   environments,
@@ -174,34 +180,40 @@ function EnvironmentSwitcher({
 }) {
   const { t } = useTranslation();
   const open = useOpenEnvironment(environments, section, onNavigate);
+  const status = (e: Environment) =>
+    [e.agentHostname, t(e.isOnline ? "layout.nav.agentOnline" : e.isEnrolled ? "layout.nav.agentOffline" : "layout.nav.agentNotEnrolled")]
+      .filter(Boolean)
+      .join(" · ");
 
   return (
-    <div className="grid gap-1.5 px-1">
-      <label htmlFor="sidebar-environment" className="text-muted-foreground px-2 text-xs font-semibold tracking-wider uppercase">
-        {t("layout.nav.environment")}
-      </label>
-      <Select
-        value={environment?.id ?? ""}
-        // Radix reports "" while the value matches no item; only a real choice of another environment navigates.
-        onValueChange={(id) => id !== "" && id !== environment?.id && void open(id)}
-      >
-        <SelectTrigger id="sidebar-environment" className="bg-background w-full">
-          <SelectValue placeholder={t("layout.nav.chooseEnvironment")} />
-        </SelectTrigger>
-        <SelectContent>
-          {environments.map((e) => (
-            <SelectItem key={e.id} value={e.id}>
-              <span
-                aria-hidden
-                className={cn("size-2 shrink-0 rounded-full", e.isOnline ? "bg-emerald-500" : "bg-muted-foreground/50")}
-              />
-              {e.name}
-              {!e.isOnline && <span className="sr-only">{t("layout.nav.offline")}</span>}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-    </div>
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button
+          type="button"
+          aria-label={t("layout.nav.environment")}
+          className="bg-card hover:bg-sidebar-accent/60 focus-visible:ring-sidebar-ring flex w-full items-center gap-2.5 rounded-[10px] border px-2.5 py-2 text-left outline-none focus-visible:ring-2"
+        >
+          <span aria-hidden className={cn("size-2 shrink-0 rounded-full", environment?.isOnline ? "bg-ok" : "bg-muted-foreground/50")} />
+          <span className="grid min-w-0 flex-1 leading-tight">
+            <span className="truncate text-sm font-bold">{environment?.name ?? t("layout.nav.chooseEnvironment")}</span>
+            {environment && <span className="text-muted-foreground truncate text-xs">{status(environment)}</span>}
+          </span>
+          <ChevronsUpDownIcon aria-hidden className="text-muted-foreground size-4 shrink-0" />
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="w-(--radix-dropdown-menu-trigger-width) min-w-56">
+        <DropdownMenuLabel className="text-muted-foreground text-xs">{t("layout.nav.environment")}</DropdownMenuLabel>
+        {environments.map((e) => (
+          <DropdownMenuItem key={e.id} onSelect={() => e.id !== environment?.id && void open(e.id)} aria-current={e.id === environment?.id ? "true" : undefined}>
+            <span aria-hidden className={cn("size-2 shrink-0 rounded-full", e.isOnline ? "bg-ok" : "bg-muted-foreground/50")} />
+            <span className="grid min-w-0 flex-1 leading-tight">
+              <span className={cn("truncate", e.id === environment?.id && "font-semibold")}>{e.name}</span>
+              <span className="text-muted-foreground truncate text-xs">{status(e)}</span>
+            </span>
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
@@ -240,7 +252,7 @@ export function SidebarContent({ onNavigate = () => {}, rail = false }: { onNavi
 
   return (
     // In development the Query devtools button sits in the bottom-left corner; the user menu stays above it.
-    <div className={cn("flex h-full flex-col gap-5 overflow-x-hidden overflow-y-auto p-3", rail && "items-center px-2", import.meta.env.DEV && "pb-16")}>
+    <div className={cn("flex h-full flex-col gap-3.5 overflow-x-hidden overflow-y-auto px-3 py-4", rail && "items-center px-2", import.meta.env.DEV && "pb-16")}>
       <div className={cn("flex items-center justify-between gap-2 px-2 pt-1", rail && "px-0")}>
         <Link to="/" onClick={onNavigate} className="text-base" aria-label={rail ? t("layout.nav.home") : undefined}>
           {rail ? <Logo className="size-7" /> : <Brand />}
@@ -259,71 +271,67 @@ export function SidebarContent({ onNavigate = () => {}, rail = false }: { onNavi
         >
           {(props) => <Link to="/" onClick={onNavigate} {...props} />}
         </NavItem>
-        <button
-          type="button"
-          onClick={() => {
-            onNavigate();
-            openJumpDialog();
-          }}
-          aria-label={rail ? t("jump.button") : undefined}
-          title={rail ? `${t("jump.button")} (Ctrl K)` : undefined}
-          className={cn(
-            "text-muted-foreground hover:text-foreground hover:bg-sidebar-accent focus-visible:ring-ring/50 mt-1.5 flex items-center gap-2 rounded-lg border text-sm outline-none focus-visible:ring-3",
-            rail ? "size-10 justify-center" : "h-9 px-3",
-          )}
-        >
-          <SearchIcon className="size-4 shrink-0" />
-          {!rail && (
-            <>
-              <span className="flex-1 text-left">{t("jump.button")}</span>
-              <kbd className="bg-muted rounded px-1.5 font-mono text-[11px]">Ctrl K</kbd>
-            </>
-          )}
-        </button>
       </nav>
 
-      {environments.length === 0 ? (
-        !rail && <p className="text-muted-foreground px-3 text-sm">{t("layout.nav.noEnvironments")}</p>
-      ) : (
-        <div className={cn("grid gap-3", rail && "justify-items-center")}>
-          {rail ? (
-            <RailEnvironmentSwitcher environments={environments} environment={environment} section={section} />
-          ) : (
-            <EnvironmentSwitcher environments={environments} environment={environment} section={section} onNavigate={onNavigate} />
-          )}
-          {environment && (
-            <nav className="grid gap-0.5" aria-label={t("layout.nav.environment")}>
-              <NavItem
-                rail={rail}
-                active={section === "stacks"}
-                icon={LayersIcon}
-                label={t("layout.nav.stacks")}
-                hint={current?.stacks ? String(current.stacks.length) : undefined}
-              >
-                {(props) => <Link {...stacksLink(environment.slug)} onClick={onNavigate} {...props} />}
-              </NavItem>
-              <NavItem
-                rail={rail}
-                active={section === "containers"}
-                icon={BoxIcon}
-                label={t("layout.nav.containers")}
-                hint={containerProblems > 0 ? t("layout.nav.containerProblems", { count: containerProblems }) : undefined}
-                alert
-              >
-                {(props) => <Link {...containersLink(environment.slug)} onClick={onNavigate} {...props} />}
-              </NavItem>
-              <NavItem rail={rail} active={section === "keys"} icon={KeyIcon} label={t("layout.nav.keys")}>
-                {(props) => <Link {...keysLink(environment.slug)} onClick={onNavigate} {...props} />}
-              </NavItem>
-              <NavItem rail={rail} active={section === "settings"} icon={SettingsIcon} label={t("layout.nav.settings")}>
-                {(props) => <Link {...environmentLink(environment.slug)} onClick={onNavigate} {...props} />}
-              </NavItem>
-            </nav>
-          )}
-        </div>
+      {environments.length === 0
+        ? !rail && <p className="text-muted-foreground px-3 text-sm">{t("layout.nav.noEnvironments")}</p>
+        : rail
+          ? <RailEnvironmentSwitcher environments={environments} environment={environment} section={section} />
+          : <EnvironmentSwitcher environments={environments} environment={environment} section={section} onNavigate={onNavigate} />}
+
+      <button
+        type="button"
+        onClick={() => {
+          onNavigate();
+          openJumpDialog();
+        }}
+        aria-label={rail ? t("jump.button") : undefined}
+        title={rail ? `${t("jump.button")} (Ctrl K)` : undefined}
+        className={cn(
+          "text-muted-foreground hover:text-foreground hover:bg-sidebar-accent focus-visible:ring-ring/50 flex shrink-0 items-center gap-2 rounded-[10px] border text-sm outline-none focus-visible:ring-3",
+          rail ? "size-10 justify-center" : "h-9 px-2.5",
+        )}
+      >
+        <SearchIcon className="size-4 shrink-0" />
+        {!rail && (
+          <>
+            <span className="flex-1 text-left">{t("jump.button")}</span>
+            <kbd className="rounded border px-1.5 font-mono text-[11px]">Ctrl K</kbd>
+          </>
+        )}
+      </button>
+
+      {environment && (
+        <nav className={cn("grid gap-0.5", rail && "justify-items-center")} aria-label={t("layout.nav.environment")}>
+          <NavItem
+            rail={rail}
+            active={section === "stacks"}
+            icon={LayersIcon}
+            label={t("layout.nav.stacks")}
+            hint={current?.stacks ? String(current.stacks.length) : undefined}
+          >
+            {(props) => <Link {...stacksLink(environment.slug)} onClick={onNavigate} {...props} />}
+          </NavItem>
+          <NavItem
+            rail={rail}
+            active={section === "containers"}
+            icon={BoxIcon}
+            label={t("layout.nav.containers")}
+            hint={containerProblems > 0 ? t("layout.nav.containerProblems", { count: containerProblems }) : undefined}
+            alert
+          >
+            {(props) => <Link {...containersLink(environment.slug)} onClick={onNavigate} {...props} />}
+          </NavItem>
+          <NavItem rail={rail} active={section === "keys"} icon={KeyIcon} label={t("layout.nav.keys")}>
+            {(props) => <Link {...keysLink(environment.slug)} onClick={onNavigate} {...props} />}
+          </NavItem>
+          <NavItem rail={rail} active={section === "settings"} icon={SettingsIcon} label={t("layout.nav.settings")}>
+            {(props) => <Link {...environmentLink(environment.slug)} onClick={onNavigate} {...props} />}
+          </NavItem>
+        </nav>
       )}
 
-      {!rail && <PinnedStacks environments={environments} pathname={pathname} onNavigate={onNavigate} />}
+      {!rail && <PinnedStacks environments={environments} pathname={pathname} home={home} onNavigate={onNavigate} />}
 
       {adminItems.length > 0 && (
         <div className={cn("grid gap-1", rail && "justify-items-center")}>
@@ -332,7 +340,7 @@ export function SidebarContent({ onNavigate = () => {}, rail = false }: { onNavi
           ) : (
             <button
               type="button"
-              className="text-muted-foreground hover:text-foreground flex items-center justify-between rounded-md px-3 text-xs font-semibold tracking-wider uppercase"
+              className="text-muted-foreground hover:text-foreground flex items-center justify-between rounded-md px-2.5 pb-0.5 text-xs font-bold"
               aria-expanded={showAdmin}
               onClick={() => setAdminOpen(!showAdmin)}
             >
@@ -343,7 +351,14 @@ export function SidebarContent({ onNavigate = () => {}, rail = false }: { onNavi
           {showAdmin && (
             <nav className="grid gap-0.5" aria-label={t("layout.nav.administration")}>
               {adminItems.map((item) => (
-                <NavItem key={item.key} rail={rail} active={item.active} icon={item.icon} label={t(`layout.nav.${item.key}`)}>
+                <NavItem
+                  key={item.key}
+                  rail={rail}
+                  active={item.active}
+                  icon={item.icon}
+                  label={t(`layout.nav.${item.key}`)}
+                  hint={item.key === "environments" ? String(environments.length) : undefined}
+                >
                   {(props) => <Link to={item.to} onClick={onNavigate} {...props} />}
                 </NavItem>
               ))}
@@ -352,21 +367,26 @@ export function SidebarContent({ onNavigate = () => {}, rail = false }: { onNavi
         </div>
       )}
 
-      <div className={cn("mt-auto grid gap-2", rail && "justify-items-center")}>
+      <div className={cn("border-sidebar-border mt-auto grid gap-2 border-t pt-3", rail && "justify-items-center")}>
         <UserMenu rail={rail} pathname={pathname} onNavigate={onNavigate} />
       </div>
     </div>
   );
 }
 
-/** Stacks the user pinned from their pages, in any environment; one in an environment they can't see is left out. */
+/**
+ * Stacks the user pinned from their pages, in any environment, each with its health dot; one in an environment they
+ * can't see is left out.
+ */
 function PinnedStacks({
   environments,
   pathname,
+  home,
   onNavigate,
 }: {
   environments: Environment[];
   pathname: string;
+  home: ReturnType<typeof useHomeData>;
   onNavigate: () => void;
 }) {
   const { t } = useTranslation();
@@ -382,20 +402,26 @@ function PinnedStacks({
   // The environment's name only when the pins span several.
   const several = new Set(shown.map((p) => p.environmentId)).size > 1;
   return (
-    <NavGroup label={t("layout.nav.pinned")}>
+    <NavGroup label={t("layout.nav.pinned")} extra={<PinIcon aria-hidden className="size-3.5" />}>
       {shown.map((p) => {
         const link = stackLink(p.environment.slug, p.name);
         const path = `/env/${p.environment.slug}/stacks/${p.name}`;
+        const d = home.data.find((e) => e.environment.id === p.environmentId);
+        const entry = d && stackHealths(d, home.latest)?.find((s) => s.stack.name === p.name);
+        const active = pathname === path || pathname.startsWith(`${path}/`);
+        const hint = entry?.stack.heldCommit ? t("stack.status.held").toLowerCase() : several ? p.environment.name : undefined;
         return (
-          <NavItem
+          <Link
             key={`${p.environmentId}/${p.name}`}
-            active={pathname === path || pathname.startsWith(`${path}/`)}
-            icon={PinIcon}
-            label={p.name}
-            hint={several ? p.environment.name : undefined}
+            {...link}
+            onClick={onNavigate}
+            aria-current={active ? "page" : undefined}
+            className={cn(itemClass, active ? activeClass : inactiveClass)}
           >
-            {(props) => <Link {...link} onClick={onNavigate} {...props} />}
-          </NavItem>
+            <HealthDot health={entry?.health ?? "idle"} />
+            <span className="truncate">{p.name}</span>
+            {hint && <span className="text-muted-foreground ml-auto truncate text-xs">{hint}</span>}
+          </Link>
         );
       })}
     </NavGroup>
@@ -418,14 +444,18 @@ function RailEnvironmentSwitcher({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="outline" size="icon" className="bg-background font-semibold" aria-label={t("layout.nav.environment")} title={environment?.name}>
+        <Button variant="outline" size="icon" className="bg-card relative font-bold" aria-label={t("layout.nav.environment")} title={environment?.name}>
           {(environment?.name ?? "?").slice(0, 2)}
+          <span
+            aria-hidden
+            className={cn("ring-sidebar absolute -top-0.5 -right-0.5 size-2.5 rounded-full ring-2", environment?.isOnline ? "bg-ok" : "bg-muted-foreground")}
+          />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent side="right" align="start">
         {environments.map((e) => (
           <DropdownMenuItem key={e.id} onSelect={() => void open(e.id)}>
-            <span aria-hidden className={cn("size-2 shrink-0 rounded-full", e.isOnline ? "bg-emerald-500" : "bg-muted-foreground/50")} />
+            <span aria-hidden className={cn("size-2 shrink-0 rounded-full", e.isOnline ? "bg-ok" : "bg-muted-foreground/50")} />
             {e.name}
           </DropdownMenuItem>
         ))}

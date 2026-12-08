@@ -53,7 +53,7 @@ function HomeScreen() {
           <span>{t("home.counts.stacks", { count: stackCount })}</span>
           <span>{t("home.counts.containers", { count: containerCount })}</span>
           {attention.length > 0 && (
-            <span className="text-red-600 dark:text-red-400">{t("home.counts.attention", { count: attention.length })}</span>
+            <span className="text-bad">{t("home.counts.attention", { count: attention.length })}</span>
           )}
           <span>{offline === 0 ? t("home.counts.agentsOnline") : t("home.counts.agentsOffline", { count: offline })}</span>
         </p>

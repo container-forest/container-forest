@@ -1,13 +1,14 @@
-import { useSuspenseQuery } from "@tanstack/react-query";
+import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { Outlet, createFileRoute, notFound, useMatch, useSearch } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
-import { stackQuery, stacksQuery } from "@/api/queries";
+import { environmentsQuery, stackQuery, stackSecretsQuery, stacksQuery } from "@/api/queries";
+import { Breadcrumbs } from "@/components/layout/breadcrumbs";
 import { type RouteTab, RouteTabs } from "@/components/layout/route-tabs";
-import { useBack } from "@/components/navigation/back-link";
+import { useOriginBack } from "@/components/navigation/back-link";
 import { StackHeader } from "@/components/stacks/stack-header";
 import { StackLoadError } from "@/components/stacks/stack-cards";
 import { listSearchFor } from "@/features/navigation/back";
-import { stacksLink } from "@/features/navigation/paths";
+import { environmentLink, stacksLink } from "@/features/navigation/paths";
 import { type StackTab, visibleStackTabs } from "@/features/stacks/model";
 
 /**
@@ -50,25 +51,37 @@ function StackLayout() {
   const { data: stack } = useSuspenseQuery(stackQuery(stackId));
   const deployment = useMatch({ from: "/_authed/env/$env/stacks/$stack/deployments/$number", shouldThrow: false });
   const { from } = useSearch({ strict: false }) as { from?: string };
-  const back = useBack(from, { env }, {
-    link: { ...stacksLink(env), search: listSearchFor("stacks", stack.environmentId) },
-    label: t("stack.back"),
-  });
+  const back = useOriginBack(from, { env });
+  const environment = useSuspenseQuery(environmentsQuery).data.find((e) => e.id === stack.environmentId);
+  const visible = visibleStackTabs(stack);
+  const secrets = useQuery({ ...stackSecretsQuery(stack.id), enabled: visible.includes("secrets") && deployment === undefined });
 
   if (deployment !== undefined) {
     return <Outlet />;
   }
 
-  const tabs: RouteTab[] = visibleStackTabs(stack).map((tab) => ({
+  const tabs: RouteTab[] = visible.map((tab) => ({
     key: tab,
     label: t(`stack.tabs.${tab}`),
     link: { to: tabPaths[tab], params: { env, stack: name } },
     exact: tab === "overview",
+    ...(tab === "secrets" && secrets.data ? { count: secrets.data.files.length } : {}),
+    ...(tab === "automation" && stack.heldCommit ? { count: t("stack.tabs.paused"), tone: "warn" as const } : {}),
   }));
+  const crumbs = (
+    <Breadcrumbs
+      back={back}
+      items={[
+        { label: environment?.name ?? env, link: environmentLink(env) },
+        { label: t("layout.nav.stacks"), link: { ...stacksLink(env), search: listSearchFor("stacks", stack.environmentId) } },
+        { label: stack.name },
+      ]}
+    />
+  );
 
   return (
     <div className="mx-auto grid w-full max-w-5xl gap-6">
-      <StackHeader stack={stack} back={back} />
+      <StackHeader stack={stack} crumbs={crumbs} />
       <RouteTabs label={t("stack.tabs.label")} tabs={tabs} />
       <Outlet />
     </div>

@@ -284,7 +284,7 @@ function ManagedStacks({
                       <Link {...stackLink(environment.slug, stack.name)} className={cn("font-medium", rowLinkClass)}>
                         {stack.name}
                       </Link>
-                      {stack.heldCommit && <Badge className="hidden bg-amber-500/15 text-amber-700 sm:inline-flex dark:text-amber-300">{t("stack.status.held")}</Badge>}
+                      {stack.heldCommit && <Badge className="hidden bg-warn/15 text-warn sm:inline-flex">{t("stack.status.held")}</Badge>}
                       {stack.isSystem && <Badge variant="outline">{t("stacks.system")}</Badge>}
                     </span>
                   </TableCell>

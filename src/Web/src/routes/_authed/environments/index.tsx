@@ -258,9 +258,9 @@ function EnvironmentRow({
       <TableCell className="whitespace-normal">
         <span className="flex flex-wrap items-center gap-1.5 text-sm">
           {environment.agentVersion ?? "—"}
-          {behind && <Badge variant="outline" className="border-amber-500/50 text-amber-700 dark:text-amber-300">{t("environments.behind")}</Badge>}
+          {behind && <Badge variant="outline" className="border-warn/50 text-warn">{t("environments.behind")}</Badge>}
         </span>
-        <span className={cn("block text-xs", status === "offline" ? "text-red-600 dark:text-red-400" : "text-muted-foreground")}>
+        <span className={cn("block text-xs", status === "offline" ? "text-bad" : "text-muted-foreground")}>
           {status === "online"
             ? usage
               ? t("environments.uptime", { count: Math.floor(usage.uptimeSeconds / 86_400), hours: Math.floor((usage.uptimeSeconds % 86_400) / 3600) })

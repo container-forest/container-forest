@@ -35,6 +35,11 @@ export function BackLink({ link, label, variant = "text" }: Back & { variant?: "
  * `page` is the open page's environment slug and, on a deployment, its stack's name.
  */
 export function useBack(from: string | undefined, page: { env?: string; stack?: string }, fallback: Back): Back {
+  return useOriginBack(from, page) ?? fallback;
+}
+
+/** The link back to the page named by the `from` search param; undefined without one (the breadcrumbs lead up instead). */
+export function useOriginBack(from: string | undefined, page: { env?: string; stack?: string }): Back | undefined {
   const { t } = useTranslation();
   const link = originLink(parseOrigin(from), page);
 
@@ -46,6 +51,6 @@ export function useBack(from: string | undefined, page: { env?: string; stack?: 
     case "/audit":
       return { link, label: t("navigation.backToAudit") };
     default:
-      return fallback;
+      return undefined;
   }
 }

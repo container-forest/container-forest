@@ -73,7 +73,7 @@ export function TwoFactorCard() {
       </CardHeader>
       <CardContent className="grid gap-4">
         {me.data?.twoFactorSetupRequired && (
-          <p role="alert" className="rounded-md border border-amber-500/50 p-3 text-sm">
+          <p role="alert" className="rounded-md border border-warn/50 p-3 text-sm">
             {t("twoFactor.requiredNotice")}
           </p>
         )}

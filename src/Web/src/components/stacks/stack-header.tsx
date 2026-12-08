@@ -7,7 +7,9 @@ import { useDeployStackMutation, useReleaseHoldMutation, useStackActionMutation 
 import { ConfirmAction } from "@/components/confirm-action";
 import { ErrorText } from "@/components/form-messages";
 import {
+  BranchIcon,
   ChevronDownIcon,
+  CommitIcon,
   Loader2Icon,
   MoreHorizontalIcon,
   PinIcon,
@@ -19,7 +21,8 @@ import {
   UndoIcon,
 } from "@/components/icons";
 import { PageHeader } from "@/components/layout/page-header";
-import { BackLink, type Back } from "@/components/navigation/back-link";
+import type { ReactNode } from "react";
+import { useNow } from "@/components/home/home-cards";
 import { useEnvironmentSlug } from "@/components/navigation/use-environment-slug";
 import { CommandOutput } from "@/components/stacks/stack-cards";
 import { Badge } from "@/components/ui/badge";
@@ -49,53 +52,63 @@ import {
   shortCommit,
   stackStatusOf,
 } from "@/features/stacks/model";
-import { formatDateTime } from "@/lib/format";
+import { formatAgo, formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 /**
  * The stack page's header, the same on every tab: name, state, where it deploys from and when, and the everyday
  * actions. A rollback hold shows as a banner under it.
  */
-export function StackHeader({ stack, back }: { stack: Stack; back: Back }) {
+export function StackHeader({ stack, crumbs }: { stack: Stack; crumbs: ReactNode }) {
   const { t, i18n } = useTranslation();
+  const now = useNow();
   const deployments = useQuery(deploymentsQuery(stack.id));
   const containers = useQuery(containersQuery(stack.environmentId));
   const status = stackStatusOf(stack, deployments.data, containers.isSuccess ? containers.data : undefined);
   const branch = useQuery({ ...stackBranchQuery(stack.id, stack.deployedCommit), enabled: !!stack.deployedCommit });
   const ahead = branch.data?.moreAhead ? "99+" : branch.data?.commitsAhead ? String(branch.data.commitsAhead) : undefined;
+  // The deployment that put the running commit there: its trigger is the "by push" of the header.
+  const last = deployments.data?.find((d) => d.status === "Succeeded" && d.commit === stack.deployedCommit);
 
   return (
     <div className="grid gap-4">
       <PageHeader
-        back={<BackLink {...back} />}
+        back={crumbs}
         title={stack.name}
         badges={
           <>
-            <StatusPill status={status} />
+            <StatusPill status={status} heldCommit={stack.heldCommit} />
             {stack.isSystem && <Badge variant="outline">{t("stacks.system")}</Badge>}
           </>
         }
         meta={
           <>
-            {stack.deployedCommit && <span className="text-foreground font-mono">{shortCommit(stack.deployedCommit)}</span>}
-            <span className="font-mono">
+            {stack.deployedCommit && (
+              <span className="text-foreground font-mono">
+                <CommitIcon aria-hidden className="text-muted-foreground size-4" />
+                {shortCommit(stack.deployedCommit)}
+              </span>
+            )}
+            <span>
+              <BranchIcon aria-hidden className="size-4" />
               {stack.branch} · {stack.composePath}
             </span>
-            {ahead !== undefined && !stack.heldCommit && (
-              <span className="text-amber-700 dark:text-amber-300" title={branch.data?.head}>
+            {ahead !== undefined && (
+              <span className="text-warn" title={branch.data?.head}>
                 {t("stack.header.ahead", { n: ahead })}
               </span>
             )}
-            {stack.deployedAt && (
-              <span>{t("stack.header.deployedAt", { date: formatDateTime(stack.deployedAt, i18n.resolvedLanguage) })}</span>
+            {stack.deployedAt && !stack.heldCommit && (
+              <span title={formatDateTime(stack.deployedAt, i18n.resolvedLanguage)}>
+                {last
+                  ? t("stack.header.deployedBy", { ago: formatAgo(stack.deployedAt, now, i18n.resolvedLanguage), trigger: t(`stack.header.by.${last.trigger}`) })
+                  : t("stack.header.deployedAt", { date: formatAgo(stack.deployedAt, now, i18n.resolvedLanguage) })}
+              </span>
             )}
           </>
         }
         actions={
-          <>
-            <PinButton stack={stack} />
-            <StackActions stack={stack} deploying={status.kind === "deploying"} />
-          </>
+<StackActions stack={stack} deploying={status.kind === "deploying"} />
         }
       />
       {stack.heldCommit && <HoldBanner stack={stack} heldCommit={stack.heldCommit} />}
@@ -103,43 +116,32 @@ export function StackHeader({ stack, back }: { stack: Stack; back: Back }) {
   );
 }
 
-/** Pins the stack to the sidebar, or unpins it; a choice of this browser. */
-function PinButton({ stack }: { stack: Stack }) {
-  const { t } = useTranslation();
-  const [pinned, setPinned] = useStoredState(pinnedStacksState);
-  const item = { environmentId: stack.environmentId, name: stack.name };
-  const on = isPinned(pinned, item);
-  const label = on ? t("stack.header.unpin") : t("stack.header.pin");
-
-  return (
-    <Button variant="ghost" size="icon" aria-pressed={on} aria-label={label} title={label} onClick={() => setPinned(togglePinned(pinned, item))}>
-      {on ? <PinFilledIcon /> : <PinIcon />}
-    </Button>
-  );
-}
-
 const pillTone: Record<StackStatus["kind"], string> = {
-  running: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300",
-  completed: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300",
-  partial: "bg-amber-500/15 text-amber-700 dark:text-amber-300",
-  held: "bg-amber-500/15 text-amber-700 dark:text-amber-300",
+  running: "bg-ok/15 text-ok",
+  completed: "bg-ok/15 text-ok",
+  partial: "bg-warn/15 text-warn",
+  held: "bg-warn/15 text-warn",
   deploying: "bg-primary/15 text-primary",
   stopped: "bg-muted text-muted-foreground",
   notDeployed: "bg-muted text-muted-foreground",
   unknown: "bg-muted text-muted-foreground",
 };
 
-function StatusPill({ status }: { status: StackStatus }) {
+function StatusPill({ status, heldCommit }: { status: StackStatus; heldCommit: string | null | undefined }) {
   const { t } = useTranslation();
   const text =
     status.kind === "running" || status.kind === "partial" || status.kind === "stopped"
       ? t(`stack.status.${status.kind}`, { running: status.running, total: status.total })
-      : t(`stack.status.${status.kind}`);
+      : status.kind === "held" && heldCommit
+        ? t("stack.status.heldAt", { commit: shortCommit(heldCommit) })
+        : t(`stack.status.${status.kind}`);
 
   return (
     <span className={cn("inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold", pillTone[status.kind])}>
       {status.kind === "deploying" ? (
         <Loader2Icon className="size-3.5 animate-spin" aria-hidden />
+      ) : status.kind === "held" ? (
+        <UndoIcon className="size-3.5" aria-hidden />
       ) : (
         <span aria-hidden className="size-1.5 rounded-full bg-current" />
       )}
@@ -162,10 +164,9 @@ function StackActions({ stack, deploying }: { stack: Stack; deploying: boolean }
   const [result, setResult] = useState<{ action: StackAction; result: StackCommandResult }>();
   const [confirmDown, setConfirmDown] = useState(false);
   const deployments = useQuery(deploymentsQuery(stack.id));
-
-  if (!stack.canDeploy && !stack.canRestart) {
-    return null;
-  }
+  const [pinned, setPinned] = useStoredState(pinnedStacksState);
+  const pinItem = { environmentId: stack.environmentId, name: stack.name };
+  const isPinnedNow = isPinned(pinned, pinItem);
 
   const busy = deploy.isPending || action.isPending;
   // The aggregator answers 409 while a deployment is unfinished; the buttons say so before the click.
@@ -205,7 +206,7 @@ function StackActions({ stack, deploying }: { stack: Stack; deploying: boolean }
           <div className="flex">
             <Button className="rounded-r-none" disabled={blocked} onClick={() => onDeploy(false)}>
               {deploy.isPending ? <Loader2Icon data-icon="inline-start" className="animate-spin" /> : <PlayIcon data-icon="inline-start" />}
-              {t("stack.actions.deploy")}
+              {t("stack.actions.deployBranch", { branch: stack.branch })}
             </Button>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -247,25 +248,31 @@ function StackActions({ stack, deploying }: { stack: Stack; deploying: boolean }
             {t("stack.actions.restart")}
           </ConfirmAction>
         )}
-        {stack.canDeploy && (
-          <>
-            <DropdownMenu>
+        <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="icon" aria-label={t("stack.actions.more")}>
+                <Button variant="outline" size="icon" aria-label={t("stack.actions.more")}>
                   {action.isPending && action.variables?.action === "down" ? <Loader2Icon className="animate-spin" /> : <MoreHorizontalIcon />}
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
-                <DropdownMenuItem
-                  variant="destructive"
-                  disabled={blocked || stack.deployedCommit === null}
-                  onSelect={() => setConfirmDown(true)}
-                >
-                  <SquareIcon />
-                  {t("stack.actions.down")}
+                <DropdownMenuItem onSelect={() => setPinned(togglePinned(pinned, pinItem))}>
+                  {isPinnedNow ? <PinFilledIcon /> : <PinIcon />}
+                  {isPinnedNow ? t("stack.header.unpin") : t("stack.header.pin")}
                 </DropdownMenuItem>
+                {stack.canDeploy && (
+                  <DropdownMenuItem
+                    variant="destructive"
+                    disabled={blocked || stack.deployedCommit === null}
+                    onSelect={() => setConfirmDown(true)}
+                  >
+                    <SquareIcon />
+                    {t("stack.actions.down")}
+                  </DropdownMenuItem>
+                )}
               </DropdownMenuContent>
             </DropdownMenu>
+        {stack.canDeploy && (
+          <>
             <AlertDialog open={confirmDown} onOpenChange={setConfirmDown}>
               <AlertDialogContent>
                 <AlertDialogHeader>
@@ -323,13 +330,16 @@ function HoldBanner({ stack, heldCommit }: { stack: Stack; heldCommit: string })
   const error = release.error ? describeError(release.error) : undefined;
 
   return (
-    <div role="status" className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-amber-500/50 bg-amber-500/10 px-4 py-3">
-      <UndoIcon className="size-5 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden />
-      <div className="grid min-w-0 flex-1 gap-0.5 text-sm">
-        <p className="font-semibold">{t("stack.hold.title", { commit: shortCommit(heldCommit) })}</p>
-        <p className="text-muted-foreground">
-          {t("stack.hold.description", { date: stack.heldSince ? formatDateTime(stack.heldSince, i18n.resolvedLanguage) : "—" })}
+    <div role="status" className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-warn/45 bg-warn/[0.09] px-3.5 py-3">
+      <UndoIcon className="size-5 shrink-0 text-warn" aria-hidden />
+      <div className="grid min-w-0 flex-1 text-sm">
+        <p className="font-semibold">
+          {t("stack.hold.title", {
+            commit: shortCommit(heldCommit),
+            date: stack.heldSince ? formatDateTime(stack.heldSince, i18n.resolvedLanguage) : "—",
+          })}
         </p>
+        <p className="text-muted-foreground text-xs">{t("stack.hold.description")}</p>
         {error && (
           <ErrorText>
             {t("stack.hold.failed")} {t(error.key)} {error.detail}
@@ -339,6 +349,7 @@ function HoldBanner({ stack, heldCommit }: { stack: Stack; heldCommit: string })
       {stack.canDeploy && (
         <ConfirmAction
           variant="outline"
+          size="sm"
           title={t("stack.hold.confirmTitle", { name: stack.name })}
           description={t("stack.hold.confirmDescription")}
           confirmLabel={t("stack.hold.release")}

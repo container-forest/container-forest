@@ -35,9 +35,9 @@ import { rowClass, rowLinkClass } from "@/lib/row-link";
 import { cn } from "@/lib/utils";
 
 export const healthColor: Record<Health, string> = {
-  ok: "bg-emerald-500",
-  warn: "bg-amber-500",
-  bad: "bg-red-500",
+  ok: "bg-ok",
+  warn: "bg-warn",
+  bad: "bg-bad",
   idle: "bg-muted-foreground/40",
   unknown: "bg-muted-foreground/20",
 };
@@ -107,9 +107,9 @@ export function SummaryText({ summary }: { summary: EnvironmentSummary }) {
       className={cn(
         "text-xs",
         summary.kind === "offline" || (summary.kind === "problems" && summary.failing > 0)
-          ? "text-red-600 dark:text-red-400"
+          ? "text-bad"
           : summary.kind === "problems"
-            ? "text-amber-700 dark:text-amber-300"
+            ? "text-warn"
             : "text-muted-foreground",
       )}
     >
@@ -136,7 +136,7 @@ export function AttentionCard({ items }: { items: readonly AttentionItem[] }) {
         <CardTitle>{t("home.attention.title")}</CardTitle>
         {items.length > 0 && (
           <CardAction>
-            <span className="rounded-full bg-red-500/15 px-2 py-0.5 text-xs font-semibold text-red-700 dark:text-red-300">{items.length}</span>
+            <span className="rounded-full bg-bad/15 px-2 py-0.5 text-xs font-semibold text-bad">{items.length}</span>
           </CardAction>
         )}
       </CardHeader>

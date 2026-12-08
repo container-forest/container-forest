@@ -435,7 +435,7 @@ function SecretViewerDialog({
         <pre className="bg-muted max-h-[60vh] overflow-auto rounded-md p-3 font-mono text-sm whitespace-pre-wrap break-all">
           {parts.map((part, index) =>
             part.secret ? (
-              <span key={index} className="rounded bg-amber-500/15">
+              <span key={index} className="rounded bg-warn/15">
                 {shown ? part.text : mask(part.text)}
               </span>
             ) : (
@@ -574,8 +574,8 @@ function SecretEditorDialog({
                 <div
                   key={index}
                   className={cn(
-                    line.kind === "added" && "bg-emerald-500/15",
-                    line.kind === "removed" && "bg-red-500/15",
+                    line.kind === "added" && "bg-ok/15",
+                    line.kind === "removed" && "bg-bad/15",
                   )}
                 >
                   {line.kind === "added"
@@ -585,7 +585,7 @@ function SecretEditorDialog({
                       : "  "}
                   {line.parts.map((part, at) =>
                     part.secret ? (
-                      <span key={at} className="rounded bg-amber-500/15">
+                      <span key={at} className="rounded bg-warn/15">
                         {shown ? part.text : mask(part.text)}
                       </span>
                     ) : (
@@ -609,7 +609,7 @@ function SecretEditorDialog({
               </p>
             )}
             {plainValues.length > 0 && (
-              <div className="grid gap-2 rounded-md border border-amber-500/50 p-3 text-sm">
+              <div className="grid gap-2 rounded-md border border-warn/50 p-3 text-sm">
                 {review.becomingPlain.length > 0 && (
                   <p>
                     {t("secrets.editor.becomingPlain", {

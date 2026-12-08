@@ -44,10 +44,16 @@ export function HomeSearch({
   data,
   latest,
   isAdmin,
+  inline = false,
+  onPick,
 }: {
   data: readonly EnvironmentData[];
   latest: readonly PlacedDeployment[] | undefined;
   isAdmin: boolean;
+  /** In the Ctrl K dialog: focused at once, results under the field instead of over the page, no page-wide typing. */
+  inline?: boolean;
+  /** Called after a result is chosen, to close the dialog. */
+  onPick?: () => void;
 }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -60,9 +66,13 @@ export function HomeSearch({
   const groups = search(query, data, latest, (page) => t(`layout.nav.${page.key}`), isAdmin);
   const results = groups.flatMap((g) => g.results);
   const current = results[Math.min(active, results.length - 1)];
-  const showResults = open && query.trim() !== "";
+  const showResults = (inline || open) && query.trim() !== "";
 
   useEffect(() => {
+    if (inline) {
+      input.current?.focus();
+      return;
+    }
     const onKeyDown = (event: globalThis.KeyboardEvent) => {
       // A dialog or menu open over the page keeps its keys.
       if (event.defaultPrevented || isEditable(event.target) || document.querySelector("[role=dialog], [role=menu]")) {
@@ -78,7 +88,7 @@ export function HomeSearch({
     };
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
-  }, []);
+  }, [inline]);
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
@@ -91,6 +101,7 @@ export function HomeSearch({
     } else if (event.key === "Enter" && current && showResults) {
       event.preventDefault();
       void navigate(resultLink(current));
+      onPick?.();
     } else if (event.key === "Escape") {
       if (query === "") {
         input.current?.blur();
@@ -152,12 +163,18 @@ export function HomeSearch({
         )}
       </div>
 
+      {inline && query.trim() === "" && <p className="text-muted-foreground mt-3 px-1 text-sm">{t("jump.empty")}</p>}
       {showResults && (
         <div
           id={listId}
           role="listbox"
           aria-label={t("home.search.label")}
-          className="bg-popover text-popover-foreground absolute inset-x-0 top-full z-30 mt-2 max-h-[min(32rem,70vh)] overflow-y-auto rounded-xl border p-2 shadow-lg"
+          className={cn(
+            "max-h-[min(32rem,70vh)] overflow-y-auto",
+            inline
+              ? "mt-3 max-h-[min(28rem,60vh)]"
+              : "bg-popover text-popover-foreground absolute inset-x-0 top-full z-30 mt-2 rounded-xl border p-2 shadow-lg",
+          )}
         >
           {groups.length === 0 ? (
             <p className="text-muted-foreground px-3 py-2 text-sm">{t("home.search.none", { query: query.trim() })}</p>
@@ -174,6 +191,7 @@ export function HomeSearch({
                     result={result}
                     active={result === current}
                     onHover={() => setActive(results.indexOf(result))}
+                    onPick={onPick}
                   />
                 ))}
               </div>
@@ -185,7 +203,19 @@ export function HomeSearch({
   );
 }
 
-function ResultRow({ id, result, active, onHover }: { id: string; result: SearchResult; active: boolean; onHover: () => void }) {
+function ResultRow({
+  id,
+  result,
+  active,
+  onHover,
+  onPick,
+}: {
+  id: string;
+  result: SearchResult;
+  active: boolean;
+  onHover: () => void;
+  onPick?: () => void;
+}) {
   const { t } = useTranslation();
   const [name, match, details, icon] = (() => {
     switch (result.kind) {
@@ -217,6 +247,7 @@ function ResultRow({ id, result, active, onHover }: { id: string; result: Search
       aria-selected={active}
       tabIndex={-1}
       onMouseMove={onHover}
+      onClick={onPick}
       className={cn("flex items-center gap-3 rounded-lg px-3 py-2 text-sm", active && "bg-accent text-accent-foreground")}
     >
       <span className="flex size-4 shrink-0 items-center justify-center" aria-hidden>

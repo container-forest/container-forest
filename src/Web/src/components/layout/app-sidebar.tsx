@@ -16,6 +16,7 @@ import {
   PinIcon,
   BoxIcon,
   FileSearchIcon,
+  SearchIcon,
   FolderGitIcon,
   KeyIcon,
   LayersIcon,
@@ -54,6 +55,7 @@ import {
 } from "@/features/navigation/model";
 import { containersLink, environmentLink, keysLink, stackLink, stacksLink } from "@/features/navigation/paths";
 import { cn } from "@/lib/utils";
+import { openJumpDialog } from "@/components/search/jump-dialog";
 import { useHomeData } from "@/components/home/use-home-data";
 import { attentionOf, hasCrashed, isUnhealthy } from "@/features/home/model";
 
@@ -256,6 +258,27 @@ export function SidebarContent({ onNavigate = () => {}, rail = false }: { onNavi
         >
           {(props) => <Link to="/" onClick={onNavigate} {...props} />}
         </NavItem>
+        <button
+          type="button"
+          onClick={() => {
+            onNavigate();
+            openJumpDialog();
+          }}
+          aria-label={rail ? t("jump.button") : undefined}
+          title={rail ? `${t("jump.button")} (Ctrl K)` : undefined}
+          className={cn(
+            "text-muted-foreground hover:text-foreground hover:bg-sidebar-accent focus-visible:ring-ring/50 mt-1.5 flex items-center gap-2 rounded-lg border text-sm outline-none focus-visible:ring-3",
+            rail ? "size-10 justify-center" : "h-9 px-3",
+          )}
+        >
+          <SearchIcon className="size-4 shrink-0" />
+          {!rail && (
+            <>
+              <span className="flex-1 text-left">{t("jump.button")}</span>
+              <kbd className="bg-muted rounded px-1.5 font-mono text-[11px]">Ctrl K</kbd>
+            </>
+          )}
+        </button>
       </nav>
 
       {environments.length === 0 ? (

@@ -2405,6 +2405,12 @@ const uk: Translation = {
       AggregatorSigningKeyTokenSigned: "Підпис перевірки ключа ЦА для git-сервера",
     },
   },
+  jump: {
+    title: "Перейти до",
+    description: "Пошук стеків, контейнерів, середовищ і сторінок; Enter відкриває виділене.",
+    button: "Перейти до…",
+    empty: "Почніть вводити, щоб шукати стеки, контейнери, середовища й сторінки.",
+  },
   notifications: {
     title: "Сповіщення",
     summary: { channels: "Каналів Discord: {{count}}", rules: "Правил: {{count}}" },

@@ -2408,6 +2408,12 @@ const en = {
       AggregatorSigningKeyTokenSigned: "Git server key verification signed",
     },
   },
+  jump: {
+    title: "Jump to",
+    description: "Search stacks, containers, environments and pages; Enter opens the highlighted one.",
+    button: "Jump to…",
+    empty: "Type to search stacks, containers, environments and pages.",
+  },
   notifications: {
     title: "Notifications",
     summary: { channels: "Discord channels: {{count}}", rules: "Rules: {{count}}" },

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { ApiError } from "@/api/client";
 import type { components } from "@/api/schema.gen";
+import { type Health, containerHealth, hasCrashed, isUnhealthy } from "@/features/home/model";
 import type { MessageKey } from "@/i18n";
 
 // What the containers screen shows and allows, without React: filters, actions per state, error texts.
@@ -15,7 +16,8 @@ export type ContainerAction = "start" | "stop" | "restart" | "remove";
 export const ALL_STACKS = "all";
 export const NO_STACK = "none";
 
-export const stateFilters = ["all", "running", "stopped", "other"] as const;
+/** The chips over the list; "problems" are crashed or unhealthy containers (the home page's rules). */
+export const stateFilters = ["all", "problems", "running", "stopped", "other"] as const;
 export type StateFilter = (typeof stateFilters)[number];
 
 /** The screen's table filters in its URL, so a link shows the same view; the environment is in the path. */
@@ -34,7 +36,7 @@ export const legacyContainersSearchSchema = containersSearchSchema.extend({ envi
 export const DEFAULT_STOP_TIMEOUT = 10;
 export const MAX_STOP_TIMEOUT = 300;
 
-export function stateFilterOf(state: ContainerState): Exclude<StateFilter, "all"> {
+export function stateFilterOf(state: ContainerState): "running" | "stopped" | "other" {
   switch (state) {
     case "Running":
     case "Restarting":
@@ -55,7 +57,7 @@ export function filterContainers(containers: readonly Container[], search: Conta
 
   return containers
     .filter((c) => stack === ALL_STACKS || (stack === NO_STACK ? c.stackName === null : c.stackName === stack))
-    .filter((c) => state === "all" || stateFilterOf(c.state) === state)
+    .filter((c) => state === "all" || (state === "problems" ? hasCrashed(c) || isUnhealthy(c) : stateFilterOf(c.state) === state))
     .filter(
       (c) =>
         text === "" ||
@@ -73,21 +75,6 @@ export function compareContainers(a: Container, b: Container): number {
   }
 
   return (a.stackName ?? "").localeCompare(b.stackName ?? "") || a.name.localeCompare(b.name);
-}
-
-/** The stacks present in the list, for the stack filter, and whether any container is outside compose. */
-export function stackOptions(containers: readonly Container[]): { stacks: string[]; hasUnmanaged: boolean } {
-  const stacks = new Set<string>();
-  let hasUnmanaged = false;
-  for (const container of containers) {
-    if (container.stackName === null) {
-      hasUnmanaged = true;
-    } else {
-      stacks.add(container.stackName);
-    }
-  }
-
-  return { stacks: [...stacks].sort((a, b) => a.localeCompare(b)), hasUnmanaged };
 }
 
 /**
@@ -170,3 +157,41 @@ export function describeError(error: unknown): { key: MessageKey; detail?: strin
       return { key: "containers.errors.unexpected", detail: error.problem?.detail };
   }
 }
+
+/** Whether a container is under a state chip; for the chips' counts. */
+export function matchesStateFilter(container: Container, state: StateFilter): boolean {
+  return state === "all" || (state === "problems" ? hasCrashed(container) || isUnhealthy(container) : stateFilterOf(container.state) === state);
+}
+
+export interface ContainerGroup {
+  /** The compose project, or null for containers outside compose. */
+  stackName: string | null;
+  containers: Container[];
+  /** Crashed or unhealthy containers in the group. */
+  problems: number;
+  health: Health;
+}
+
+const groupRank: Record<Health, number> = { bad: 0, warn: 1, unknown: 2, ok: 3, idle: 4 };
+
+/** Containers by compose project: groups with problems first, then by name; containers outside compose last. */
+export function groupContainers(containers: readonly Container[]): ContainerGroup[] {
+  const byStack = new Map<string | null, Container[]>();
+  for (const container of containers) {
+    byStack.set(container.stackName, [...(byStack.get(container.stackName) ?? []), container]);
+  }
+
+  return [...byStack.entries()]
+    .map(([stackName, own]) => {
+      const healths = own.map(containerHealth);
+      const health = healths.reduce<Health>((worst, h) => (groupRank[h] < groupRank[worst] ? h : worst), "idle");
+      return { stackName, containers: own, problems: own.filter((c) => hasCrashed(c) || isUnhealthy(c)).length, health };
+    })
+    .sort(
+      (a, b) =>
+        Number(a.stackName === null) - Number(b.stackName === null) ||
+        Number(a.problems === 0) - Number(b.problems === 0) ||
+        (a.stackName ?? "").localeCompare(b.stackName ?? ""),
+    );
+}
+

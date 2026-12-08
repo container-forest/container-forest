@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { Fragment, type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useContainerActionMutation } from "@/api/containers";
 import { Loader2Icon, PlayIcon, RotateCwIcon, SquareIcon, Trash2Icon } from "@/components/icons";
@@ -18,9 +18,16 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { MessageKey } from "@/i18n";
+import { HealthDot } from "@/components/home/home-cards";
+import { ContainerBars, ExpandButton } from "@/components/stacks/stack-list-parts";
+import type { components } from "@/api/schema.gen";
+import { containerHealth } from "@/features/home/model";
+import { formatBytes, formatPercent } from "@/features/metrics/model";
 import {
   type Container,
   type ContainerAction,
+  type ContainerGroup,
+  groupContainers,
   DEFAULT_STOP_TIMEOUT,
   MAX_STOP_TIMEOUT,
   describeError,
@@ -43,6 +50,15 @@ interface Notice {
   detail?: string;
 }
 
+type CurrentContainer = components["schemas"]["CurrentContainerResponse"];
+
+/** Current CPU and memory by container name, and the host's size the bars are drawn against. */
+export interface ContainerUsage {
+  byName: ReadonlyMap<string, CurrentContainer>;
+  cpuCount: number;
+  memoryBytes: number;
+}
+
 interface PendingAction {
   container: Container;
   action: "stop" | "restart" | "remove";
@@ -58,6 +74,9 @@ export function ContainerTable({
   containers,
   showStack = true,
   from,
+  groupTitle,
+  openAll = false,
+  usage,
 }: {
   environmentId: string;
   containers: Container[];
@@ -65,11 +84,21 @@ export function ContainerTable({
   showStack?: boolean;
   /** The `from` of the container links (`originParam`), so the container's back link returns to this page. */
   from?: string;
+  /**
+   * Groups the rows by compose project under a header that folds (the containers screen): this renders a group's
+   * name. Groups with problems start open, healthy ones folded, unless `openAll` (a text filter is on).
+   */
+  groupTitle?: (group: ContainerGroup) => ReactNode;
+  openAll?: boolean;
+  /** CPU and memory columns, from the agent's latest sample; absent where metrics are off or unsupported. */
+  usage?: ContainerUsage;
 }) {
   const { t, i18n } = useTranslation();
   const action = useContainerActionMutation(environmentId);
   const [pending, setPending] = useState<PendingAction>();
   const [notice, setNotice] = useState<Notice>();
+  // Groups the user folded or opened; the rest follow their default.
+  const [toggled, setToggled] = useState<ReadonlyMap<string, boolean>>(new Map());
 
   const noticeText = ({ key, name, detail }: Notice) => {
     const text = t(key, { name });
@@ -86,6 +115,20 @@ export function ContainerTable({
       },
     );
   };
+
+  const row = (container: Container) => (
+    <ContainerRow
+      key={container.id}
+      container={container}
+      showStack={showStack && !groupTitle}
+      from={from}
+      busy={action.isPending && action.variables?.containerId === container.id}
+      locked={action.isPending}
+      language={i18n.resolvedLanguage}
+      usage={usage}
+      onAction={onAction}
+    />
+  );
 
   const onAction = (container: Container, kind: ContainerAction) => {
     if (needsConfirmation(kind)) {
@@ -109,8 +152,10 @@ export function ContainerTable({
         <TableHeader>
           <TableRow>
             <TableHead>{t("containers.columns.name")}</TableHead>
-            {showStack && <TableHead className="hidden md:table-cell">{t("containers.columns.stack")}</TableHead>}
+            {showStack && !groupTitle && <TableHead className="hidden md:table-cell">{t("containers.columns.stack")}</TableHead>}
             <TableHead>{t("containers.columns.state")}</TableHead>
+            {usage && <TableHead className="hidden md:table-cell">{t("containers.columns.cpu")}</TableHead>}
+            {usage && <TableHead className="hidden md:table-cell">{t("containers.columns.memory")}</TableHead>}
             <TableHead className="hidden lg:table-cell">{t("containers.columns.image")}</TableHead>
             <TableHead className="hidden xl:table-cell">{t("containers.columns.created")}</TableHead>
             <TableHead className="text-right">
@@ -119,18 +164,35 @@ export function ContainerTable({
           </TableRow>
         </TableHeader>
         <TableBody>
-          {containers.map((container) => (
-            <ContainerRow
-              key={container.id}
-              container={container}
-              showStack={showStack}
-              from={from}
-              busy={action.isPending && action.variables?.containerId === container.id}
-              locked={action.isPending}
-              language={i18n.resolvedLanguage}
-              onAction={onAction}
-            />
-          ))}
+          {groupTitle
+            ? groupContainers(containers).map((group) => {
+                const key = group.stackName ?? "";
+                const open = openAll || (toggled.get(key) ?? group.problems > 0);
+                return (
+                  <Fragment key={key}>
+                    <TableRow className="bg-muted/40 hover:bg-muted/40">
+                      <TableCell colSpan={8} className="py-1.5 whitespace-normal">
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+                          <ExpandButton
+                            open={open}
+                            name={group.stackName ?? t("containers.outsideStacks")}
+                            onToggle={() => setToggled(new Map(toggled).set(key, !open))}
+                          />
+                          <span className="font-semibold">{groupTitle(group)}</span>
+                          <ContainerBars containers={group.containers} />
+                          {group.problems > 0 && (
+                            <span className="text-xs font-medium text-red-600 dark:text-red-400">
+                              {t("containers.groupProblems", { count: group.problems })}
+                            </span>
+                          )}
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                    {open && group.containers.map((container) => row(container))}
+                  </Fragment>
+                );
+              })
+            : containers.map((container) => row(container))}
         </TableBody>
       </Table>
 
@@ -158,6 +220,7 @@ function ContainerRow({
   busy,
   locked,
   language,
+  usage,
   onAction,
 }: {
   container: Container;
@@ -166,6 +229,7 @@ function ContainerRow({
   busy: boolean;
   locked: boolean;
   language: string | undefined;
+  usage: ContainerUsage | undefined;
   onAction: (container: Container, action: ContainerAction) => void;
 }) {
   const { t } = useTranslation();
@@ -177,6 +241,7 @@ function ContainerRow({
       {/* Compose names can be long (project-service-index); they wrap at the hyphens instead of widening the table. */}
       <TableCell className="max-w-72 whitespace-normal">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 font-medium">
+          <HealthDot health={containerHealth(container)} />
           {/* Everyone who sees a container may read its log (Viewer and up). The name, not the id, keeps the link
               working after compose recreates the container. The link covers the whole row. */}
           <Link
@@ -210,6 +275,7 @@ function ContainerRow({
         </Badge>
         <div className="text-muted-foreground mt-1 hidden text-xs sm:block">{container.statusText}</div>
       </TableCell>
+      {usage && <UsageCells current={usage.byName.get(container.name)} usage={usage} />}
       <TableCell className="hidden max-w-52 truncate font-mono text-xs lg:table-cell" title={container.image}>
         {container.image}
       </TableCell>
@@ -243,6 +309,42 @@ function ContainerRow({
         )}
       </TableCell>
     </TableRow>
+  );
+}
+
+/** CPU (of one core, like docker stats) and memory, each with a bar against the host's size. */
+function UsageCells({ current, usage }: { current: CurrentContainer | undefined; usage: ContainerUsage }) {
+  if (current === undefined) {
+    return (
+      <>
+        <TableCell className="text-muted-foreground hidden md:table-cell">–</TableCell>
+        <TableCell className="text-muted-foreground hidden md:table-cell">–</TableCell>
+      </>
+    );
+  }
+
+  const cpu = Number(current.cpuCores);
+  const memory = Number(current.memoryBytes);
+  return (
+    <>
+      <TableCell className="hidden md:table-cell">
+        <Meter text={current.hasRates ? formatPercent(cpu) : "–"} ratio={current.hasRates && usage.cpuCount > 0 ? cpu / usage.cpuCount : 0} />
+      </TableCell>
+      <TableCell className="hidden md:table-cell">
+        <Meter text={formatBytes(memory)} ratio={usage.memoryBytes > 0 ? memory / usage.memoryBytes : 0} />
+      </TableCell>
+    </>
+  );
+}
+
+function Meter({ text, ratio }: { text: string; ratio: number }) {
+  return (
+    <span className="grid w-20 gap-1">
+      <span className="text-xs tabular-nums">{text}</span>
+      <span className="bg-muted h-1 overflow-hidden rounded-full" aria-hidden>
+        <span className="bg-primary block h-full rounded-full" style={{ width: `${Math.min(100, Math.max(2, ratio * 100))}%` }} />
+      </span>
+    </span>
   );
 }
 

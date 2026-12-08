@@ -1,5 +1,6 @@
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
+import { SettingRow, SettingsGroup } from "@/components/layout/setting-rows";
 import { useTranslation } from "react-i18next";
 import { aggregatorInfoQuery, environmentsQuery } from "@/api/queries";
 import { CopyButton } from "@/components/copy-button";
@@ -22,17 +23,14 @@ function AgentVersionSection({ environment }: { environment: Environment }) {
 
   const behind = info !== undefined && isAgentBehind(environment, info.version);
   return (
-    <section aria-labelledby="agent-version" className="grid gap-3 rounded-lg border p-4">
-      <div>
-        <h2 id="agent-version" className="font-heading text-lg font-semibold">
-          {t("environment.agentVersion.title")}
-        </h2>
-        <p className="text-muted-foreground mt-1 text-sm">
-          {info
-            ? t("environment.agentVersion.versions", { agent: environment.agentVersion, aggregator: info.version })
-            : t("environment.agentVersion.agentOnly", { agent: environment.agentVersion })}
-        </p>
-      </div>
+    <SettingRow
+      title={t("environment.agentVersion.title")}
+      description={
+        info
+          ? t("environment.agentVersion.versions", { agent: environment.agentVersion, aggregator: info.version })
+          : t("environment.agentVersion.agentOnly", { agent: environment.agentVersion })
+      }
+    >
       {behind ? (
         <div className="grid gap-2">
           <p className="text-sm text-amber-700 dark:text-amber-300">{t("environment.agentVersion.behind")}</p>
@@ -45,24 +43,25 @@ function AgentVersionSection({ environment }: { environment: Environment }) {
       ) : (
         info && <p className="text-sm">{t("environment.agentVersion.upToDate")}</p>
       )}
-    </section>
+    </SettingRow>
   );
 }
 
 /** The agent's version; enrolling, re-enrolling and revoking the agent; removing the environment (administrators only). */
 function EnvironmentAgentTab() {
+  const { t } = useTranslation();
   const { me, environmentId } = Route.useRouteContext();
   const environment = useSuspenseQuery(environmentsQuery).data.find((e) => e.id === environmentId);
-  if (environment === undefined) {
+  if (environment === undefined || (!environment.agentVersion && !environment.canAdminister && !me.isAdmin)) {
     return null;
   }
 
   return (
-    <div className="grid gap-6">
+    <SettingsGroup title={t("environment.agent")}>
       {/* A new key per environment drops a token shown for another one. */}
       <AgentVersionSection environment={environment} />
       {environment.canAdminister && <EnrollmentSection key={environment.id} environment={environment} />}
       {me.isAdmin && <RemoveEnvironmentSection environment={environment} />}
-    </div>
+    </SettingsGroup>
   );
 }

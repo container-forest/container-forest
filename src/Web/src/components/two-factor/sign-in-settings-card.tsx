@@ -5,8 +5,7 @@ import { signInSettingsQuery } from "@/api/queries";
 import { useUpdateSignInSettingsMutation } from "@/api/two-factor";
 import { ConfirmIdentityDialog } from "@/components/confirm-identity-dialog";
 import { ErrorText } from "@/components/form-messages";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Label } from "@/components/ui/label";
+import { SettingRow, SettingsGroup } from "@/components/layout/setting-rows";
 import { Switch } from "@/components/ui/switch";
 import { describeError } from "@/features/stacks/model";
 
@@ -44,62 +43,67 @@ export function SignInSettingsCard() {
   };
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{t("signInSettings.title")}</CardTitle>
-        <CardDescription>{t("signInSettings.description")}</CardDescription>
-      </CardHeader>
-      <CardContent className="grid gap-4">
-        <div className="grid gap-2">
-          <div className="flex items-center gap-3">
+    <>
+      <SettingsGroup title={t("signInSettings.title")} description={t("signInSettings.description")}>
+        <SettingRow
+          htmlFor="require-two-factor"
+          title={t("signInSettings.requireLabel")}
+          description={
+            settings.data.locked
+              ? t("signInSettings.locked", { name: "CF_SIGNIN__REQUIRETWOFACTORFORADMINISTRATORS" })
+              : t("signInSettings.requireHint")
+          }
+          control={
             <Switch
               id="require-two-factor"
               checked={shown.requireTwoFactorForAdministrators}
               disabled={settings.data.locked || update.isPending}
               onCheckedChange={(next) => change({ requireTwoFactorForAdministrators: next })}
             />
-            <Label htmlFor="require-two-factor">{t("signInSettings.requireLabel")}</Label>
-          </div>
-          <p className="text-muted-foreground text-sm">
-            {settings.data.locked ? t("signInSettings.locked", { name: "CF_SIGNIN__REQUIRETWOFACTORFORADMINISTRATORS" }) : t("signInSettings.requireHint")}
-          </p>
-        </div>
-        <div className="grid gap-2">
-          <div className="flex items-center gap-3">
+          }
+        />
+        <SettingRow
+          htmlFor="require-two-factor-all"
+          title={t("signInSettings.allUsersLabel")}
+          description={
+            settings.data.allUsersLocked
+              ? t("signInSettings.locked", { name: "CF_SIGNIN__REQUIRETWOFACTORFORALLUSERS" })
+              : t("signInSettings.allUsersHint")
+          }
+          control={
             <Switch
               id="require-two-factor-all"
               checked={shown.requireTwoFactorForAllUsers}
               disabled={settings.data.allUsersLocked || update.isPending}
               onCheckedChange={(next) => change({ requireTwoFactorForAllUsers: next })}
             />
-            <Label htmlFor="require-two-factor-all">{t("signInSettings.allUsersLabel")}</Label>
-          </div>
-          <p className="text-muted-foreground text-sm">
-            {settings.data.allUsersLocked ? t("signInSettings.locked", { name: "CF_SIGNIN__REQUIRETWOFACTORFORALLUSERS" }) : t("signInSettings.allUsersHint")}
-          </p>
-        </div>
-        <div className="grid gap-2">
-          <div className="flex items-center gap-3">
+          }
+        />
+        <SettingRow
+          htmlFor="require-two-factor-discord"
+          title={t("signInSettings.discordLabel")}
+          description={
+            settings.data.discordLocked
+              ? t("signInSettings.locked", { name: "CF_SIGNIN__REQUIRETWOFACTORAFTERDISCORD" })
+              : t("signInSettings.discordHint")
+          }
+          control={
             <Switch
               id="require-two-factor-discord"
               checked={shown.requireTwoFactorAfterDiscord}
               disabled={settings.data.discordLocked || update.isPending}
               onCheckedChange={(next) => change({ requireTwoFactorAfterDiscord: next })}
             />
-            <Label htmlFor="require-two-factor-discord">{t("signInSettings.discordLabel")}</Label>
-          </div>
-          <p className="text-muted-foreground text-sm">
-            {settings.data.discordLocked ? t("signInSettings.locked", { name: "CF_SIGNIN__REQUIRETWOFACTORAFTERDISCORD" }) : t("signInSettings.discordHint")}
-          </p>
-        </div>
-        <div aria-live="polite">
-          {error && (
-            <ErrorText>
-              {t("signInSettings.failed")} {t(error.key)} {error.detail}
-            </ErrorText>
-          )}
-        </div>
-      </CardContent>
+          }
+        />
+      </SettingsGroup>
+      <div aria-live="polite">
+        {error && (
+          <ErrorText>
+            {t("signInSettings.failed")} {t(error.key)} {error.detail}
+          </ErrorText>
+        )}
+      </div>
       <ConfirmIdentityDialog
         open={pending !== undefined}
         description={t("signInSettings.confirm")}
@@ -114,6 +118,6 @@ export function SignInSettingsCard() {
           }
         }}
       />
-    </Card>
+    </>
   );
 }

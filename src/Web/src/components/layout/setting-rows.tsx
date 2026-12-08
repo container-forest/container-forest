@@ -43,9 +43,9 @@ export function SettingRow({
           ) : (
             <p className="font-medium">{title}</p>
           )}
-          {description && <p className="text-muted-foreground text-sm">{description}</p>}
+          {description && <p className="text-muted-foreground text-sm [overflow-wrap:anywhere]">{description}</p>}
         </div>
-        {control && <div className="flex shrink-0 flex-wrap items-center gap-2">{control}</div>}
+        {control && <div className="flex max-w-full shrink-0 flex-wrap items-center gap-2">{control}</div>}
       </div>
       {children}
     </div>

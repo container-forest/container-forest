@@ -2,6 +2,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
+import { SettingRow, SettingsGroup } from "@/components/layout/setting-rows";
 import { useTranslation } from "react-i18next";
 import { useSetStackPolicyAllowancesMutation, useUpdateComposePolicyMutation } from "@/api/policy";
 import { AllowanceList } from "@/components/compose-policy/allowance-list";
@@ -11,7 +12,6 @@ import { Loader2Icon } from "@/components/icons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   type ComposePolicy,
@@ -39,14 +39,7 @@ export function ComposePolicySection({ environmentId }: { environmentId: string 
   const policy = useQuery(composePolicyQuery(environmentId));
 
   return (
-    <section aria-labelledby="compose-policy" className="grid gap-4 rounded-lg border p-4">
-      <div>
-        <h2 id="compose-policy" className="font-heading text-lg font-semibold">
-          {t("composePolicy.title")}
-        </h2>
-        <p className="text-muted-foreground mt-1 text-sm">{t("composePolicy.description")}</p>
-      </div>
-
+    <div className="grid gap-6">
       {policy.isPending ? (
         <p className="text-muted-foreground text-sm">{t("composePolicy.loading")}</p>
       ) : policy.isError ? (
@@ -59,7 +52,7 @@ export function ComposePolicySection({ environmentId }: { environmentId: string 
           <PolicyReport environmentId={environmentId} policy={policy.data} />
         </>
       )}
-    </section>
+    </div>
   );
 }
 
@@ -94,64 +87,70 @@ function PolicyEditor({ environmentId, policy }: { environmentId: string; policy
 
   return (
     <form className="grid gap-4" noValidate onSubmit={onSubmit}>
-      <div className="grid gap-2">
-        <Label htmlFor="policy-mode">{t("composePolicy.mode")}</Label>
-        <Controller
-          control={control}
-          name="mode"
-          render={({ field }) => (
-            <Select value={field.value} disabled={readOnly} onValueChange={(value) => value !== "" && field.onChange(value)}>
-              <SelectTrigger id="policy-mode" className="w-full sm:w-96">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {policyModes.map((value) => (
-                  <SelectItem key={value} value={value}>
-                    {t(`composePolicy.modes.${value}`)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+      <SettingsGroup title={t("composePolicy.title")} description={t("composePolicy.description")}>
+        <SettingRow
+          htmlFor="policy-mode"
+          title={t("composePolicy.mode")}
+          description={t(`composePolicy.modeHints.${mode}`)}
+          control={
+            <Controller
+              control={control}
+              name="mode"
+              render={({ field }) => (
+                <Select value={field.value} disabled={readOnly} onValueChange={(value) => value !== "" && field.onChange(value)}>
+                  <SelectTrigger id="policy-mode" className="max-w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {policyModes.map((value) => (
+                      <SelectItem key={value} value={value}>
+                        {t(`composePolicy.modes.${value}`)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+            />
+          }
+        />
+        <SettingRow
+          htmlFor="policy-data-root"
+          title={t("composePolicy.dataRoot")}
+          description={t("composePolicy.dataRootHint")}
+          control={
+            <Input
+              id="policy-data-root"
+              className="font-mono sm:w-56"
+              disabled={readOnly}
+              aria-invalid={errors.dataRoot ? true : undefined}
+              aria-describedby={errors.dataRoot ? "policy-data-root-error" : undefined}
+              {...register("dataRoot")}
+            />
+          }
+        >
+          {insideDataRoot.length > 0 && (
+            <p className="text-sm">{t("composePolicy.dataRootAboveProtected", { paths: insideDataRoot.join(", ") })}</p>
           )}
-        />
-        <p className="text-muted-foreground text-sm">{t(`composePolicy.modeHints.${mode}`)}</p>
-      </div>
-
-      <div className="grid gap-2">
-        <Label htmlFor="policy-data-root">{t("composePolicy.dataRoot")}</Label>
-        <Input
-          id="policy-data-root"
-          className="font-mono sm:w-96"
-          disabled={readOnly}
-          aria-invalid={errors.dataRoot ? true : undefined}
-          {...register("dataRoot")}
-        />
-        <p className="text-muted-foreground text-sm">{t("composePolicy.dataRootHint")}</p>
-        {insideDataRoot.length > 0 && (
-          <p className="text-sm">{t("composePolicy.dataRootAboveProtected", { paths: insideDataRoot.join(", ") })}</p>
-        )}
-        <FieldError id="policy-data-root-error" message={errors.dataRoot?.message} />
-      </div>
-
-      <div className="grid gap-2">
-        <Label htmlFor="policy-system-paths">{t("composePolicy.systemPaths")}</Label>
-        <textarea
-          id="policy-system-paths"
-          className={linesClass}
-          disabled={readOnly}
-          spellCheck={false}
-          aria-invalid={errors.systemReadOnlyPaths ? true : undefined}
-          {...register("systemReadOnlyPaths")}
-        />
-        <p className="text-muted-foreground text-sm">{t("composePolicy.systemPathsHint")}</p>
-        <FieldError id="policy-system-paths-error" message={errors.systemReadOnlyPaths?.message} />
-      </div>
-
-      <details className="text-sm">
-        <summary className="cursor-pointer font-medium">{t("composePolicy.protectedPaths")}</summary>
-        <p className="text-muted-foreground mt-2">{t("composePolicy.protectedPathsHint")}</p>
-        <p className="mt-2 font-mono text-xs break-words">{policy.protectedPaths.join("  ")}</p>
-      </details>
+          <FieldError id="policy-data-root-error" message={errors.dataRoot?.message} />
+        </SettingRow>
+        <SettingRow htmlFor="policy-system-paths" title={t("composePolicy.systemPaths")} description={t("composePolicy.systemPathsHint")}>
+          <textarea
+            id="policy-system-paths"
+            className={linesClass}
+            disabled={readOnly}
+            spellCheck={false}
+            aria-invalid={errors.systemReadOnlyPaths ? true : undefined}
+            aria-describedby={errors.systemReadOnlyPaths ? "policy-system-paths-error" : undefined}
+            {...register("systemReadOnlyPaths")}
+          />
+          <FieldError id="policy-system-paths-error" message={errors.systemReadOnlyPaths?.message} />
+        </SettingRow>
+        <details className="p-4 text-sm">
+          <summary className="cursor-pointer font-medium">{t("composePolicy.protectedPaths")}</summary>
+          <p className="text-muted-foreground mt-2">{t("composePolicy.protectedPathsHint")}</p>
+          <p className="mt-2 font-mono text-xs break-words">{policy.protectedPaths.join("  ")}</p>
+        </details>
+      </SettingsGroup>
 
       {readOnly ? (
         <p className="text-muted-foreground text-sm">{t("composePolicy.readOnly")}</p>
@@ -182,24 +181,22 @@ function EnvironmentAllowances({ environmentId, policy }: { environmentId: strin
   const error = update.error ? describeError(update.error) : undefined;
 
   return (
-    <div className="grid gap-3 border-t pt-4">
-      <div>
-        <h3 className="font-medium">{t("composePolicy.allowances")}</h3>
-        <p className="text-muted-foreground text-sm">{t("composePolicy.allowancesHint")}</p>
+    <SettingsGroup title={t("composePolicy.allowances")} description={t("composePolicy.allowancesHint")}>
+      <div className="grid gap-3 p-4">
+        <AllowanceList
+          allowances={policy.allowances}
+          protectedPaths={policy.protectedPaths}
+          canChange={policy.canChange}
+          pending={update.isPending}
+          onChange={(allowances) => update.mutate({ ...requestOf(policy), allowances })}
+        />
+        {error && (
+          <ErrorText>
+            {t("allowances.failed")} {t(error.key)} {error.detail}
+          </ErrorText>
+        )}
       </div>
-      <AllowanceList
-        allowances={policy.allowances}
-        protectedPaths={policy.protectedPaths}
-        canChange={policy.canChange}
-        pending={update.isPending}
-        onChange={(allowances) => update.mutate({ ...requestOf(policy), allowances })}
-      />
-      {error && (
-        <ErrorText>
-          {t("allowances.failed")} {t(error.key)} {error.detail}
-        </ErrorText>
-      )}
-    </div>
+    </SettingsGroup>
   );
 }
 
@@ -217,25 +214,23 @@ function PolicyReport({ environmentId, policy }: { environmentId: string; policy
   const report = useQuery(composePolicyReportQuery(environmentId));
 
   return (
-    <div className="grid gap-3 border-t pt-4">
-      <div>
-        <h3 className="font-medium">{t("composePolicy.report.title")}</h3>
-        <p className="text-muted-foreground text-sm">{t("composePolicy.report.description")}</p>
+    <SettingsGroup title={t("composePolicy.report.title")} description={t("composePolicy.report.description")}>
+      <div className="grid gap-3 p-4">
+        {report.isPending ? (
+          <p className="text-muted-foreground text-sm">{t("composePolicy.report.loading")}</p>
+        ) : report.isError ? (
+          <ErrorText>{t("composePolicy.report.loadFailed")}</ErrorText>
+        ) : report.data.length === 0 ? (
+          <p className="text-muted-foreground text-sm">{t("composePolicy.report.empty")}</p>
+        ) : (
+          <ul className="grid gap-4">
+            {sortReport(report.data).map((row) => (
+              <ReportRow key={row.stackId} environmentId={environmentId} policy={policy} row={row} />
+            ))}
+          </ul>
+        )}
       </div>
-      {report.isPending ? (
-        <p className="text-muted-foreground text-sm">{t("composePolicy.report.loading")}</p>
-      ) : report.isError ? (
-        <ErrorText>{t("composePolicy.report.loadFailed")}</ErrorText>
-      ) : report.data.length === 0 ? (
-        <p className="text-muted-foreground text-sm">{t("composePolicy.report.empty")}</p>
-      ) : (
-        <ul className="grid gap-4">
-          {sortReport(report.data).map((row) => (
-            <ReportRow key={row.stackId} environmentId={environmentId} policy={policy} row={row} />
-          ))}
-        </ul>
-      )}
-    </div>
+    </SettingsGroup>
   );
 }
 

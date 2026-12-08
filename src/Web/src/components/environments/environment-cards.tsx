@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
+import { SettingRow, SettingsGroup } from "@/components/layout/setting-rows";
 import { useTranslation } from "react-i18next";
 import {
   useDeleteRegistryCredentialMutation,
@@ -20,7 +21,6 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import {
   type Environment,
   type RegistryCredentialForm,
@@ -91,57 +91,55 @@ export function EnrollmentSection({ environment }: { environment: Environment })
   const replaces = issued !== undefined || tokenState === "active" || environment.isEnrolled;
 
   return (
-    <section aria-labelledby="enrollment" className="grid gap-4 rounded-lg border p-4">
-      <div>
-        <h2 id="enrollment" className="font-heading text-lg font-semibold">
-          {t("environment.enrollment.title")}
-        </h2>
-        <p className="text-muted-foreground mt-1 text-sm">
-          {environment.isEnrolled ? t("environment.enrollment.enrolledHint") : t("environment.enrollment.hint")}
+    <SettingRow
+      title={t("environment.enrollment.title")}
+      description={environment.isEnrolled ? t("environment.enrollment.enrolledHint") : t("environment.enrollment.hint")}
+      control={
+        <>
+          {replaces ? (
+            <ConfirmAction
+              title={t("environment.enrollment.replaceTitle")}
+              description={t("environment.enrollment.replaceDescription")}
+              confirmLabel={t("environment.enrollment.issue")}
+              disabled={issue.isPending}
+              onConfirm={issueToken}
+            >
+              {issue.isPending ? <Loader2Icon data-icon="inline-start" className="animate-spin" /> : <KeyIcon data-icon="inline-start" />}
+              {t("environment.enrollment.issue")}
+            </ConfirmAction>
+          ) : (
+            <Button variant="outline" disabled={issue.isPending} onClick={issueToken}>
+              {issue.isPending ? <Loader2Icon data-icon="inline-start" className="animate-spin" /> : <KeyIcon data-icon="inline-start" />}
+              {t("environment.enrollment.issue")}
+            </Button>
+          )}
+          {environment.isEnrolled && (
+            <ConfirmAction
+              title={t("environment.revoke.title", { name: environment.name })}
+              description={t("environment.revoke.description")}
+              confirmLabel={t("environment.revoke.confirm")}
+              disabled={revoke.isPending}
+              onConfirm={() => revoke.mutate()}
+            >
+              {revoke.isPending ? (
+                <Loader2Icon data-icon="inline-start" className="animate-spin" />
+              ) : (
+                <UnlinkIcon data-icon="inline-start" />
+              )}
+              {t("environment.revoke.button")}
+            </ConfirmAction>
+          )}
+        </>
+      }
+    >
+      {tokenState !== "none" && environment.enrollmentTokenExpiresAt && !issued && (
+        <p className="mt-1 text-sm">
+          {t(`environment.enrollment.waiting.${tokenState}`, {
+            time: formatDateTime(environment.enrollmentTokenExpiresAt, i18n.resolvedLanguage),
+          })}
         </p>
-        {tokenState !== "none" && environment.enrollmentTokenExpiresAt && !issued && (
-          <p className="mt-1 text-sm">
-            {t(`environment.enrollment.waiting.${tokenState}`, {
-              time: formatDateTime(environment.enrollmentTokenExpiresAt, i18n.resolvedLanguage),
-            })}
-          </p>
-        )}
-      </div>
-
-      <div className="flex flex-wrap gap-2">
-        {replaces ? (
-          <ConfirmAction
-            title={t("environment.enrollment.replaceTitle")}
-            description={t("environment.enrollment.replaceDescription")}
-            confirmLabel={t("environment.enrollment.issue")}
-            disabled={issue.isPending}
-            onConfirm={issueToken}
-          >
-            {issue.isPending ? <Loader2Icon data-icon="inline-start" className="animate-spin" /> : <KeyIcon data-icon="inline-start" />}
-            {t("environment.enrollment.issue")}
-          </ConfirmAction>
-        ) : (
-          <Button variant="outline" disabled={issue.isPending} onClick={issueToken}>
-            {issue.isPending ? <Loader2Icon data-icon="inline-start" className="animate-spin" /> : <KeyIcon data-icon="inline-start" />}
-            {t("environment.enrollment.issue")}
-          </Button>
-        )}
-
-        {environment.isEnrolled && (
-          <ConfirmAction
-            title={t("environment.revoke.title", { name: environment.name })}
-            description={t("environment.revoke.description")}
-            confirmLabel={t("environment.revoke.confirm")}
-            disabled={revoke.isPending}
-            onConfirm={() => revoke.mutate()}
-          >
-            {revoke.isPending ? <Loader2Icon data-icon="inline-start" className="animate-spin" /> : <UnlinkIcon data-icon="inline-start" />}
-            {t("environment.revoke.button")}
-          </ConfirmAction>
-        )}
-      </div>
-
-      <div aria-live="polite">
+      )}
+      <div aria-live="polite" className="empty:-mt-3">
         {issueError && (
           <ErrorText>
             {t("environment.enrollment.failed")} {t(issueError.key)} {issueError.detail}
@@ -152,11 +150,15 @@ export function EnrollmentSection({ environment }: { environment: Environment })
             {t("environment.revoke.failed")} {t(revokeError.key)} {revokeError.detail}
           </ErrorText>
         )}
-        {revoke.isSuccess && <p role="status" className="text-sm">{t("environment.revoke.done")}</p>}
+        {revoke.isSuccess && (
+          <p role="status" className="text-sm">
+            {t("environment.revoke.done")}
+          </p>
+        )}
       </div>
 
       {issued && <EnrollmentInstructions environmentName={environment.name} token={issued.token} expiresAt={issued.expiresAt} />}
-    </section>
+    </SettingRow>
   );
 }
 
@@ -183,16 +185,10 @@ export function RemoveEnvironmentSection({ environment }: { environment: Environ
     });
 
   return (
-    <section aria-labelledby="environment-remove" className="grid gap-3 rounded-lg border p-4">
-      <div>
-        <h2 id="environment-remove" className="font-heading text-lg font-semibold">
-          {t("environment.remove.title")}
-        </h2>
-        <p className="text-muted-foreground mt-1 text-sm">
-          {stackCount > 0 ? t("environment.remove.inUse", { count: stackCount }) : t("environment.remove.description")}
-        </p>
-      </div>
-      <div>
+    <SettingRow
+      title={t("environment.remove.title")}
+      description={stackCount > 0 ? t("environment.remove.inUse", { count: stackCount }) : t("environment.remove.description")}
+      control={
         <ConfirmAction
           variant="destructive"
           title={t("environment.remove.confirmTitle", { name: environment.name })}
@@ -204,15 +200,16 @@ export function RemoveEnvironmentSection({ environment }: { environment: Environ
           {remove.isPending ? <Loader2Icon data-icon="inline-start" className="animate-spin" /> : <Trash2Icon data-icon="inline-start" />}
           {t("environment.remove.button")}
         </ConfirmAction>
-      </div>
-      <div aria-live="polite">
+      }
+    >
+      <div aria-live="polite" className="empty:-mt-3">
         {removeError && (
           <ErrorText>
             {t("environment.remove.failed")} {t(removeError.key)} {removeError.detail}
           </ErrorText>
         )}
       </div>
-    </section>
+    </SettingRow>
   );
 }
 
@@ -247,62 +244,49 @@ export function RegistryCredentialsSection({ environmentId }: { environmentId: s
   const list = credentials.data ?? [];
 
   return (
-    <section aria-labelledby="registry" className="grid gap-4 rounded-lg border p-4">
-      <div>
-        <h2 id="registry" className="font-heading text-lg font-semibold">
-          {t("environments.registry.title")}
-        </h2>
-        <p className="text-muted-foreground mt-1 text-sm">{t("environments.registry.description")}</p>
-      </div>
-
-      {credentials.isPending ? (
-        <p className="text-muted-foreground flex items-center gap-2 text-sm">
-          <Loader2Icon className="animate-spin" />
-          {t("environments.registry.loading")}
-        </p>
-      ) : loadError ? (
-        <ErrorText>
-          {t("environments.registry.loadFailed")} {t(loadError.key)} {loadError.detail}
-        </ErrorText>
-      ) : list.length === 0 ? (
-        <p className="text-muted-foreground text-sm">{t("environments.registry.empty")}</p>
-      ) : (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>{t("environments.registry.server")}</TableHead>
-              <TableHead>{t("environments.registry.username")}</TableHead>
-              <TableHead>{t("environments.registry.updated")}</TableHead>
-              <TableHead className="text-right">{t("environments.columns.actions")}</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {list.map((credential) => (
-              <TableRow key={credential.id}>
-                <TableCell className="font-mono text-xs">{credential.server}</TableCell>
-                <TableCell>{credential.username}</TableCell>
-                <TableCell className="text-sm whitespace-nowrap">{formatDateTime(credential.updatedAt, i18n.resolvedLanguage)}</TableCell>
-                <TableCell className="text-right">
-                  <ConfirmAction
-                    variant="ghost"
-                    size="icon"
-                    title={t("environments.registry.deleteTitle", { server: credential.server })}
-                    description={t("environments.registry.deleteDescription")}
-                    confirmLabel={t("environments.registry.delete")}
-                    disabled={remove.isPending}
-                    onConfirm={() => remove.mutate(credential.id)}
-                  >
-                    <Trash2Icon />
-                    <span className="sr-only">
-                      {t("environments.registry.delete")}: {credential.server}
-                    </span>
-                  </ConfirmAction>
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      )}
+    <div className="grid gap-4">
+      <SettingsGroup title={t("environments.registry.title")} description={t("environments.registry.description")}>
+        {credentials.isPending ? (
+          <p className="text-muted-foreground flex items-center gap-2 p-4 text-sm">
+            <Loader2Icon className="animate-spin" />
+            {t("environments.registry.loading")}
+          </p>
+        ) : loadError ? (
+          <ErrorText>
+            {t("environments.registry.loadFailed")} {t(loadError.key)} {loadError.detail}
+          </ErrorText>
+        ) : list.length === 0 ? (
+          <p className="text-muted-foreground p-4 text-sm">{t("environments.registry.empty")}</p>
+        ) : (
+          list.map((credential) => (
+            <SettingRow
+              key={credential.id}
+              title={<span className="font-mono break-all">{credential.server}</span>}
+              description={
+                <>
+                  {credential.username} · {t("environments.registry.updated")} {formatDateTime(credential.updatedAt, i18n.resolvedLanguage)}
+                </>
+              }
+              control={
+                <ConfirmAction
+                  variant="ghost"
+                  size="icon"
+                  title={t("environments.registry.deleteTitle", { server: credential.server })}
+                  description={t("environments.registry.deleteDescription")}
+                  confirmLabel={t("environments.registry.delete")}
+                  disabled={remove.isPending}
+                  onConfirm={() => remove.mutate(credential.id)}
+                >
+                  <Trash2Icon />
+                  <span className="sr-only">
+                    {t("environments.registry.delete")}: {credential.server}
+                  </span>
+                </ConfirmAction>
+              }
+            />
+          ))
+        )}
+      </SettingsGroup>
       {removeError && (
         <ErrorText>
           {t("environments.registry.deleteFailed")} {t(removeError.key)} {removeError.detail}
@@ -358,8 +342,12 @@ export function RegistryCredentialsSection({ environmentId }: { environmentId: s
             {t("environments.registry.saveFailed")} {t(saveError.key)} {saveError.detail}
           </ErrorText>
         )}
-        {saved && <p role="status" className="text-sm">{t("environments.registry.saved", { server: saved })}</p>}
+        {saved && (
+          <p role="status" className="text-sm">
+            {t("environments.registry.saved", { server: saved })}
+          </p>
+        )}
       </div>
-    </section>
+    </div>
   );
 }

@@ -8,9 +8,8 @@ import { CopyButton } from "@/components/copy-button";
 import { ErrorText } from "@/components/form-messages";
 import { Loader2Icon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { SettingRow, SettingsGroup } from "@/components/layout/setting-rows";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { describeError } from "@/features/stacks/model";
 import { formatDateTime } from "@/lib/format";
@@ -33,21 +32,14 @@ export function ImageUpdatesAdminCard() {
   const minutes = interval ?? String(settings.data?.pollingIntervalMinutes ?? 5);
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{t("images.admin.title")}</CardTitle>
-        <CardDescription>{t("images.admin.description")}</CardDescription>
-      </CardHeader>
-      <CardContent className="grid gap-4">
-        <div className="grid gap-2">
-          <h3 className="text-sm font-medium">{t("images.admin.key")}</h3>
-          {active ? (
-            <>
-              <code className="font-mono text-xs break-all">{active.publicKey}</code>
-              <p className="text-muted-foreground text-xs">
-                {active.fingerprint} · {formatDateTime(active.createdAt, i18n.resolvedLanguage)}
-              </p>
-              <div className="flex flex-wrap gap-2">
+    <div className="grid gap-3">
+      <SettingsGroup title={t("images.admin.title")} description={t("images.admin.description")}>
+        <SettingRow
+          title={t("images.admin.key")}
+          description={!active && t("images.admin.noKey")}
+          control={
+            active && (
+              <>
                 <CopyButton text={active.publicKey} label={t("images.admin.copyKey")} />
                 <ConfirmAction
                   title={t("images.admin.rotateTitle")}
@@ -58,10 +50,17 @@ export function ImageUpdatesAdminCard() {
                 >
                   {t("images.admin.rotate")}
                 </ConfirmAction>
-              </div>
+              </>
+            )
+          }
+        >
+          {active && (
+            <>
+              <code className="font-mono text-xs break-all">{active.publicKey}</code>
+              <p className="text-muted-foreground text-xs">
+                {active.fingerprint} · {formatDateTime(active.createdAt, i18n.resolvedLanguage)}
+              </p>
             </>
-          ) : (
-            <p className="text-muted-foreground text-sm">{t("images.admin.noKey")}</p>
           )}
           {retired.length > 0 && (
             <details className="text-sm">
@@ -75,11 +74,11 @@ export function ImageUpdatesAdminCard() {
               </ul>
             </details>
           )}
-        </div>
+        </SettingRow>
 
         {settings.data && (
           <form
-            className="grid gap-3 border-t pt-4"
+            className="divide-y"
             noValidate
             onSubmit={(event) => {
               event.preventDefault();
@@ -89,49 +88,58 @@ export function ImageUpdatesAdminCard() {
               );
             }}
           >
-            <div className="flex items-center gap-3">
-              <Switch
-                id="image-polling"
-                checked={update.isPending && update.variables ? update.variables.pollingEnabled : settings.data.pollingEnabled}
-                disabled={update.isPending || settings.data.pollingEnabledLocked}
-                onCheckedChange={(enabled) =>
-                  update.mutate({ pollingEnabled: enabled, pollingIntervalMinutes: settings.data.pollingIntervalMinutes })
-                }
-              />
-              <Label htmlFor="image-polling">{t("images.admin.polling")}</Label>
-            </div>
-            <div className="flex flex-wrap items-end gap-2">
-              <div className="grid w-40 gap-1.5">
-                <Label htmlFor="image-polling-interval">{t("images.admin.interval")}</Label>
-                <Input
-                  id="image-polling-interval"
-                  type="number"
-                  min={1}
-                  max={1440}
-                  value={minutes}
-                  disabled={settings.data.pollingIntervalLocked}
-                  onChange={(event) => setInterval(event.target.value)}
+            <SettingRow
+              htmlFor="image-polling"
+              title={t("images.admin.polling")}
+              description={settings.data.pollingEnabledLocked && t("images.admin.locked")}
+              control={
+                <Switch
+                  id="image-polling"
+                  checked={update.isPending && update.variables ? update.variables.pollingEnabled : settings.data.pollingEnabled}
+                  disabled={update.isPending || settings.data.pollingEnabledLocked}
+                  onCheckedChange={(enabled) =>
+                    update.mutate({ pollingEnabled: enabled, pollingIntervalMinutes: settings.data.pollingIntervalMinutes })
+                  }
                 />
-              </div>
-              <Button type="submit" variant="outline" disabled={update.isPending || settings.data.pollingIntervalLocked || interval === undefined}>
-                {update.isPending && <Loader2Icon data-icon="inline-start" className="animate-spin" />}
-                {t("images.admin.save")}
-              </Button>
-            </div>
-            {(settings.data.pollingEnabledLocked || settings.data.pollingIntervalLocked) && (
-              <p className="text-muted-foreground text-sm">{t("images.admin.locked")}</p>
-            )}
+              }
+            />
+            <SettingRow
+              htmlFor="image-polling-interval"
+              title={t("images.admin.interval")}
+              description={settings.data.pollingIntervalLocked && t("images.admin.locked")}
+              control={
+                <>
+                  <Input
+                    id="image-polling-interval"
+                    className="w-24"
+                    type="number"
+                    min={1}
+                    max={1440}
+                    value={minutes}
+                    disabled={settings.data.pollingIntervalLocked}
+                    onChange={(event) => setInterval(event.target.value)}
+                  />
+                  <Button
+                    type="submit"
+                    variant="outline"
+                    disabled={update.isPending || settings.data.pollingIntervalLocked || interval === undefined}
+                  >
+                    {update.isPending && <Loader2Icon data-icon="inline-start" className="animate-spin" />}
+                    {t("images.admin.save")}
+                  </Button>
+                </>
+              }
+            />
           </form>
         )}
-
-        <div aria-live="polite">
-          {described && (
-            <ErrorText>
-              {t(described.key)} {described.detail}
-            </ErrorText>
-          )}
-        </div>
-      </CardContent>
-    </Card>
+      </SettingsGroup>
+      <div aria-live="polite">
+        {described && (
+          <ErrorText>
+            {t(described.key)} {described.detail}
+          </ErrorText>
+        )}
+      </div>
+    </div>
   );
 }

@@ -117,6 +117,9 @@ public interface IDeploymentRepository : IRepository<Deployment, DeploymentId>
     /// <summary>True when a deployment of the stack deployed the commit successfully: only such a commit is rolled back to.</summary>
     Task<bool> HasSucceededAsync(StackId stackId, CommitSha commit, CancellationToken cancellationToken);
 
+    /// <summary>The stack's deployment with this <see cref="Deployment.Number"/>, with its log.</summary>
+    Task<Deployment?> FindByNumberAsync(StackId stackId, int number, CancellationToken cancellationToken);
+
     /// <summary>Newest first, without logs.</summary>
     Task<IReadOnlyList<DeploymentSummary>> ListByStackAsync(StackId stackId, int limit, CancellationToken cancellationToken);
 }
@@ -133,7 +136,8 @@ public sealed record DeploymentSummary(
     string? Error,
     CommitEndorsement Endorsement = CommitEndorsement.NotChecked,
     string? SignerName = null,
-    bool Unchanged = false);
+    bool Unchanged = false,
+    int Number = 0);
 
 /// <summary>Configuration section "Deployments" (env: CF_DEPLOYMENTS__...).</summary>
 public sealed class DeploymentOptions

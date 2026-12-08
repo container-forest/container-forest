@@ -28,6 +28,7 @@ internal sealed class DatabaseMigrator(IServiceScopeFactory scopeFactory, ILogge
         }
 
         await db.Database.MigrateAsync(cancellationToken);
+        await EnvironmentSlugs.FillMissingAsync(db, cancellationToken);
 
         // WAL lets readers work while a write is in progress; the setting is stored in the database file.
         await db.Database.ExecuteSqlRawAsync("PRAGMA journal_mode=WAL;", cancellationToken);

@@ -30,6 +30,7 @@ internal sealed class DeploymentConfiguration : IEntityTypeConfiguration<Deploym
         builder.Property(d => d.SigningKeyFingerprint).HasMaxLength(SigningKeyConfiguration.FingerprintLength);
 
         builder.HasIndex(d => new { d.StackId, d.QueuedAt });
+        builder.HasIndex(d => new { d.StackId, d.Number }).IsUnique();
 
         // Removing a stack takes its history with it (StackService.RemoveAsync); deployments never outlive their stack otherwise.
         builder.HasOne<Stack>().WithMany().HasForeignKey(d => d.StackId).OnDelete(DeleteBehavior.Cascade);

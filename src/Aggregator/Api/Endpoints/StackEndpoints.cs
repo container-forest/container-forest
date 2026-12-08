@@ -200,9 +200,16 @@ internal static class StackEndpoints
                 (await service.ListAsync(StackId.From(id), ct))
                     .Select(d => new DeploymentResponse(
                         d.Id.Value, d.Status, d.Trigger, d.PullPolicy, d.Commit?.Value, d.QueuedAt, d.StartedAt, d.FinishedAt, d.Error,
-                        d.Endorsement, d.SignerName, d.Unchanged))
+                        d.Endorsement, d.SignerName, d.Unchanged, d.Number))
                     .ToList())
             .WithName("ListDeployments");
+
+        api.MapGet(
+                "/stacks/{id:guid}/deployments/{number:int}",
+                async (Guid id, int number, DeploymentService service, CancellationToken ct) =>
+                    ToDetails(await service.GetByNumberAsync(StackId.From(id), number, ct)))
+            .WithName("GetDeploymentByNumber")
+            .ProducesProblem(StatusCodes.Status404NotFound);
 
         api.MapPost(
                 "/stacks/{id:guid}/deployments",
@@ -317,5 +324,6 @@ internal static class StackEndpoints
         d.Log.Select(l => new DeploymentLogLineResponse(l.At, l.Level, l.Text)).ToList(),
         new EndorsementResponse(d.Endorsement, d.EndorsementProblem, d.SignerName, d.SigningKeyFingerprint, d.ApprovedCommit?.Value,
             d.ImageUpdateId?.Value, d.SecretEditId?.Value, d.ReencryptionId?.Value),
-        d.Unchanged);
+        d.Unchanged,
+        d.Number);
 }

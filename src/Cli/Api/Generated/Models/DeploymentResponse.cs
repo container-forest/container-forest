@@ -36,6 +36,8 @@ namespace ContainerForest.Cli.Api.Generated.Models
         public DateTimeOffset? FinishedAt { get; set; }
         /// <summary>The id property</summary>
         public Guid? Id { get; set; }
+        /// <summary>The number property</summary>
+        public int? Number { get; set; }
         /// <summary>The pullPolicy property</summary>
         public global::ContainerForest.Cli.Api.Generated.Models.ImagePullPolicy? PullPolicy { get; set; }
         /// <summary>The queuedAt property</summary>
@@ -62,6 +64,7 @@ namespace ContainerForest.Cli.Api.Generated.Models
         public DeploymentResponse()
         {
             AdditionalData = new Dictionary<string, object>();
+            Number = 0;
             Unchanged = false;
         }
         /// <summary>
@@ -87,6 +90,7 @@ namespace ContainerForest.Cli.Api.Generated.Models
                 { "error", n => { Error = n.GetStringValue(); } },
                 { "finishedAt", n => { FinishedAt = n.GetDateTimeOffsetValue(); } },
                 { "id", n => { Id = n.GetGuidValue(); } },
+                { "number", n => { Number = n.GetIntValue(); } },
                 { "pullPolicy", n => { PullPolicy = n.GetEnumValue<global::ContainerForest.Cli.Api.Generated.Models.ImagePullPolicy>(); } },
                 { "queuedAt", n => { QueuedAt = n.GetDateTimeOffsetValue(); } },
                 { "signedBy", n => { SignedBy = n.GetStringValue(); } },
@@ -108,6 +112,7 @@ namespace ContainerForest.Cli.Api.Generated.Models
             writer.WriteStringValue("error", Error);
             writer.WriteDateTimeOffsetValue("finishedAt", FinishedAt);
             writer.WriteGuidValue("id", Id);
+            writer.WriteIntValue("number", Number);
             writer.WriteEnumValue<global::ContainerForest.Cli.Api.Generated.Models.ImagePullPolicy>("pullPolicy", PullPolicy);
             writer.WriteDateTimeOffsetValue("queuedAt", QueuedAt);
             writer.WriteStringValue("signedBy", SignedBy);

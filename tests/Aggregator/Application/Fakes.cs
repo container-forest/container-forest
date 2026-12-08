@@ -236,6 +236,9 @@ internal sealed class InMemoryDeployments : InMemoryRepository<Deployment, Deplo
     public Task<bool> HasSucceededAsync(StackId stackId, CommitSha commit, CancellationToken cancellationToken) =>
         Task.FromResult(Items.Any(d => d.StackId == stackId && d.Commit == commit && d.Status == DeploymentStatus.Succeeded));
 
+    public Task<Deployment?> FindByNumberAsync(StackId stackId, int number, CancellationToken cancellationToken) =>
+        Task.FromResult(Items.FirstOrDefault(d => d.StackId == stackId && d.Number == number));
+
     public Task<IReadOnlyList<DeploymentSummary>> ListByStackAsync(StackId stackId, int limit, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<DeploymentSummary>>(Items
             .Where(d => d.StackId == stackId)

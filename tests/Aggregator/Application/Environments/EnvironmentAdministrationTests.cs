@@ -47,6 +47,25 @@ public class EnvironmentAdministrationTests
     }
 
     [Fact]
+    public async Task Slug_is_made_unique_and_a_former_one_can_be_taken_over()
+    {
+        var first = await service.CreateAsync("Prod", isPrivate: false, Ct);
+        var second = await service.CreateAsync("prod!", isPrivate: false, Ct);
+        var listed = await service.ListVisibleAsync(Ct);
+        Assert.Equal(["prod", "prod-2"], listed.OrderBy(e => e.Slug).Select(e => e.Slug));
+
+        await Assert.ThrowsAsync<DomainConflictException>(() => service.UpdateAsync(second.Id, "prod!", "prod", isPrivate: false, Ct));
+
+        var moved = await service.UpdateAsync(first.Id, "Prod", "main", isPrivate: false, Ct);
+        Assert.Equal("main", moved.Slug);
+        Assert.Equal(["prod"], moved.FormerSlugs);
+
+        var taken = await service.UpdateAsync(second.Id, "prod!", "prod", isPrivate: false, Ct);
+        Assert.Equal("prod", taken.Slug);
+        Assert.Empty((await service.ListVisibleAsync(Ct)).Single(e => e.Id == first.Id).FormerSlugs);
+    }
+
+    [Fact]
     public async Task Name_of_another_environment_is_a_conflict_but_a_new_case_is_not()
     {
         await service.CreateAsync("prod", isPrivate: false, Ct);

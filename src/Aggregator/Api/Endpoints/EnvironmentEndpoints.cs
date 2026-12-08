@@ -236,7 +236,7 @@ internal static class EnvironmentEndpoints
     {
         group.MapPost("/", async (CreateEnvironmentRequest request, EnvironmentService environments, CancellationToken ct) =>
             {
-                var created = await environments.CreateAsync(request.Name, request.IsPrivate, ct);
+                var created = await environments.CreateAsync(request.Name, request.Slug, request.IsPrivate, ct);
                 return TypedResults.Created(
                     $"/api/environments/{created.Id}",
                     new EnvironmentCreatedResponse(created.Id.Value, created.Name, created.EnrollmentToken.Token, created.EnrollmentToken.ExpiresAt));
@@ -246,7 +246,7 @@ internal static class EnvironmentEndpoints
             .ProducesProblem(StatusCodes.Status409Conflict);
 
         group.MapPut("/{id:guid}", async (Guid id, UpdateEnvironmentRequest request, EnvironmentService environments, CancellationToken ct) =>
-                ToResponse(await environments.UpdateAsync(EnvironmentId.From(id), request.Name, request.IsPrivate, ct)))
+                ToResponse(await environments.UpdateAsync(EnvironmentId.From(id), request.Name, request.Slug, request.IsPrivate, ct)))
             .WithName("UpdateEnvironment")
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound)
@@ -358,7 +358,7 @@ internal static class EnvironmentEndpoints
         new(v.Id.Value, v.UserId.Value, v.UserName, v.StackId?.Value, v.StackName, v.Role, v.GrantedAt);
 
     private static EnvironmentResponse ToResponse(EnvironmentSummary e) => new(
-        e.Id.Value, e.Name, e.IsPrivate, e.IsEnrolled, e.IsOnline, e.AgentHostname, e.AgentVersion, e.LastSeenAt, e.Role, e.EnrollmentTokenExpiresAt, e.CanAdminister);
+        e.Id.Value, e.Name, e.Slug, e.FormerSlugs, e.IsPrivate, e.IsEnrolled, e.IsOnline, e.AgentHostname, e.AgentVersion, e.LastSeenAt, e.Role, e.EnrollmentTokenExpiresAt, e.CanAdminister);
 
     private static RegistryCredentialResponse ToResponse(RegistryCredentialSummary c) =>
         new(c.Id.Value, c.Server, c.Username, c.CreatedAt, c.UpdatedAt);

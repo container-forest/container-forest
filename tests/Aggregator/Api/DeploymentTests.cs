@@ -179,6 +179,31 @@ public class DeploymentTests
     }
 
     [Fact]
+    public async Task Deployments_are_numbered_within_their_stack_and_found_by_number()
+    {
+        await using var app = new AggregatorApp();
+        await using var agent = await app.EnrollAndConnectAsync();
+        app.Git.Snapshot = Snapshot(("compose.yaml", "services:\n  web:\n    image: nginx:1.27\n"));
+        var stack = await CreateStackAsync(app, agent, "compose.yaml");
+
+        var numbers = new List<int>();
+        for (var i = 0; i < 2; i++)
+        {
+            var queued = await QueueAsync(app, stack.Id);
+            numbers.Add(queued.Number);
+            var command = await agent.ReceiveAsync();
+            await agent.SendAsync(new AgentMessage { Result = new CommandResult { RequestId = command.RequestId } });
+            await WaitUntilFinishedAsync(app, queued.Id);
+        }
+
+        Assert.Equal([1, 2], numbers);
+        var client = app.CreateClient();
+        var second = await client.GetFromJsonAsync<DeploymentView>($"/api/stacks/{stack.Id}/deployments/2", AggregatorApp.Json, Ct);
+        Assert.Equal(2, second!.Number);
+        await HttpAssert.StatusAsync(HttpStatusCode.NotFound, client.GetAsync($"/api/stacks/{stack.Id}/deployments/3", Ct));
+    }
+
+    [Fact]
     public async Task Second_deployment_of_a_running_stack_is_a_conflict()
     {
         await using var app = new AggregatorApp();
@@ -399,7 +424,7 @@ public class DeploymentTests
 
     private sealed record StackView(Guid Id, string Name, string? DeployedCommit, string? HeldCommit = null, DateTimeOffset? HeldSince = null);
 
-    private sealed record DeploymentView(Guid Id, string Status, string? Commit, string? Error, LogLineView[] Log, string? Trigger = null);
+    private sealed record DeploymentView(Guid Id, string Status, string? Commit, string? Error, LogLineView[] Log, string? Trigger = null, int Number = 0);
 
     private sealed record LogLineView(string Level, string Text);
 }

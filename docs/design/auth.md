@@ -28,7 +28,7 @@ The flow, what it covers and the requirement for administrators are in ADR-0019.
 - **Replay:** the last accepted step is the token `[ContainerForest]/LastTotpStep` in `AspNetUserTokens`; it is deleted when two-factor is turned off.
 - **How a session signed in:** `SignInMethods` (`pwd`, `mfa`, `passkey`, `Discord`) in the `ClaimTypes.AuthenticationMethod` claim; `SecurityStampValidatorOptions.OnRefreshingPrincipal` copies it, since the validator rebuilds the principal on every request. `TwoFactorManagement.RequiresSetupAsync` decides by it, for whom `SignInSettings.RequiresTwoFactorOf` says: everyone with `RequireTwoFactorForAllUsers`, administrators with `RequireTwoFactorForAdministrators`.
 - **Discord as a password:** with `SignIn:RequireTwoFactorAfterDiscord`, `DiscordSignIn` starts the `cf_2fa` step for an account with the app and sends the browser to `/login?step=code`.
-- **State in `MeResponse`:** `twoFactorEnabled` (the confirmation dialog asks for the code), `twoFactorSetupRequired` (the panel's `_authed` layout sends the user to `/account`).
+- **State in `MeResponse`:** `twoFactorEnabled` (the confirmation dialog asks for the code), `twoFactorSetupRequired` (the panel's `_authed` layout sends the user to `/me`).
 - **Stamps:** setting up, turning on and turning off change the security stamp; the user's other sessions end and the current one is signed in again (`RefreshSignInAsync`).
 - **Tests:** `tests/Aggregator/Api/TwoFactorTests.cs` with a movable clock (one code per 30-second step), `tests/Aggregator/Infrastructure/Accounts/TotpAuthenticatorTests.cs` (the RFC 6238 vectors).
 

@@ -42,4 +42,4 @@ Webhooks, the CI deploy hook and rehydrate are in the deployment history, and sc
 
 - **API:** `AuditService` (an administrator without token restrictions), `AuditFilter` filters, pages of 1–200 entries, newest first.
 - **Retention:** `AuditRetention` deletes entries older than `Audit:RetentionDays` (365 by default, 0 keeps them forever) at start and once a day.
-- **Panel:** `/audit` (*Administration* → *Audit log*). Filters are in search params (`category`, `outcome`, `user`, `environment`, `q`, `from`/`to` as local days, `to` inclusive; `page`); search reaches the aggregator only on Enter; pages use `keepPreviousData`.
+- **Panel:** `/audit` (*Administration* → *Audit log*; its *Open terminals* tab is `/audit/terminals`). Filters are in search params (`category`, `outcome`, `user`, `environment`, `q`, `from`/`to` as local days, `to` inclusive; `page`); search reaches the aggregator only on Enter; pages use `keepPreviousData`.

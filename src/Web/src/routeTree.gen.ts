@@ -14,25 +14,34 @@ import { Route as LoginRouteImport } from './routes/login'
 import { Route as AuthedIndexRouteImport } from './routes/_authed/index'
 import { Route as AuthedAccountRouteImport } from './routes/_authed/account'
 import { Route as AuthedAppearanceRouteImport } from './routes/_authed/appearance'
-import { Route as AuthedAuditRouteImport } from './routes/_authed/audit'
+import { Route as AuthedAuditRouteRouteImport } from './routes/_authed/audit/route'
 import { Route as AuthedBackupRouteImport } from './routes/_authed/backup'
 import { Route as AuthedContainersRouteImport } from './routes/_authed/containers'
 import { Route as AuthedDiscordRouteImport } from './routes/_authed/discord'
 import { Route as AuthedGitConnectionsRouteImport } from './routes/_authed/git-connections'
 import { Route as AuthedKeysRouteImport } from './routes/_authed/keys'
+import { Route as AuthedMeRouteRouteImport } from './routes/_authed/me/route'
 import { Route as AuthedNotificationsRouteRouteImport } from './routes/_authed/notifications/route'
-import { Route as AuthedRepositoriesRouteImport } from './routes/_authed/repositories'
+import { Route as AuthedRepositoriesRouteRouteImport } from './routes/_authed/repositories/route'
 import { Route as AuthedTerminalsRouteImport } from './routes/_authed/terminals'
 import { Route as AuthedTokensRouteImport } from './routes/_authed/tokens'
 import { Route as AuthedAdminSettingsRouteRouteImport } from './routes/_authed/admin/settings/route'
+import { Route as AuthedAuditIndexRouteImport } from './routes/_authed/audit/index'
+import { Route as AuthedAuditTerminalsRouteImport } from './routes/_authed/audit/terminals'
 import { Route as AuthedCliAuthorizeRouteImport } from './routes/_authed/cli/authorize'
 import { Route as AuthedCliDeviceRouteImport } from './routes/_authed/cli/device'
 import { Route as AuthedDeploymentsDeploymentIdRouteImport } from './routes/_authed/deployments/$deploymentId'
 import { Route as AuthedEnvEnvRouteRouteImport } from './routes/_authed/env/$env/route'
 import { Route as AuthedEnvironmentsIndexRouteImport } from './routes/_authed/environments/index'
 import { Route as AuthedEnvironmentsEnvironmentIdRouteImport } from './routes/_authed/environments/$environmentId'
+import { Route as AuthedMeIndexRouteImport } from './routes/_authed/me/index'
+import { Route as AuthedMeAppearanceRouteImport } from './routes/_authed/me/appearance'
+import { Route as AuthedMeDiscordRouteImport } from './routes/_authed/me/discord'
+import { Route as AuthedMeTokensRouteImport } from './routes/_authed/me/tokens'
 import { Route as AuthedNotificationsIndexRouteImport } from './routes/_authed/notifications/index'
 import { Route as AuthedNotificationsHistoryRouteImport } from './routes/_authed/notifications/history'
+import { Route as AuthedRepositoriesIndexRouteImport } from './routes/_authed/repositories/index'
+import { Route as AuthedRepositoriesConnectionsRouteImport } from './routes/_authed/repositories/connections'
 import { Route as AuthedStacksIndexRouteImport } from './routes/_authed/stacks/index'
 import { Route as AuthedUsersIndexRouteImport } from './routes/_authed/users/index'
 import { Route as AuthedUsersUserIdRouteRouteImport } from './routes/_authed/users/$userId/route'
@@ -94,7 +103,7 @@ const AuthedAppearanceRoute = AuthedAppearanceRouteImport.update({
   path: '/appearance',
   getParentRoute: () => AuthedRoute,
 } as any)
-const AuthedAuditRoute = AuthedAuditRouteImport.update({
+const AuthedAuditRouteRoute = AuthedAuditRouteRouteImport.update({
   id: '/audit',
   path: '/audit',
   getParentRoute: () => AuthedRoute,
@@ -124,13 +133,18 @@ const AuthedKeysRoute = AuthedKeysRouteImport.update({
   path: '/keys',
   getParentRoute: () => AuthedRoute,
 } as any)
+const AuthedMeRouteRoute = AuthedMeRouteRouteImport.update({
+  id: '/me',
+  path: '/me',
+  getParentRoute: () => AuthedRoute,
+} as any)
 const AuthedNotificationsRouteRoute =
   AuthedNotificationsRouteRouteImport.update({
     id: '/notifications',
     path: '/notifications',
     getParentRoute: () => AuthedRoute,
   } as any)
-const AuthedRepositoriesRoute = AuthedRepositoriesRouteImport.update({
+const AuthedRepositoriesRouteRoute = AuthedRepositoriesRouteRouteImport.update({
   id: '/repositories',
   path: '/repositories',
   getParentRoute: () => AuthedRoute,
@@ -151,6 +165,16 @@ const AuthedAdminSettingsRouteRoute =
     path: '/admin/settings',
     getParentRoute: () => AuthedRoute,
   } as any)
+const AuthedAuditIndexRoute = AuthedAuditIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AuthedAuditRouteRoute,
+} as any)
+const AuthedAuditTerminalsRoute = AuthedAuditTerminalsRouteImport.update({
+  id: '/terminals',
+  path: '/terminals',
+  getParentRoute: () => AuthedAuditRouteRoute,
+} as any)
 const AuthedCliAuthorizeRoute = AuthedCliAuthorizeRouteImport.update({
   id: '/cli/authorize',
   path: '/cli/authorize',
@@ -183,6 +207,26 @@ const AuthedEnvironmentsEnvironmentIdRoute =
     path: '/environments/$environmentId',
     getParentRoute: () => AuthedRoute,
   } as any)
+const AuthedMeIndexRoute = AuthedMeIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AuthedMeRouteRoute,
+} as any)
+const AuthedMeAppearanceRoute = AuthedMeAppearanceRouteImport.update({
+  id: '/appearance',
+  path: '/appearance',
+  getParentRoute: () => AuthedMeRouteRoute,
+} as any)
+const AuthedMeDiscordRoute = AuthedMeDiscordRouteImport.update({
+  id: '/discord',
+  path: '/discord',
+  getParentRoute: () => AuthedMeRouteRoute,
+} as any)
+const AuthedMeTokensRoute = AuthedMeTokensRouteImport.update({
+  id: '/tokens',
+  path: '/tokens',
+  getParentRoute: () => AuthedMeRouteRoute,
+} as any)
 const AuthedNotificationsIndexRoute =
   AuthedNotificationsIndexRouteImport.update({
     id: '/',
@@ -194,6 +238,17 @@ const AuthedNotificationsHistoryRoute =
     id: '/history',
     path: '/history',
     getParentRoute: () => AuthedNotificationsRouteRoute,
+  } as any)
+const AuthedRepositoriesIndexRoute = AuthedRepositoriesIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AuthedRepositoriesRouteRoute,
+} as any)
+const AuthedRepositoriesConnectionsRoute =
+  AuthedRepositoriesConnectionsRouteImport.update({
+    id: '/connections',
+    path: '/connections',
+    getParentRoute: () => AuthedRepositoriesRouteRoute,
   } as any)
 const AuthedStacksIndexRoute = AuthedStacksIndexRouteImport.update({
   id: '/stacks/',
@@ -406,28 +461,37 @@ const AuthedEnvEnvStacksStackDeploymentsNumberRoute =
 export interface FileRoutesByFullPath {
   '/': typeof AuthedIndexRoute
   '/login': typeof LoginRoute
+  '/audit': typeof AuthedAuditRouteRouteWithChildren
+  '/me': typeof AuthedMeRouteRouteWithChildren
   '/notifications': typeof AuthedNotificationsRouteRouteWithChildren
+  '/repositories': typeof AuthedRepositoriesRouteRouteWithChildren
   '/account': typeof AuthedAccountRoute
   '/appearance': typeof AuthedAppearanceRoute
-  '/audit': typeof AuthedAuditRoute
   '/backup': typeof AuthedBackupRoute
   '/containers': typeof AuthedContainersRoute
   '/discord': typeof AuthedDiscordRoute
   '/git-connections': typeof AuthedGitConnectionsRoute
   '/keys': typeof AuthedKeysRoute
-  '/repositories': typeof AuthedRepositoriesRoute
   '/terminals': typeof AuthedTerminalsRoute
   '/tokens': typeof AuthedTokensRoute
   '/admin/settings': typeof AuthedAdminSettingsRouteRouteWithChildren
   '/env/$env': typeof AuthedEnvEnvRouteRouteWithChildren
   '/users/$userId': typeof AuthedUsersUserIdRouteRouteWithChildren
+  '/audit/terminals': typeof AuthedAuditTerminalsRoute
   '/cli/authorize': typeof AuthedCliAuthorizeRoute
   '/cli/device': typeof AuthedCliDeviceRoute
   '/deployments/$deploymentId': typeof AuthedDeploymentsDeploymentIdRoute
   '/environments/$environmentId': typeof AuthedEnvironmentsEnvironmentIdRoute
+  '/me/appearance': typeof AuthedMeAppearanceRoute
+  '/me/discord': typeof AuthedMeDiscordRoute
+  '/me/tokens': typeof AuthedMeTokensRoute
   '/notifications/history': typeof AuthedNotificationsHistoryRoute
+  '/repositories/connections': typeof AuthedRepositoriesConnectionsRoute
+  '/audit/': typeof AuthedAuditIndexRoute
   '/environments/': typeof AuthedEnvironmentsIndexRoute
+  '/me/': typeof AuthedMeIndexRoute
   '/notifications/': typeof AuthedNotificationsIndexRoute
+  '/repositories/': typeof AuthedRepositoriesIndexRoute
   '/stacks/': typeof AuthedStacksIndexRoute
   '/users/': typeof AuthedUsersIndexRoute
   '/admin/settings/backup': typeof AuthedAdminSettingsBackupRoute
@@ -468,23 +532,29 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/account': typeof AuthedAccountRoute
   '/appearance': typeof AuthedAppearanceRoute
-  '/audit': typeof AuthedAuditRoute
   '/backup': typeof AuthedBackupRoute
   '/containers': typeof AuthedContainersRoute
   '/discord': typeof AuthedDiscordRoute
   '/git-connections': typeof AuthedGitConnectionsRoute
   '/keys': typeof AuthedKeysRoute
-  '/repositories': typeof AuthedRepositoriesRoute
   '/terminals': typeof AuthedTerminalsRoute
   '/tokens': typeof AuthedTokensRoute
   '/': typeof AuthedIndexRoute
+  '/audit/terminals': typeof AuthedAuditTerminalsRoute
   '/cli/authorize': typeof AuthedCliAuthorizeRoute
   '/cli/device': typeof AuthedCliDeviceRoute
   '/deployments/$deploymentId': typeof AuthedDeploymentsDeploymentIdRoute
   '/environments/$environmentId': typeof AuthedEnvironmentsEnvironmentIdRoute
+  '/me/appearance': typeof AuthedMeAppearanceRoute
+  '/me/discord': typeof AuthedMeDiscordRoute
+  '/me/tokens': typeof AuthedMeTokensRoute
   '/notifications/history': typeof AuthedNotificationsHistoryRoute
+  '/repositories/connections': typeof AuthedRepositoriesConnectionsRoute
+  '/audit': typeof AuthedAuditIndexRoute
   '/environments': typeof AuthedEnvironmentsIndexRoute
+  '/me': typeof AuthedMeIndexRoute
   '/notifications': typeof AuthedNotificationsIndexRoute
+  '/repositories': typeof AuthedRepositoriesIndexRoute
   '/stacks': typeof AuthedStacksIndexRoute
   '/users': typeof AuthedUsersIndexRoute
   '/admin/settings/backup': typeof AuthedAdminSettingsBackupRoute
@@ -524,29 +594,38 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_authed': typeof AuthedRouteWithChildren
   '/login': typeof LoginRoute
+  '/_authed/audit': typeof AuthedAuditRouteRouteWithChildren
+  '/_authed/me': typeof AuthedMeRouteRouteWithChildren
   '/_authed/notifications': typeof AuthedNotificationsRouteRouteWithChildren
+  '/_authed/repositories': typeof AuthedRepositoriesRouteRouteWithChildren
   '/_authed/account': typeof AuthedAccountRoute
   '/_authed/appearance': typeof AuthedAppearanceRoute
-  '/_authed/audit': typeof AuthedAuditRoute
   '/_authed/backup': typeof AuthedBackupRoute
   '/_authed/containers': typeof AuthedContainersRoute
   '/_authed/discord': typeof AuthedDiscordRoute
   '/_authed/git-connections': typeof AuthedGitConnectionsRoute
   '/_authed/keys': typeof AuthedKeysRoute
-  '/_authed/repositories': typeof AuthedRepositoriesRoute
   '/_authed/terminals': typeof AuthedTerminalsRoute
   '/_authed/tokens': typeof AuthedTokensRoute
   '/_authed/': typeof AuthedIndexRoute
   '/_authed/admin/settings': typeof AuthedAdminSettingsRouteRouteWithChildren
   '/_authed/env/$env': typeof AuthedEnvEnvRouteRouteWithChildren
   '/_authed/users/$userId': typeof AuthedUsersUserIdRouteRouteWithChildren
+  '/_authed/audit/terminals': typeof AuthedAuditTerminalsRoute
   '/_authed/cli/authorize': typeof AuthedCliAuthorizeRoute
   '/_authed/cli/device': typeof AuthedCliDeviceRoute
   '/_authed/deployments/$deploymentId': typeof AuthedDeploymentsDeploymentIdRoute
   '/_authed/environments/$environmentId': typeof AuthedEnvironmentsEnvironmentIdRoute
+  '/_authed/me/appearance': typeof AuthedMeAppearanceRoute
+  '/_authed/me/discord': typeof AuthedMeDiscordRoute
+  '/_authed/me/tokens': typeof AuthedMeTokensRoute
   '/_authed/notifications/history': typeof AuthedNotificationsHistoryRoute
+  '/_authed/repositories/connections': typeof AuthedRepositoriesConnectionsRoute
+  '/_authed/audit/': typeof AuthedAuditIndexRoute
   '/_authed/environments/': typeof AuthedEnvironmentsIndexRoute
+  '/_authed/me/': typeof AuthedMeIndexRoute
   '/_authed/notifications/': typeof AuthedNotificationsIndexRoute
+  '/_authed/repositories/': typeof AuthedRepositoriesIndexRoute
   '/_authed/stacks/': typeof AuthedStacksIndexRoute
   '/_authed/users/': typeof AuthedUsersIndexRoute
   '/_authed/admin/settings/backup': typeof AuthedAdminSettingsBackupRoute
@@ -588,28 +667,37 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/login'
+    | '/audit'
+    | '/me'
     | '/notifications'
+    | '/repositories'
     | '/account'
     | '/appearance'
-    | '/audit'
     | '/backup'
     | '/containers'
     | '/discord'
     | '/git-connections'
     | '/keys'
-    | '/repositories'
     | '/terminals'
     | '/tokens'
     | '/admin/settings'
     | '/env/$env'
     | '/users/$userId'
+    | '/audit/terminals'
     | '/cli/authorize'
     | '/cli/device'
     | '/deployments/$deploymentId'
     | '/environments/$environmentId'
+    | '/me/appearance'
+    | '/me/discord'
+    | '/me/tokens'
     | '/notifications/history'
+    | '/repositories/connections'
+    | '/audit/'
     | '/environments/'
+    | '/me/'
     | '/notifications/'
+    | '/repositories/'
     | '/stacks/'
     | '/users/'
     | '/admin/settings/backup'
@@ -650,23 +738,29 @@ export interface FileRouteTypes {
     | '/login'
     | '/account'
     | '/appearance'
-    | '/audit'
     | '/backup'
     | '/containers'
     | '/discord'
     | '/git-connections'
     | '/keys'
-    | '/repositories'
     | '/terminals'
     | '/tokens'
     | '/'
+    | '/audit/terminals'
     | '/cli/authorize'
     | '/cli/device'
     | '/deployments/$deploymentId'
     | '/environments/$environmentId'
+    | '/me/appearance'
+    | '/me/discord'
+    | '/me/tokens'
     | '/notifications/history'
+    | '/repositories/connections'
+    | '/audit'
     | '/environments'
+    | '/me'
     | '/notifications'
+    | '/repositories'
     | '/stacks'
     | '/users'
     | '/admin/settings/backup'
@@ -705,29 +799,38 @@ export interface FileRouteTypes {
     | '__root__'
     | '/_authed'
     | '/login'
+    | '/_authed/audit'
+    | '/_authed/me'
     | '/_authed/notifications'
+    | '/_authed/repositories'
     | '/_authed/account'
     | '/_authed/appearance'
-    | '/_authed/audit'
     | '/_authed/backup'
     | '/_authed/containers'
     | '/_authed/discord'
     | '/_authed/git-connections'
     | '/_authed/keys'
-    | '/_authed/repositories'
     | '/_authed/terminals'
     | '/_authed/tokens'
     | '/_authed/'
     | '/_authed/admin/settings'
     | '/_authed/env/$env'
     | '/_authed/users/$userId'
+    | '/_authed/audit/terminals'
     | '/_authed/cli/authorize'
     | '/_authed/cli/device'
     | '/_authed/deployments/$deploymentId'
     | '/_authed/environments/$environmentId'
+    | '/_authed/me/appearance'
+    | '/_authed/me/discord'
+    | '/_authed/me/tokens'
     | '/_authed/notifications/history'
+    | '/_authed/repositories/connections'
+    | '/_authed/audit/'
     | '/_authed/environments/'
+    | '/_authed/me/'
     | '/_authed/notifications/'
+    | '/_authed/repositories/'
     | '/_authed/stacks/'
     | '/_authed/users/'
     | '/_authed/admin/settings/backup'
@@ -811,7 +914,7 @@ declare module '@tanstack/react-router' {
       id: '/_authed/audit'
       path: '/audit'
       fullPath: '/audit'
-      preLoaderRoute: typeof AuthedAuditRouteImport
+      preLoaderRoute: typeof AuthedAuditRouteRouteImport
       parentRoute: typeof AuthedRoute
     }
     '/_authed/backup': {
@@ -849,6 +952,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedKeysRouteImport
       parentRoute: typeof AuthedRoute
     }
+    '/_authed/me': {
+      id: '/_authed/me'
+      path: '/me'
+      fullPath: '/me'
+      preLoaderRoute: typeof AuthedMeRouteRouteImport
+      parentRoute: typeof AuthedRoute
+    }
     '/_authed/notifications': {
       id: '/_authed/notifications'
       path: '/notifications'
@@ -860,7 +970,7 @@ declare module '@tanstack/react-router' {
       id: '/_authed/repositories'
       path: '/repositories'
       fullPath: '/repositories'
-      preLoaderRoute: typeof AuthedRepositoriesRouteImport
+      preLoaderRoute: typeof AuthedRepositoriesRouteRouteImport
       parentRoute: typeof AuthedRoute
     }
     '/_authed/terminals': {
@@ -883,6 +993,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/admin/settings'
       preLoaderRoute: typeof AuthedAdminSettingsRouteRouteImport
       parentRoute: typeof AuthedRoute
+    }
+    '/_authed/audit/': {
+      id: '/_authed/audit/'
+      path: '/'
+      fullPath: '/audit/'
+      preLoaderRoute: typeof AuthedAuditIndexRouteImport
+      parentRoute: typeof AuthedAuditRouteRoute
+    }
+    '/_authed/audit/terminals': {
+      id: '/_authed/audit/terminals'
+      path: '/terminals'
+      fullPath: '/audit/terminals'
+      preLoaderRoute: typeof AuthedAuditTerminalsRouteImport
+      parentRoute: typeof AuthedAuditRouteRoute
     }
     '/_authed/cli/authorize': {
       id: '/_authed/cli/authorize'
@@ -926,6 +1050,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedEnvironmentsEnvironmentIdRouteImport
       parentRoute: typeof AuthedRoute
     }
+    '/_authed/me/': {
+      id: '/_authed/me/'
+      path: '/'
+      fullPath: '/me/'
+      preLoaderRoute: typeof AuthedMeIndexRouteImport
+      parentRoute: typeof AuthedMeRouteRoute
+    }
+    '/_authed/me/appearance': {
+      id: '/_authed/me/appearance'
+      path: '/appearance'
+      fullPath: '/me/appearance'
+      preLoaderRoute: typeof AuthedMeAppearanceRouteImport
+      parentRoute: typeof AuthedMeRouteRoute
+    }
+    '/_authed/me/discord': {
+      id: '/_authed/me/discord'
+      path: '/discord'
+      fullPath: '/me/discord'
+      preLoaderRoute: typeof AuthedMeDiscordRouteImport
+      parentRoute: typeof AuthedMeRouteRoute
+    }
+    '/_authed/me/tokens': {
+      id: '/_authed/me/tokens'
+      path: '/tokens'
+      fullPath: '/me/tokens'
+      preLoaderRoute: typeof AuthedMeTokensRouteImport
+      parentRoute: typeof AuthedMeRouteRoute
+    }
     '/_authed/notifications/': {
       id: '/_authed/notifications/'
       path: '/'
@@ -939,6 +1091,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/notifications/history'
       preLoaderRoute: typeof AuthedNotificationsHistoryRouteImport
       parentRoute: typeof AuthedNotificationsRouteRoute
+    }
+    '/_authed/repositories/': {
+      id: '/_authed/repositories/'
+      path: '/'
+      fullPath: '/repositories/'
+      preLoaderRoute: typeof AuthedRepositoriesIndexRouteImport
+      parentRoute: typeof AuthedRepositoriesRouteRoute
+    }
+    '/_authed/repositories/connections': {
+      id: '/_authed/repositories/connections'
+      path: '/connections'
+      fullPath: '/repositories/connections'
+      preLoaderRoute: typeof AuthedRepositoriesConnectionsRouteImport
+      parentRoute: typeof AuthedRepositoriesRouteRoute
     }
     '/_authed/stacks/': {
       id: '/_authed/stacks/'
@@ -1195,6 +1361,37 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface AuthedAuditRouteRouteChildren {
+  AuthedAuditTerminalsRoute: typeof AuthedAuditTerminalsRoute
+  AuthedAuditIndexRoute: typeof AuthedAuditIndexRoute
+}
+
+const AuthedAuditRouteRouteChildren: AuthedAuditRouteRouteChildren = {
+  AuthedAuditTerminalsRoute: AuthedAuditTerminalsRoute,
+  AuthedAuditIndexRoute: AuthedAuditIndexRoute,
+}
+
+const AuthedAuditRouteRouteWithChildren =
+  AuthedAuditRouteRoute._addFileChildren(AuthedAuditRouteRouteChildren)
+
+interface AuthedMeRouteRouteChildren {
+  AuthedMeAppearanceRoute: typeof AuthedMeAppearanceRoute
+  AuthedMeDiscordRoute: typeof AuthedMeDiscordRoute
+  AuthedMeTokensRoute: typeof AuthedMeTokensRoute
+  AuthedMeIndexRoute: typeof AuthedMeIndexRoute
+}
+
+const AuthedMeRouteRouteChildren: AuthedMeRouteRouteChildren = {
+  AuthedMeAppearanceRoute: AuthedMeAppearanceRoute,
+  AuthedMeDiscordRoute: AuthedMeDiscordRoute,
+  AuthedMeTokensRoute: AuthedMeTokensRoute,
+  AuthedMeIndexRoute: AuthedMeIndexRoute,
+}
+
+const AuthedMeRouteRouteWithChildren = AuthedMeRouteRoute._addFileChildren(
+  AuthedMeRouteRouteChildren,
+)
+
 interface AuthedNotificationsRouteRouteChildren {
   AuthedNotificationsHistoryRoute: typeof AuthedNotificationsHistoryRoute
   AuthedNotificationsIndexRoute: typeof AuthedNotificationsIndexRoute
@@ -1215,6 +1412,22 @@ const AuthedNotificationsRouteRouteChildren: AuthedNotificationsRouteRouteChildr
 const AuthedNotificationsRouteRouteWithChildren =
   AuthedNotificationsRouteRoute._addFileChildren(
     AuthedNotificationsRouteRouteChildren,
+  )
+
+interface AuthedRepositoriesRouteRouteChildren {
+  AuthedRepositoriesConnectionsRoute: typeof AuthedRepositoriesConnectionsRoute
+  AuthedRepositoriesIndexRoute: typeof AuthedRepositoriesIndexRoute
+}
+
+const AuthedRepositoriesRouteRouteChildren: AuthedRepositoriesRouteRouteChildren =
+  {
+    AuthedRepositoriesConnectionsRoute: AuthedRepositoriesConnectionsRoute,
+    AuthedRepositoriesIndexRoute: AuthedRepositoriesIndexRoute,
+  }
+
+const AuthedRepositoriesRouteRouteWithChildren =
+  AuthedRepositoriesRouteRoute._addFileChildren(
+    AuthedRepositoriesRouteRouteChildren,
   )
 
 interface AuthedAdminSettingsRouteRouteChildren {
@@ -1321,16 +1534,17 @@ const AuthedUsersUserIdRouteRouteWithChildren =
   )
 
 interface AuthedRouteChildren {
+  AuthedAuditRouteRoute: typeof AuthedAuditRouteRouteWithChildren
+  AuthedMeRouteRoute: typeof AuthedMeRouteRouteWithChildren
   AuthedNotificationsRouteRoute: typeof AuthedNotificationsRouteRouteWithChildren
+  AuthedRepositoriesRouteRoute: typeof AuthedRepositoriesRouteRouteWithChildren
   AuthedAccountRoute: typeof AuthedAccountRoute
   AuthedAppearanceRoute: typeof AuthedAppearanceRoute
-  AuthedAuditRoute: typeof AuthedAuditRoute
   AuthedBackupRoute: typeof AuthedBackupRoute
   AuthedContainersRoute: typeof AuthedContainersRoute
   AuthedDiscordRoute: typeof AuthedDiscordRoute
   AuthedGitConnectionsRoute: typeof AuthedGitConnectionsRoute
   AuthedKeysRoute: typeof AuthedKeysRoute
-  AuthedRepositoriesRoute: typeof AuthedRepositoriesRoute
   AuthedTerminalsRoute: typeof AuthedTerminalsRoute
   AuthedTokensRoute: typeof AuthedTokensRoute
   AuthedIndexRoute: typeof AuthedIndexRoute
@@ -1353,16 +1567,17 @@ interface AuthedRouteChildren {
 }
 
 const AuthedRouteChildren: AuthedRouteChildren = {
+  AuthedAuditRouteRoute: AuthedAuditRouteRouteWithChildren,
+  AuthedMeRouteRoute: AuthedMeRouteRouteWithChildren,
   AuthedNotificationsRouteRoute: AuthedNotificationsRouteRouteWithChildren,
+  AuthedRepositoriesRouteRoute: AuthedRepositoriesRouteRouteWithChildren,
   AuthedAccountRoute: AuthedAccountRoute,
   AuthedAppearanceRoute: AuthedAppearanceRoute,
-  AuthedAuditRoute: AuthedAuditRoute,
   AuthedBackupRoute: AuthedBackupRoute,
   AuthedContainersRoute: AuthedContainersRoute,
   AuthedDiscordRoute: AuthedDiscordRoute,
   AuthedGitConnectionsRoute: AuthedGitConnectionsRoute,
   AuthedKeysRoute: AuthedKeysRoute,
-  AuthedRepositoriesRoute: AuthedRepositoriesRoute,
   AuthedTerminalsRoute: AuthedTerminalsRoute,
   AuthedTokensRoute: AuthedTokensRoute,
   AuthedIndexRoute: AuthedIndexRoute,

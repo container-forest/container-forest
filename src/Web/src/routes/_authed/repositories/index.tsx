@@ -1,12 +1,11 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { type ErrorComponentProps, Link, createFileRoute } from "@tanstack/react-router";
+import { type ErrorComponentProps, createFileRoute } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
 import { hasStatus } from "@/api/client";
 import { repositoriesQuery } from "@/api/queries";
 import { ErrorText } from "@/components/form-messages";
 import { LockIcon, LockOpenIcon, SearchIcon, WebhookIcon } from "@/components/icons";
-import { Button } from "@/components/ui/button";
 import { AddRepositoryDialog } from "@/components/stacks/add-repository-dialog";
 import { EditRepositoryDialog } from "@/components/stacks/edit-repository-dialog";
 import { Badge } from "@/components/ui/badge";
@@ -19,7 +18,7 @@ const searchSchema = z.object({
   q: z.string().optional().catch(undefined),
 });
 
-export const Route = createFileRoute("/_authed/repositories")({
+export const Route = createFileRoute("/_authed/repositories/")({
   validateSearch: searchSchema,
   loader: ({ context }) => context.queryClient.ensureQueryData(repositoriesQuery),
   component: RepositoriesScreen,
@@ -32,7 +31,6 @@ export const Route = createFileRoute("/_authed/repositories")({
  */
 function RepositoriesScreen() {
   const { t, i18n } = useTranslation();
-  const { me } = Route.useRouteContext();
   const { q = "" } = Route.useSearch();
   const navigate = Route.useNavigate();
   const { data: repositories } = useSuspenseQuery(repositoriesQuery);
@@ -43,16 +41,9 @@ function RepositoriesScreen() {
     <div className="grid gap-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="font-heading text-2xl font-semibold">{t("repositories.title")}</h1>
-          <p className="text-muted-foreground mt-1">{t("repositories.description")}</p>
+          <p className="text-muted-foreground">{t("repositories.description")}</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          {/* Only a convenience: the aggregator refuses non-administrators anyway. */}
-          {me.isAdmin && (
-            <Button variant="outline" asChild>
-              <Link to="/git-connections">{t("repositories.connections")}</Link>
-            </Button>
-          )}
           <AddRepositoryDialog />
         </div>
       </div>

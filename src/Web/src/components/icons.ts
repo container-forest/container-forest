@@ -67,6 +67,7 @@ export { default as UserIcon } from "~icons/material-symbols/person-outline-roun
 export { default as UserXIcon } from "~icons/material-symbols/person-off-rounded";
 export { default as UsersIcon } from "~icons/material-symbols/group-outline-rounded";
 export { default as WebhookIcon } from "~icons/material-symbols/webhook-rounded";
+export { default as WarningIcon } from "~icons/material-symbols/warning-outline-rounded";
 export { default as XIcon } from "~icons/material-symbols/close-rounded";
 export { default as PinIcon } from "~icons/material-symbols/keep-outline-rounded";
 export { default as PinFilledIcon } from "~icons/material-symbols/keep-rounded";

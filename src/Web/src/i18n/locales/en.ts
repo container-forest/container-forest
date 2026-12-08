@@ -2097,9 +2097,8 @@ const en = {
     },
   },
   keys: {
-    title: "Environment keys",
-    description:
-      "Stack secrets live in git encrypted with SOPS. The aggregator decrypts them at deployment with the key of the environment the stack goes to: other environments' keys and private keys are never sent anywhere.",
+    title: "SOPS keys",
+    description: "The aggregator decrypts secrets with these keys at deployment; agents never get them.",
     environment: "Environment",
     noEnvironments: "There are no environments yet.",
     loading: "Loading keys…",

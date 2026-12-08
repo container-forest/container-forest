@@ -41,7 +41,7 @@ function RulesGrid() {
   return (
     <div className="grid grid-cols-1 gap-3">
       <p className="text-muted-foreground max-w-2xl text-sm">{t("notifications.grid.description")}</p>
-      <div className="bg-card overflow-x-auto rounded-xl border">
+      <div className="bg-card overflow-x-auto rounded-[14px] border px-2 py-1">
         <Table>
           <TableHeader>
             <TableRow>
@@ -124,10 +124,8 @@ function RuleCell({ kind, rules, loading }: { kind: NotificationEventKind; rules
                 type="button"
                 title={t("notifications.grid.editRule", { scope: label })}
                 className={cn(
-                  "focus-visible:ring-ring/50 rounded-md border px-2 py-0.5 text-xs outline-none focus-visible:ring-3",
-                  problem
-                    ? "border-bad/30 bg-bad/10 text-bad hover:bg-bad/20"
-                    : "border-primary/30 bg-primary/10 hover:bg-primary/20",
+                  "focus-visible:ring-ring/50 rounded-md px-2 py-0.5 text-xs font-semibold outline-none focus-visible:ring-3",
+                  problem ? "bg-bad/15 text-bad hover:bg-bad/25" : "bg-primary/20 hover:bg-primary/30",
                   !rule.isEnabled && "line-through opacity-50",
                 )}
               >

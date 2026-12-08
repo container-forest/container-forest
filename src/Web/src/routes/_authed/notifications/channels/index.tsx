@@ -7,7 +7,7 @@ import { ConfirmAction } from "@/components/confirm-action";
 import { CopyButton } from "@/components/copy-button";
 import { ErrorText } from "@/components/form-messages";
 import { Loader2Icon, Trash2Icon } from "@/components/icons";
-import { CreateChannelDialog, EditChannelDialog } from "@/components/notifications/channel-dialog";
+import { EditChannelDialog } from "@/components/notifications/channel-dialog";
 import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { type NotificationChannel, describeError } from "@/features/notifications/model";
@@ -28,14 +28,12 @@ function ChannelsScreen() {
 
   return (
     <div className="grid gap-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <p className="text-muted-foreground max-w-2xl text-sm">{t("notifications.channels.description")}</p>
-        <CreateChannelDialog />
-      </div>
+      <p className="text-muted-foreground max-w-2xl text-sm">{t("notifications.channels.description")}</p>
 
       {channels.length === 0 ? (
         <p className="text-muted-foreground">{t("notifications.channels.empty")}</p>
       ) : (
+        <div className="bg-card rounded-[14px] border px-2 py-1">
         <Table>
           <TableHeader>
             <TableRow>
@@ -52,6 +50,7 @@ function ChannelsScreen() {
             ))}
           </TableBody>
         </Table>
+        </div>
       )}
     </div>
   );

@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { notificationChannelsQuery, notificationRulesQuery, notificationsQuery } from "@/api/queries";
 import { useNow } from "@/components/home/home-cards";
 import { type RouteTab, RouteTabs } from "@/components/layout/route-tabs";
-import { Badge } from "@/components/ui/badge";
+import { CreateChannelDialog } from "@/components/notifications/channel-dialog";
 import { formatAgo } from "@/lib/format";
 
 export const Route = createFileRoute("/_authed/notifications")({
@@ -33,16 +33,8 @@ function NotificationsLayout() {
     { key: "rules", label: t("notifications.tabs.rules"), link: { to: "/notifications/rules" } },
     {
       key: "channels",
-      label: (
-        <>
-          {t("notifications.tabs.channels")}
-          {channels.data && (
-            <Badge variant="secondary" className="h-5 min-w-5 px-1.5 tabular-nums">
-              {channels.data.length}
-            </Badge>
-          )}
-        </>
-      ),
+      label: t("notifications.tabs.channels"),
+      count: channels.data?.length,
       link: { to: "/notifications/channels" },
     },
     { key: "history", label: t("notifications.tabs.history"), link: { to: "/notifications/history" } },
@@ -50,10 +42,11 @@ function NotificationsLayout() {
 
   return (
     <div className="grid grid-cols-1 gap-6">
-      <div className="grid gap-1.5">
-        <h1 className="font-heading text-2xl font-semibold">{t("notifications.title")}</h1>
+      <div className="flex flex-wrap items-start justify-between gap-4">
+      <div className="grid gap-1">
+        <h1 className="font-heading text-[26px] font-bold tracking-tight">{t("notifications.title")}</h1>
         {channels.data && (
-          <p className="text-muted-foreground flex flex-wrap gap-x-3 text-sm">
+          <p className="text-muted-foreground flex flex-wrap gap-x-3.5 text-[13px]">
             <span>{t("notifications.summary.channels", { count: channels.data.length })}</span>
             {ruleCount !== undefined && <span>{t("notifications.summary.rules", { count: ruleCount })}</span>}
             {latest && (
@@ -65,6 +58,8 @@ function NotificationsLayout() {
             )}
           </p>
         )}
+      </div>
+        <CreateChannelDialog />
       </div>
       <RouteTabs label={t("notifications.tabs.label")} tabs={tabs} />
       <Outlet />

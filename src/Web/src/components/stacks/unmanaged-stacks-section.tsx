@@ -1,16 +1,18 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { unmanagedStacksQuery } from "@/api/queries";
 import { useUnmanagedStackActionMutation } from "@/api/unmanaged-stacks";
 import { ConfirmAction } from "@/components/confirm-action";
 import { ErrorText } from "@/components/form-messages";
-import { DownloadIcon, Loader2Icon, PlayIcon, RotateCwIcon, SquareIcon } from "@/components/icons";
+import { ChevronRightIcon, DownloadIcon, Loader2Icon, PlayIcon, RotateCwIcon, SquareIcon } from "@/components/icons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import type { Environment } from "@/features/containers/model";
+import type { Container, Environment } from "@/features/containers/model";
+import { ContainerBars, ExpandButton, StackContainerRows } from "@/components/stacks/stack-list-parts";
+import { originParam } from "@/features/navigation/back";
 import { type StacksSearch, describeError, filterUnmanagedStacks } from "@/features/stacks/model";
 import type { MessageKey } from "@/i18n";
 import {
@@ -39,16 +41,26 @@ const icons = { up: PlayIcon, pull: DownloadIcon, restart: RotateCwIcon, down: S
  * stack's page; its buttons are quick compose operations on the whole project. Shown only to users with a role on
  * the whole environment, and only when its agent finds such projects.
  */
-export function UnmanagedStacksSection({ environment, search }: { environment: Environment; search: StacksSearch }) {
+export function UnmanagedStacksSection({
+  environment,
+  search,
+  containers,
+}: {
+  environment: Environment;
+  search: StacksSearch;
+  /** The environment's containers, for each stack's bars and its rows folded open; undefined while unknown. */
+  containers: readonly Container[] | undefined;
+}) {
   const { t } = useTranslation();
   const stacks = useQuery({ ...unmanagedStacksQuery(environment.id), enabled: environment.isOnline });
   const action = useUnmanagedStackActionMutation(environment.id);
   const [outcome, setOutcome] = useState<Outcome>();
+  const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
 
   // Nothing to show: an offline agent, one without unmanaged stack roots, or a user without a role on the environment.
   // Only when the filter asks for unmanaged stacks alone does the screen say so; otherwise the section is just absent.
   if (!environment.isOnline || stacks.isPending || (stacks.isSuccess && stacks.data.length === 0)) {
-    return search.kind === "unmanaged" && (!environment.isOnline || stacks.isSuccess) ? (
+    return search.show === "unmanaged" && (!environment.isOnline || stacks.isSuccess) ? (
       <p className="text-muted-foreground">{environment.isOnline ? t("unmanagedStacks.empty") : t("unmanagedStack.agentOffline")}</p>
     ) : null;
   }
@@ -71,76 +83,114 @@ export function UnmanagedStacksSection({ environment, search }: { environment: E
     );
   };
 
-  return (
-    <section className="grid gap-3" aria-labelledby="unmanaged-stacks-title">
-      <div>
-        <h2 id="unmanaged-stacks-title" className="font-heading text-lg font-semibold">
-          {t("unmanagedStacks.title")}
-        </h2>
-        <p className="text-muted-foreground text-sm">{t("unmanagedStacks.description")}</p>
-      </div>
+  const toggle = (name: string) =>
+    setOpen((previous) => {
+      const next = new Set(previous);
+      if (!next.delete(name)) {
+        next.add(name);
+      }
+      return next;
+    });
 
-      {stacks.isError ? (
-        <ErrorText>
-          {t("unmanagedStacks.loadFailed")} {t(describeError(stacks.error).key)} {describeError(stacks.error).detail}
-        </ErrorText>
-      ) : (
-        <>
-          <OutcomeText outcome={outcome} />
-          {shown.length === 0 ? (
-            <p className="text-muted-foreground">{t("stacks.filters.noMatch")}</p>
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>{t("unmanagedStacks.columns.name")}</TableHead>
-                  <TableHead className="hidden md:table-cell">{t("unmanagedStacks.columns.directory")}</TableHead>
-                  <TableHead className="hidden sm:table-cell">{t("unmanagedStacks.columns.state")}</TableHead>
-                  <TableHead className="text-right">
-                    <span className="sr-only sm:not-sr-only">{t("unmanagedStacks.columns.actions")}</span>
-                  </TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {shown.map((stack) => (
-                  <TableRow key={stack.name} className={rowClass}>
-                    <TableCell className="whitespace-normal">
-                      <Link
-                        {...unmanagedStackLink(environment.slug, stack.name)}
-                        className={cn("font-medium whitespace-nowrap", rowLinkClass)}
-                      >
-                        {stack.name}
-                      </Link>
-                      {stack.isSystem && (
-                        <Badge variant="outline" className="ml-2" title={t("unmanagedStacks.systemHint")}>
-                          {t("stacks.system")}
-                        </Badge>
-                      )}
-                      <div className="text-muted-foreground font-mono text-xs break-all md:hidden">{stack.directory}</div>
-                    </TableCell>
-                    <TableCell className="hidden whitespace-normal md:table-cell">
-                      <div className="font-mono text-xs break-all">{stack.directory}</div>
-                      <div className="text-muted-foreground font-mono text-xs">{shortConfigFiles(stack).join(", ")}</div>
-                    </TableCell>
-                    <TableCell className="text-muted-foreground hidden text-sm sm:table-cell">
-                      {stack.hasContainers ? t("unmanagedStacks.hasContainers") : t("unmanagedStacks.noContainers")}
-                    </TableCell>
-                    <TableCell className={cn("text-right", rowActionsClass)}>
-                      <StackActions
-                        stack={stack}
-                        busyAction={action.isPending && action.variables?.stack === stack.name ? action.variables.action : undefined}
-                        locked={action.isPending}
-                        onAction={run}
-                      />
-                    </TableCell>
+  // A group under the managed stacks, open by default: folding it is for this visit only.
+  return (
+    <details open className="bg-card group/unmanaged rounded-xl border">
+      <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-3 [&::-webkit-details-marker]:hidden">
+        <span className="font-heading flex items-center gap-2 font-semibold">
+          <ChevronRightIcon className="size-4 transition-transform group-open/unmanaged:rotate-90" aria-hidden />
+          {t("unmanagedStacks.groupTitle", { environment: environment.name })}
+          {stacks.isSuccess && <span className="text-muted-foreground font-normal">· {stacks.data.length}</span>}
+        </span>
+        <span className="text-muted-foreground text-sm" title={t("unmanagedStacks.description")}>
+          {t("unmanagedStacks.groupHint")}
+        </span>
+      </summary>
+
+      <div className="grid gap-3 px-2 pb-2">
+        {stacks.isError ? (
+          <ErrorText>
+            {t("unmanagedStacks.loadFailed")} {t(describeError(stacks.error).key)} {describeError(stacks.error).detail}
+          </ErrorText>
+        ) : (
+          <>
+            <OutcomeText outcome={outcome} />
+            {shown.length === 0 ? (
+              <p className="text-muted-foreground px-2 pb-2">{t("stacks.filters.noMatch")}</p>
+            ) : (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>{t("unmanagedStacks.columns.name")}</TableHead>
+                    <TableHead>{t("unmanagedStacks.columns.containers")}</TableHead>
+                    <TableHead className="hidden md:table-cell">{t("unmanagedStacks.columns.directory")}</TableHead>
+                    <TableHead className="text-right">
+                      <span className="sr-only">{t("unmanagedStacks.columns.actions")}</span>
+                    </TableHead>
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          )}
-        </>
-      )}
-    </section>
+                </TableHeader>
+                <TableBody>
+                  {shown.map((stack) => {
+                    const own = containers?.filter((c) => c.stackName === stack.name);
+                    const expanded = open.has(stack.name);
+                    return (
+                      <Fragment key={stack.name}>
+                        <TableRow className={rowClass}>
+                          <TableCell className="whitespace-normal">
+                            <span className="flex items-center gap-2">
+                              <ExpandButton open={expanded} name={stack.name} onToggle={() => toggle(stack.name)} />
+                              <Link
+                                {...unmanagedStackLink(environment.slug, stack.name)}
+                                className={cn("font-medium whitespace-nowrap", rowLinkClass)}
+                              >
+                                {stack.name}
+                              </Link>
+                              {stack.isSystem && (
+                                <Badge variant="outline" title={t("unmanagedStacks.systemHint")}>
+                                  {t("stacks.system")}
+                                </Badge>
+                              )}
+                            </span>
+                          </TableCell>
+                          <TableCell>
+                            {own === undefined ? (
+                              <span className="text-muted-foreground text-sm">
+                                {stack.hasContainers ? t("unmanagedStacks.hasContainers") : t("unmanagedStacks.noContainers")}
+                              </span>
+                            ) : (
+                              <ContainerBars containers={own} />
+                            )}
+                          </TableCell>
+                          <TableCell className="hidden whitespace-normal md:table-cell">
+                            <div className="font-mono text-xs break-all">{stack.directory}</div>
+                            <div className="text-muted-foreground font-mono text-xs">{shortConfigFiles(stack).join(", ")}</div>
+                          </TableCell>
+                          <TableCell className={cn("text-right", rowActionsClass)}>
+                            <StackActions
+                              stack={stack}
+                              busyAction={action.isPending && action.variables?.stack === stack.name ? action.variables.action : undefined}
+                              locked={action.isPending}
+                              onAction={run}
+                            />
+                          </TableCell>
+                        </TableRow>
+                        {expanded && (
+                          <StackContainerRows
+                            env={environment.slug}
+                            containers={own}
+                            columns={[{ show: "state" }, { show: "imageAndStatus", className: "hidden md:table-cell" }]}
+                            from={originParam({ kind: "unmanaged", stackName: stack.name })}
+                          />
+                        )}
+                      </Fragment>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+            )}
+          </>
+        )}
+      </div>
+    </details>
   );
 }
 

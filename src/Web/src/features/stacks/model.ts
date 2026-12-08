@@ -20,38 +20,43 @@ export type StackAction = "restart" | "down";
 export const DEPLOYMENT_POLL_MS = 2_000;
 
 /** Which stacks the list shows: those deployed from git (managed), those run by hand on the host (ADR-0016), or both. */
-export const stackKindFilters = ["all", "managed", "unmanaged"] as const;
-export type StackKindFilter = (typeof stackKindFilters)[number];
-
-/** Running means deployed for a managed stack and having containers for an unmanaged one. */
-export const stackStateFilters = ["all", "running", "notRunning"] as const;
-export type StackStateFilter = (typeof stackStateFilters)[number];
+/**
+ * The chips over the stacks list: everything, the ones that need attention (red or amber, as on the home page), held
+ * at an older commit, never deployed, or only the unmanaged ones.
+ */
+export const stackListFilters = ["all", "attention", "held", "notDeployed", "unmanaged"] as const;
+export type StackListFilter = (typeof stackListFilters)[number];
 
 /** The stacks screen's filters in its URL, so a link shows the same view; the environment is in the path. */
 export const stacksSearchSchema = z.object({
-  kind: z.enum(stackKindFilters).optional().catch(undefined),
-  state: z.enum(stackStateFilters).optional().catch(undefined),
+  show: z.enum(stackListFilters).optional().catch(undefined),
   q: z.string().optional().catch(undefined),
 });
 
 export type StacksSearch = z.infer<typeof stacksSearchSchema>;
 
-/** The old `/stacks?environment=<id>` URL, which redirects to the environment's path with the same filters. */
-export const legacyStacksSearchSchema = stacksSearchSchema.extend({ environment: z.string().optional().catch(undefined) });
+/**
+ * The old `/stacks?environment=<id>` URL, which redirects to the environment's path. Its `kind=unmanaged` becomes the
+ * *Unmanaged* chip; its running state has no chip and is dropped.
+ */
+export const legacyStacksSearchSchema = stacksSearchSchema.extend({
+  environment: z.string().optional().catch(undefined),
+  kind: z.string().optional().catch(undefined),
+  state: z.string().optional().catch(undefined),
+});
+
+export function stacksSearchOfLegacy({ kind, q }: z.infer<typeof legacyStacksSearchSchema>): StacksSearch {
+  return { show: kind === "unmanaged" ? "unmanaged" : undefined, q };
+}
 
 /** Whether any of the list's filters narrows it; the environment does not count. */
 export function isStacksFiltered(search: StacksSearch): boolean {
-  return (search.kind ?? "all") !== "all" || (search.state ?? "all") !== "all" || !!search.q?.trim();
+  return (search.show ?? "all") !== "all" || !!search.q?.trim();
 }
 
-/** Whether the managed or the unmanaged part of the list is shown at all. */
-export function showsKind(search: StacksSearch, kind: Exclude<StackKindFilter, "all">): boolean {
-  return (search.kind ?? "all") === "all" || search.kind === kind;
-}
-
-function matchesState(search: StacksSearch, running: boolean): boolean {
-  const state = search.state ?? "all";
-  return state === "all" || (state === "running") === running;
+/** The unmanaged group shows with everything and on its own chip; the other chips are about managed stacks. */
+export function showsUnmanaged(search: StacksSearch): boolean {
+  return (search.show ?? "all") === "all" || search.show === "unmanaged";
 }
 
 function matchesText(search: StacksSearch, ...fields: (string | null | undefined)[]): boolean {
@@ -59,21 +64,37 @@ function matchesText(search: StacksSearch, ...fields: (string | null | undefined
   return text === "" || fields.some((field) => field?.toLowerCase().includes(text));
 }
 
-/** Managed stacks by state and by name, repository, branch or compose file. */
-export function filterStacks(stacks: readonly Stack[], search: StacksSearch): Stack[] {
-  return stacks.filter(
-    (s) =>
-      matchesState(search, s.deployedCommit !== null) &&
-      matchesText(search, s.name, s.repositoryName, s.branch, s.composePath),
-  );
+/** Whether a managed stack belongs under a chip, given its health (`stackHealth` of the home page's rules). */
+export function matchesStackFilter(
+  filter: StackListFilter,
+  stack: Pick<Stack, "deployedCommit" | "heldCommit">,
+  health: "ok" | "warn" | "bad" | "idle" | "unknown",
+): boolean {
+  switch (filter) {
+    case "all":
+      return true;
+    case "attention":
+      return health === "bad" || health === "warn";
+    case "held":
+      return stack.heldCommit !== null && stack.heldCommit !== undefined;
+    case "notDeployed":
+      return stack.deployedCommit === null;
+    case "unmanaged":
+      return false;
+  }
 }
 
-/** Unmanaged stacks by state and by name, directory or compose file. */
-export function filterUnmanagedStacks<T extends { name: string; directory: string; configFiles: readonly string[]; hasContainers: boolean }>(
+/** Managed stacks by name, repository, branch or compose file. */
+export function filterStacksByText(stacks: readonly Stack[], search: StacksSearch): Stack[] {
+  return stacks.filter((s) => matchesText(search, s.name, s.repositoryName, s.branch, s.composePath));
+}
+
+/** Unmanaged stacks by name, directory or compose file. */
+export function filterUnmanagedStacks<T extends { name: string; directory: string; configFiles: readonly string[] }>(
   stacks: readonly T[],
   search: StacksSearch,
 ): T[] {
-  return stacks.filter((s) => matchesState(search, s.hasContainers) && matchesText(search, s.name, s.directory, ...s.configFiles));
+  return stacks.filter((s) => matchesText(search, s.name, s.directory, ...s.configFiles));
 }
 
 // The aggregator's rules (StackName, StackFilePath) catch typos before sending; it checks everything again and

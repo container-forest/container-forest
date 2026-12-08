@@ -1223,6 +1223,8 @@ const uk: Translation = {
     },
   },
   unmanagedStacks: {
+    groupTitle: "Некеровані на {{environment}}",
+    groupHint: "Compose-проєкти, запущені на хості вручну",
     title: "Некеровані стеки",
     description:
       "Compose-проєкти, які адміністратор хоста запускає вручну в каталогах, відкритих агенту. Їх не розгортають із git: тут можна лише підтягнути образи, підняти, перезапустити й зупинити стек. Права — ваша роль на всьому середовищі.",
@@ -1235,7 +1237,7 @@ const uk: Translation = {
     columns: {
       name: "Назва",
       directory: "Каталог і compose-файли",
-      state: "Стан",
+      containers: "Контейнери",
       actions: "Дії",
     },
     actions: {
@@ -1342,10 +1344,8 @@ const uk: Translation = {
     loadEnvironmentsFailed: "Не вдалося завантажити середовища.",
     empty: "У середовищі {{name}} ще немає стеків.",
     filters: {
-      kind: "Тип",
-      kinds: { all: "Усі", managed: "Керовані", unmanaged: "Некеровані" },
-      state: "Стан",
-      states: { all: "Будь-який", running: "Працюють", notRunning: "Не працюють" },
+      label: "Показати",
+      chips: { all: "Усі", attention: "Потребують уваги", held: "Утримуються", notDeployed: "Не розгорнуті", unmanaged: "Некеровані" },
       search: "Пошук",
       searchPlaceholder: "Назва, репозиторій, гілка, файл чи каталог",
       reset: "Скинути фільтри",
@@ -1357,11 +1357,26 @@ const uk: Translation = {
     notDeployed: "Ще не розгорнуто.",
     columns: {
       name: "Назва",
+      containers: "Контейнери",
       source: "Джерело",
       deployed: "Розгорнуто",
-      access: "Ваші права",
+      automation: "Автоматизація",
       actions: "Швидкі дії",
     },
+    summary: {
+      stacks: "Стеків: {{count}}",
+      containers: "Контейнерів: {{count}}",
+      lastDeployment: "останнє розгортання {{when}}",
+    },
+    automation: {
+      deployOnPush: "Розгортається після push",
+      deployHook: "Має deploy hook для CI",
+      imageHook: "Має image hook",
+      restartOnFileChange: "Перезапускається, коли змінюються його файли",
+    },
+    expand: "Показати контейнери {{name}}",
+    collapse: "Сховати контейнери {{name}}",
+    noContainers: "Контейнерів немає.",
     quick: {
       deployQueued: "Деплой стеку {{name}} поставлено в чергу.",
       openDeployment: "Відкрити деплой",
@@ -1370,11 +1385,6 @@ const uk: Translation = {
         down: "Стек {{name}} зупинено: контейнери й мережі видалено.",
       },
       composeFailed: "Docker Compose завершився з помилкою для {{name}}:",
-    },
-    access: {
-      deploy: "деплой і редагування",
-      restart: "перезапуск",
-      view: "перегляд",
     },
     create: {
       title: "Новий стек",

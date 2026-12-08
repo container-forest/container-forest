@@ -1226,6 +1226,8 @@ const en = {
   },
   unmanagedStacks: {
     title: "Unmanaged stacks",
+    groupTitle: "Unmanaged on {{environment}}",
+    groupHint: "Compose projects started by hand on the host",
     description:
       "Compose projects the host's administrator runs by hand in the directories open to the agent. They are not deployed from git: here you can only pull their images, bring them up, restart them and take them down. Permissions are your role on the whole environment.",
     loadFailed: "Could not load the unmanaged stacks.",
@@ -1237,7 +1239,7 @@ const en = {
     columns: {
       name: "Name",
       directory: "Directory and compose files",
-      state: "State",
+      containers: "Containers",
       actions: "Actions",
     },
     actions: {
@@ -1344,10 +1346,8 @@ const en = {
     loadEnvironmentsFailed: "Could not load the environments.",
     empty: "Environment {{name}} has no stacks yet.",
     filters: {
-      kind: "Type",
-      kinds: { all: "All", managed: "Managed", unmanaged: "Unmanaged" },
-      state: "State",
-      states: { all: "Any", running: "Running", notRunning: "Not running" },
+      label: "Show",
+      chips: { all: "All", attention: "Needs attention", held: "Held", notDeployed: "Not deployed", unmanaged: "Unmanaged" },
       search: "Search",
       searchPlaceholder: "Name, repository, branch, file or directory",
       reset: "Reset filters",
@@ -1359,11 +1359,26 @@ const en = {
     notDeployed: "Not deployed yet.",
     columns: {
       name: "Name",
+      containers: "Containers",
       source: "Source",
       deployed: "Deployed",
-      access: "Your access",
+      automation: "Automation",
       actions: "Quick actions",
     },
+    summary: {
+      stacks: "Stacks: {{count}}",
+      containers: "Containers: {{count}}",
+      lastDeployment: "last deployment {{when}}",
+    },
+    automation: {
+      deployOnPush: "Deploys on push",
+      deployHook: "Has a deploy hook for CI",
+      imageHook: "Has an image hook",
+      restartOnFileChange: "Restarts when its files change",
+    },
+    expand: "Show the containers of {{name}}",
+    collapse: "Hide the containers of {{name}}",
+    noContainers: "No containers.",
     quick: {
       deployQueued: "Deployment of {{name}} is queued.",
       openDeployment: "Open the deployment",
@@ -1372,11 +1387,6 @@ const en = {
         down: "Stack {{name}} taken down: its containers and networks are removed.",
       },
       composeFailed: "Docker Compose failed for {{name}}:",
-    },
-    access: {
-      deploy: "deploy and edit",
-      restart: "restart",
-      view: "view",
     },
     create: {
       title: "New stack",

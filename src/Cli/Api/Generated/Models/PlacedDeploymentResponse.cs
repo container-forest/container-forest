@@ -22,6 +22,14 @@ namespace ContainerForest.Cli.Api.Generated.Models
 #else
         public string Commit { get; set; }
 #endif
+        /// <summary>The commitSubject property</summary>
+#if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
+#nullable enable
+        public string? CommitSubject { get; set; }
+#nullable restore
+#else
+        public string CommitSubject { get; set; }
+#endif
         /// <summary>The environmentId property</summary>
         public Guid? EnvironmentId { get; set; }
         /// <summary>The error property</summary>
@@ -82,6 +90,7 @@ namespace ContainerForest.Cli.Api.Generated.Models
             return new Dictionary<string, Action<IParseNode>>
             {
                 { "commit", n => { Commit = n.GetStringValue(); } },
+                { "commitSubject", n => { CommitSubject = n.GetStringValue(); } },
                 { "environmentId", n => { EnvironmentId = n.GetGuidValue(); } },
                 { "error", n => { Error = n.GetStringValue(); } },
                 { "finishedAt", n => { FinishedAt = n.GetDateTimeOffsetValue(); } },
@@ -103,6 +112,7 @@ namespace ContainerForest.Cli.Api.Generated.Models
         {
             if(ReferenceEquals(writer, null)) throw new ArgumentNullException(nameof(writer));
             writer.WriteStringValue("commit", Commit);
+            writer.WriteStringValue("commitSubject", CommitSubject);
             writer.WriteGuidValue("environmentId", EnvironmentId);
             writer.WriteStringValue("error", Error);
             writer.WriteDateTimeOffsetValue("finishedAt", FinishedAt);

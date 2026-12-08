@@ -13,15 +13,17 @@ import { isEditorRole } from "@/api/users";
 import { ErrorText } from "@/components/form-messages";
 import { HealthDot } from "@/components/home/home-cards";
 import {
+  BoltIcon,
+  BoxIcon,
   FilterXIcon,
-  ImageIcon,
+  LinkIcon,
   Loader2Icon,
   RefreshCwIcon,
-  RocketIcon,
   RotateCwIcon,
   SearchIcon,
-  WebhookIcon,
+  UndoIcon,
 } from "@/components/icons";
+import { StatePill } from "@/components/layout/state-pill";
 import { FilterChips } from "@/components/layout/filter-chips";
 import { useLiveStatus } from "@/components/live/hub-provider";
 import { useRememberListSearch } from "@/components/navigation/use-remember-list-search";
@@ -29,7 +31,6 @@ import { CreateStackDialog } from "@/components/stacks/create-stack-dialog";
 import { type ContainerColumn, ContainerBars, ExpandButton, StackContainerRows } from "@/components/stacks/stack-list-parts";
 import { type StackQuickResult, StackQuickActions } from "@/components/stacks/stack-quick-actions";
 import { UnmanagedStacksSection } from "@/components/stacks/unmanaged-stacks-section";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -106,14 +107,14 @@ function StacksScreen() {
 
   return (
     // One column that may shrink: a wide table scrolls inside its card instead of widening the page.
-    <div className="grid grid-cols-1 gap-6">
+    <div className="grid grid-cols-1 gap-4">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="grid gap-1">
-          <h1 className="font-heading flex flex-wrap items-baseline gap-x-3 text-2xl font-semibold">
+          <h1 className="font-heading flex flex-wrap items-center gap-x-3 text-[26px] font-bold tracking-tight">
             {t("stacks.title")}
-            <span className="text-muted-foreground text-lg font-medium">{environment.name}</span>
+            <span className="bg-muted text-muted-foreground rounded-md px-2 py-0.5 text-[13px] font-semibold tracking-normal">{environment.name}</span>
           </h1>
-          <p className="text-muted-foreground flex flex-wrap gap-x-3 text-sm">
+          <p className="text-muted-foreground flex flex-wrap gap-x-3.5 text-[13px]">
             {stacks.data && <span>{t("stacks.summary.stacks", { count: stacks.data.length })}</span>}
             {containers.data && online && <span>{t("stacks.summary.containers", { count: containers.data.length })}</span>}
             {lastDeployment && (
@@ -128,12 +129,15 @@ function StacksScreen() {
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="mt-2 flex flex-wrap items-center gap-3">
         <div className="relative w-full sm:w-72">
           <SearchIcon className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2" />
+          <kbd className="text-muted-foreground pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 rounded border px-1.5 font-mono text-[11px]">
+            /
+          </kbd>
           <Input
             type="search"
-            className="pl-8"
+            className="pr-8 pl-8"
             aria-label={t("stacks.filters.search")}
             placeholder={t("stacks.filters.searchPlaceholder")}
             value={search.q ?? ""}
@@ -255,11 +259,11 @@ function ManagedStacks({
     });
 
   return (
-    <div className="bg-card rounded-xl border px-2 py-1">
+    <div className="bg-card rounded-[14px] border px-2 py-1">
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead>{t("stacks.columns.name")}</TableHead>
+            <TableHead>{t("stacks.columns.stack")}</TableHead>
             <TableHead>{t("stacks.columns.containers")}</TableHead>
             <TableHead className="hidden md:table-cell">{t("stacks.columns.source")}</TableHead>
             <TableHead className="hidden sm:table-cell">{t("stacks.columns.deployed")}</TableHead>
@@ -281,11 +285,15 @@ function ManagedStacks({
                     <span className="flex items-center gap-2">
                       <ExpandButton open={expanded} name={stack.name} onToggle={() => toggle(stack.name)} />
                       <HealthDot health={health} />
-                      <Link {...stackLink(environment.slug, stack.name)} className={cn("font-medium", rowLinkClass)}>
+                      <Link {...stackLink(environment.slug, stack.name)} className={cn("font-semibold", rowLinkClass)}>
                         {stack.name}
                       </Link>
-                      {stack.heldCommit && <Badge className="hidden bg-warn/15 text-warn sm:inline-flex">{t("stack.status.held")}</Badge>}
-                      {stack.isSystem && <Badge variant="outline">{t("stacks.system")}</Badge>}
+                      {stack.heldCommit && (
+                        <StatePill tone="warn" className="hidden sm:inline-flex">
+                          {t("stack.status.held").toLowerCase()}
+                        </StatePill>
+                      )}
+                      {stack.isSystem && <StatePill tone="idle">{t("stacks.system")}</StatePill>}
                     </span>
                   </TableCell>
                   <TableCell>
@@ -342,9 +350,10 @@ const managedContainerColumns: ContainerColumn[] = [
 function Automation({ stack }: { stack: Stack }) {
   const { t } = useTranslation();
   const items = [
-    stack.deployOnPush && ({ key: "deployOnPush", Icon: RocketIcon } as const),
-    stack.hasDeployHook && ({ key: "deployHook", Icon: WebhookIcon } as const),
-    stack.hasImageHook && ({ key: "imageHook", Icon: ImageIcon } as const),
+    !!stack.heldCommit && ({ key: "held", Icon: UndoIcon } as const),
+    stack.deployOnPush && ({ key: "deployOnPush", Icon: BoltIcon } as const),
+    stack.hasDeployHook && ({ key: "deployHook", Icon: LinkIcon } as const),
+    stack.hasImageHook && ({ key: "imageHook", Icon: BoxIcon } as const),
     stack.restartOnFileChange && ({ key: "restartOnFileChange", Icon: RotateCwIcon } as const),
   ].filter((item) => item !== false);
 
@@ -364,7 +373,7 @@ function QuickResult({ env, result }: { env: string; result: StackQuickResult | 
   const { t } = useTranslation();
 
   return (
-    <div aria-live="polite">
+    <div aria-live="polite" className="empty:absolute">
       {result?.kind === "deployed" && (
         <p role="status" className="text-sm">
           {t("stacks.quick.deployQueued", { name: result.stack })}{" "}

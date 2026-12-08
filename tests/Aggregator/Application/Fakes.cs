@@ -245,7 +245,7 @@ internal sealed class InMemoryDeployments : InMemoryRepository<Deployment, Deplo
             .OrderByDescending(d => d.QueuedAt)
             .Take(limit)
             .Select(d => new DeploymentSummary(
-                d.Id, d.Status, d.Trigger, d.PullPolicy, d.Commit, d.QueuedAt, d.StartedAt, d.FinishedAt, d.Error))
+                d.Id, d.Status, d.Trigger, d.PullPolicy, d.Commit, d.QueuedAt, d.StartedAt, d.FinishedAt, d.Error, CommitSubject: d.CommitSubject))
             .ToList());
 
     public Task<IReadOnlyList<StackDeploymentSummary>> ListRecentAsync(
@@ -266,7 +266,7 @@ internal sealed class InMemoryDeployments : InMemoryRepository<Deployment, Deplo
             .ToList());
 
     private static StackDeploymentSummary Summary(Deployment d) => new(d.StackId, new DeploymentSummary(
-        d.Id, d.Status, d.Trigger, d.PullPolicy, d.Commit, d.QueuedAt, d.StartedAt, d.FinishedAt, d.Error, Number: d.Number));
+        d.Id, d.Status, d.Trigger, d.PullPolicy, d.Commit, d.QueuedAt, d.StartedAt, d.FinishedAt, d.Error, Number: d.Number, CommitSubject: d.CommitSubject));
 }
 
 internal sealed class FakeDeploymentQueue : IDeploymentQueue

@@ -366,6 +366,11 @@ export function RecentDeploymentsCard({ stack }: { stack: Stack }) {
                   {formatDateTime(deployment.queuedAt, i18n.resolvedLanguage)}
                 </Link>
                 {deployment.commit && <span className="text-muted-foreground font-mono">{shortCommit(deployment.commit)}</span>}
+                {deployment.commitSubject && (
+                  <span className="text-muted-foreground min-w-0 flex-1 basis-40 truncate" title={deployment.commitSubject}>
+                    {deployment.commitSubject}
+                  </span>
+                )}
               </li>
             ))}
           </ul>

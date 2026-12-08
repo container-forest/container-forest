@@ -611,6 +611,7 @@ const en = {
     summary: {
       online: "Online: {{online}} of {{total}}",
       newest: "Newest agent: {{version}}",
+      aggregator: "Aggregator: {{version}}",
     },
     behind: "behind",
     uptime: "online, host up {{count}} d {{hours}} h",
@@ -701,6 +702,15 @@ const en = {
     description: "The environment's agent, its enrollment, registry logins and roles.",
     agent: "Agent",
     offlineHint: "The agent is enrolled but not connected right now. Containers on the server keep running; commands to it fail.",
+    agentVersion: {
+      title: "Agent version",
+      versions: "The agent runs {{agent}}; the aggregator is {{aggregator}}.",
+      agentOnly: "The agent runs {{agent}}.",
+      behind: "The agent is older than the aggregator. It keeps working, but new features may need the new agent.",
+      howTo: "On the host, in the agent's directory (deploy/agent):",
+      copy: "Copy",
+      upToDate: "The agent is up to date.",
+    },
     enrollment: {
       title: "Agent enrollment",
       hint: "Issue a token and start the agent on the server with the compose file below. The token works once and for 24 hours.",
@@ -1326,6 +1336,9 @@ const en = {
       containerCrashed: "{{name}} stopped",
       containerUnhealthy: "{{name}} is unhealthy",
       held: "{{stack}} is held at {{commit}}",
+      agentBehind: "The agent of {{name}} is behind",
+      versions: "agent {{agent}}, aggregator {{aggregator}}",
+      upgrade: "How to upgrade",
       heldSince: "since {{when}}",
       open: "Open",
       logs: "Logs",
@@ -1444,6 +1457,7 @@ const en = {
     groups: { deployments: "Deployments", imageHook: "Image hook" },
     back: "All stacks",
     header: {
+      ahead: "commits ahead on the branch: {{n}}",
       deployedAt: "deployed {{date}}",
       pin: "Pin to the sidebar",
       unpin: "Unpin from the sidebar",
@@ -2415,7 +2429,12 @@ const en = {
   },
   notifications: {
     title: "Notifications",
-    summary: { channels: "Discord channels: {{count}}", rules: "Rules: {{count}}" },
+    summary: {
+      channels: "Discord channels: {{count}}",
+      rules: "Rules: {{count}}",
+      last: "last notification {{when}}",
+      lastFailed: "the last notification failed {{when}}",
+    },
     grid: {
       description: "Events down the side, channels across. Each pill is a rule: where its events come from. Click one to change its events; + adds a rule to that channel.",
       event: "Event",

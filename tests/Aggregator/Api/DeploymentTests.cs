@@ -45,12 +45,60 @@ public class DeploymentTests
         var deployment = await WaitUntilFinishedAsync(app, queued!.Id);
         Assert.Equal("Succeeded", deployment.Status);
         Assert.Equal(Sha, deployment.Commit);
+        Assert.Equal("Deploy web", deployment.CommitSubject);
         Assert.Contains(deployment.Log, l => l.Text == "Container web-web-1 Started");
         Assert.Contains(deployment.Log, l => l.Level == "Warning" && l.Text.Contains("nginx", StringComparison.Ordinal));
 
         var stacks = await app.CreateClient().GetFromJsonAsync<StackView[]>(
             $"/api/environments/{agent.EnvironmentId}/stacks", AggregatorApp.Json, Ct);
         Assert.Equal(Sha, stacks!.Single().DeployedCommit);
+    }
+
+    [Fact]
+    public async Task Branch_status_counts_the_commits_the_stack_does_not_run()
+    {
+        await using var app = new AggregatorApp();
+        await using var agent = await app.EnrollAndConnectAsync();
+        app.Git.Snapshot = Snapshot(("compose.yaml", "services:\n  web:\n    image: nginx:1.27\n"));
+        var stack = await CreateStackAsync(app, agent, "compose.yaml");
+        var client = app.CreateClient();
+
+        var before = await client.GetFromJsonAsync<BranchView>($"/api/stacks/{stack.Id}/branch", AggregatorApp.Json, Ct);
+        Assert.Equal(new BranchView(Sha, null, false), before);
+
+        var queued = await QueueAsync(app, stack.Id);
+        var command = await agent.ReceiveAsync();
+        await agent.SendAsync(new AgentMessage { Result = new CommandResult { RequestId = command.RequestId } });
+        await WaitUntilFinishedAsync(app, queued.Id);
+
+        Assert.Equal(new BranchView(Sha, 0, false), await client.GetFromJsonAsync<BranchView>($"/api/stacks/{stack.Id}/branch", AggregatorApp.Json, Ct));
+
+        const string next = "1111111111111111111111111111111111111111";
+        app.Git.Snapshot = app.Git.Snapshot with { Commit = CommitSha.Parse(next) };
+        app.Commits.Messages[$"{Sha}..{next}"] = ["two", "one"];
+        Assert.Equal(new BranchView(next, 2, false), await client.GetFromJsonAsync<BranchView>($"/api/stacks/{stack.Id}/branch", AggregatorApp.Json, Ct));
+    }
+
+    [Fact]
+    public async Task Branch_status_of_a_missing_branch_is_a_conflict()
+    {
+        await using var app = new AggregatorApp();
+        await using var agent = await app.EnrollAndConnectAsync();
+        app.Git.Snapshot = Snapshot(("compose.yaml", "services:\n  web:\n    image: nginx:1.27\n"));
+        var stack = await CreateStackAsync(app, agent, "compose.yaml");
+        app.Git.Snapshot = null;
+
+        await HttpAssert.StatusAsync(HttpStatusCode.Conflict, app.CreateClient().GetAsync($"/api/stacks/{stack.Id}/branch", Ct));
+    }
+
+    [Fact]
+    public async Task Info_gives_the_aggregator_version_to_signed_in_users()
+    {
+        await using var app = new AggregatorApp();
+
+        var info = await app.CreateClient().GetFromJsonAsync<InfoView>("/api/info", AggregatorApp.Json, Ct);
+        Assert.Matches(@"^\d+\.\d+\.\d+", info!.Version);
+        Assert.DoesNotContain('+', info.Version);
     }
 
     [Fact]
@@ -392,7 +440,8 @@ public class DeploymentTests
     private static GitSnapshot Snapshot(params (string Path, string Content)[] files) => new(
         CommitSha.Parse(Sha),
         files.Select(f => new SourceFile(StackFilePath.Parse(f.Path), Encoding.UTF8.GetBytes(f.Content), IsExecutable: false)).ToList(),
-        []);
+        [],
+        Subject: "Deploy web");
 
     private static async Task<StackView> CreateStackAsync(AggregatorApp app, FakeAgent agent, string composePath)
     {
@@ -461,7 +510,12 @@ public class DeploymentTests
 
     private sealed record StackView(Guid Id, string Name, string? DeployedCommit, string? HeldCommit = null, DateTimeOffset? HeldSince = null);
 
-    private sealed record DeploymentView(Guid Id, string Status, string? Commit, string? Error, LogLineView[] Log, string? Trigger = null, int Number = 0);
+    private sealed record DeploymentView(
+        Guid Id, string Status, string? Commit, string? Error, LogLineView[] Log, string? Trigger = null, int Number = 0, string? CommitSubject = null);
+
+    private sealed record BranchView(string Head, int? CommitsAhead, bool MoreAhead);
+
+    private sealed record InfoView(string Version);
 
     private sealed record LogLineView(string Level, string Text);
 }

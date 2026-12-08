@@ -1,9 +1,11 @@
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { Outlet, createFileRoute, useMatchRoute } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
-import { notificationChannelsQuery, notificationRulesQuery } from "@/api/queries";
+import { notificationChannelsQuery, notificationRulesQuery, notificationsQuery } from "@/api/queries";
+import { useNow } from "@/components/home/home-cards";
 import { type RouteTab, RouteTabs } from "@/components/layout/route-tabs";
 import { Badge } from "@/components/ui/badge";
+import { formatAgo } from "@/lib/format";
 
 export const Route = createFileRoute("/_authed/notifications")({
   component: NotificationsLayout,
@@ -14,8 +16,11 @@ export const Route = createFileRoute("/_authed/notifications")({
  * keeps its header, without the tabs.
  */
 function NotificationsLayout() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const now = useNow();
   const matchRoute = useMatchRoute();
+  // The newest notification, for "last sent"; notification events keep the list fresh.
+  const latest = useQuery(notificationsQuery(1)).data?.[0];
   const channels = useQuery(notificationChannelsQuery);
   const rules = useQueries({ queries: (channels.data ?? []).map((c) => notificationRulesQuery(c.id)) });
 
@@ -51,6 +56,13 @@ function NotificationsLayout() {
           <p className="text-muted-foreground flex flex-wrap gap-x-3 text-sm">
             <span>{t("notifications.summary.channels", { count: channels.data.length })}</span>
             {ruleCount !== undefined && <span>{t("notifications.summary.rules", { count: ruleCount })}</span>}
+            {latest && (
+              <span className={latest.status === "Failed" ? "text-destructive" : undefined}>
+                {t(latest.status === "Failed" ? "notifications.summary.lastFailed" : "notifications.summary.last", {
+                  when: formatAgo(latest.finishedAt ?? latest.occurredAt, now, i18n.resolvedLanguage),
+                })}
+              </span>
+            )}
           </p>
         )}
       </div>

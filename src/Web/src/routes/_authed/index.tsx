@@ -1,7 +1,7 @@
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
-import { environmentsQuery, meQuery } from "@/api/queries";
+import { aggregatorInfoQuery, environmentsQuery, meQuery } from "@/api/queries";
 import {
   ActivityCard,
   AttentionCard,
@@ -27,7 +27,8 @@ function HomeScreen() {
   const { data: me } = useQuery(meQuery);
   const { data: environments } = useSuspenseQuery(environmentsQuery);
   const { data, latest, recent, overviewError } = useHomeData({ fetchAgents: true });
-  const attention = attentionOf(data, latest);
+  const { data: info } = useQuery(aggregatorInfoQuery);
+  const attention = attentionOf(data, latest, info?.version);
   const isAdmin = me?.isAdmin ?? false;
 
   if (environments.length === 0) {

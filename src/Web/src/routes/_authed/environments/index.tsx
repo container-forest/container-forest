@@ -1,7 +1,7 @@
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
-import { currentMetricsQuery, environmentsQuery } from "@/api/queries";
+import { aggregatorInfoQuery, currentMetricsQuery, environmentsQuery } from "@/api/queries";
 import { CreateEnvironmentDialog, EditEnvironmentDialog } from "@/components/environments/environment-dialogs";
 import { ErrorText } from "@/components/form-messages";
 import { HealthDot, StackSquares, SummaryText } from "@/components/home/home-cards";
@@ -26,9 +26,9 @@ import {
   filterEnvironmentsByText,
   fleetFilters,
   hostUsageOf,
+  agentTargetVersion,
   isAgentBehind,
   matchesFleetFilter,
-  newestAgentVersion,
   tokenStateOf,
 } from "@/features/environments/model";
 import { type EnvironmentData, environmentSummary, stackHealths } from "@/features/home/model";
@@ -72,7 +72,8 @@ function EnvironmentsScreen() {
   const usageById = new Map(all.map((e, i) => [e.id, e.isOnline ? hostUsageOf(metrics[i]?.data) : undefined]));
   const { data, latest } = useHomeData({ fetchAgents: true });
   const dataById = new Map(data.map((d) => [d.environment.id, d]));
-  const newest = newestAgentVersion(all);
+  const { data: info } = useQuery(aggregatorInfoQuery);
+  const newest = agentTargetVersion(all, info?.version);
 
   const byText = filterEnvironmentsByText(all, search.q);
   const show = search.show ?? "all";
@@ -90,7 +91,11 @@ function EnvironmentsScreen() {
           <p className="text-muted-foreground mt-1 flex flex-wrap gap-x-3 gap-y-1 text-sm">
             <span>{t("environments.summary.online", { online, total: all.length })}</span>
             <span>{t("home.counts.stacks", { count: stackCount })}</span>
-            {newest && <span>{t("environments.summary.newest", { version: newest })}</span>}
+            {info ? (
+              <span>{t("environments.summary.aggregator", { version: info.version })}</span>
+            ) : (
+              newest && <span>{t("environments.summary.newest", { version: newest })}</span>
+            )}
           </p>
         </div>
         {/* Only a convenience: the aggregator refuses non-administrators anyway. */}

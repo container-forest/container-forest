@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { containersQuery, deploymentsQuery } from "@/api/queries";
+import { containersQuery, deploymentsQuery, stackBranchQuery } from "@/api/queries";
 import { useDeployStackMutation, useReleaseHoldMutation, useStackActionMutation } from "@/api/stacks";
 import { ConfirmAction } from "@/components/confirm-action";
 import { ErrorText } from "@/components/form-messages";
@@ -61,6 +61,8 @@ export function StackHeader({ stack, back }: { stack: Stack; back: Back }) {
   const deployments = useQuery(deploymentsQuery(stack.id));
   const containers = useQuery(containersQuery(stack.environmentId));
   const status = stackStatusOf(stack, deployments.data, containers.isSuccess ? containers.data : undefined);
+  const branch = useQuery({ ...stackBranchQuery(stack.id, stack.deployedCommit), enabled: !!stack.deployedCommit });
+  const ahead = branch.data?.moreAhead ? "99+" : branch.data?.commitsAhead ? String(branch.data.commitsAhead) : undefined;
 
   return (
     <div className="grid gap-4">
@@ -79,6 +81,11 @@ export function StackHeader({ stack, back }: { stack: Stack; back: Back }) {
             <span className="font-mono">
               {stack.branch} · {stack.composePath}
             </span>
+            {ahead !== undefined && !stack.heldCommit && (
+              <span className="text-amber-700 dark:text-amber-300" title={branch.data?.head}>
+                {t("stack.header.ahead", { n: ahead })}
+              </span>
+            )}
             {stack.deployedAt && (
               <span>{t("stack.header.deployedAt", { date: formatDateTime(stack.deployedAt, i18n.resolvedLanguage) })}</span>
             )}

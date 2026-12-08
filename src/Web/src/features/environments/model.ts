@@ -110,15 +110,23 @@ export function compareVersions(a: string, b: string): number {
   return 0;
 }
 
-/**
- * The newest agent version among the environments. The aggregator does not publish its own version, so an agent is
- * "behind" when another environment already runs a newer one.
- */
+/** The newest agent version among the environments. */
 export function newestAgentVersion(environments: readonly Pick<Environment, "agentVersion">[]): string | undefined {
   return environments
     .map((e) => e.agentVersion)
     .filter((v): v is string => !!v)
     .reduce<string | undefined>((newest, v) => (newest === undefined || compareVersions(v, newest) > 0 ? v : newest), undefined);
+}
+
+/**
+ * The version agents should run: the aggregator's, or while it is unknown (an older aggregator, or the request
+ * failed) the newest one another environment already runs.
+ */
+export function agentTargetVersion(
+  environments: readonly Pick<Environment, "agentVersion">[],
+  aggregatorVersion: string | undefined,
+): string | undefined {
+  return aggregatorVersion ?? newestAgentVersion(environments);
 }
 
 export function isAgentBehind(environment: Pick<Environment, "agentVersion">, newest: string | undefined): boolean {

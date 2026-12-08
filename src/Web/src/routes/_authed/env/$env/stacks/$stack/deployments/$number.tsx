@@ -85,7 +85,7 @@ function DeploymentScreen() {
     <div className="grid grid-cols-1 gap-6">
       <PageHeader
         back={<BackLink {...back} />}
-        title={t("deployment.title", { date: formatDateTime(deployment.queuedAt, language) })}
+        title={deployment.commitSubject ?? t("deployment.title", { date: formatDateTime(deployment.queuedAt, language) })}
         badges={<DeploymentStatusBadge status={deployment.status} />}
         meta={
           <>
@@ -93,6 +93,7 @@ function DeploymentScreen() {
               {shortCommit(deployment.commit) ?? "—"}
             </span>
             <span>#{deployment.number}</span>
+            {deployment.commitSubject && <span>{formatDateTime(deployment.queuedAt, language)}</span>}
             <span>{t(`deployments.trigger.${deployment.trigger}`)}</span>
             {seconds !== null && <span>{t("deployments.duration", splitDuration(seconds))}</span>}
           </>

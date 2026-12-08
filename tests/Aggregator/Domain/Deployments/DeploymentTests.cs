@@ -23,6 +23,33 @@ public class DeploymentTests
         Assert.Equal(TimeSpan.FromSeconds(30), deployment.Duration);
     }
 
+    [Theory]
+    [InlineData("Bump bot to 1.14.2", "Bump bot to 1.14.2")]
+    [InlineData("  Subject\nBody line", "Subject")]
+    [InlineData("   ", null)]
+    [InlineData(null, null)]
+    public void Records_the_first_line_of_the_commit_message(string? message, string? expected)
+    {
+        var deployment = Deployment.QueueManual(StackId.New(), UserId.New(), ImagePullPolicy.Always, Now);
+        deployment.Start(Now);
+
+        deployment.RecordCommitSubject(message);
+
+        Assert.Equal(expected, deployment.CommitSubject);
+    }
+
+    [Fact]
+    public void Cuts_a_long_commit_subject()
+    {
+        var deployment = Deployment.QueueManual(StackId.New(), UserId.New(), ImagePullPolicy.Always, Now);
+        deployment.Start(Now);
+
+        deployment.RecordCommitSubject(new string('x', 500));
+
+        Assert.Equal(Deployment.MaxCommitSubjectLength, deployment.CommitSubject!.Length);
+        Assert.EndsWith("…", deployment.CommitSubject, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void Rehydration_is_pinned_to_the_deployed_commit_from_the_start()
     {

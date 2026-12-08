@@ -161,6 +161,8 @@ function attentionKey(item: AttentionItem): string {
   switch (item.kind) {
     case "agentOffline":
       return `a:${item.environment.id}`;
+    case "agentBehind":
+      return `v:${item.environment.id}`;
     case "deploymentFailed":
       return `d:${item.deployment.id}`;
     case "containerCrashed":
@@ -184,6 +186,14 @@ function AttentionRow({ item }: { item: AttentionItem }) {
           t("home.attention.agentOffline", { name: item.environment.name }),
           [item.environment.lastSeenAt && t("home.attention.lastSeen", { when: ago(item.environment.lastSeenAt) })],
           <Link {...environmentLink(env)}>{t("home.attention.open")}</Link>,
+        ] as const;
+      case "agentBehind":
+        return [
+          t("home.attention.agentBehind", { name: item.environment.name }),
+          [t("home.attention.versions", { agent: item.environment.agentVersion, aggregator: item.version })],
+          <Link to="/env/$env/agent" params={{ env }}>
+            {t("home.attention.upgrade")}
+          </Link>,
         ] as const;
       case "deploymentFailed":
         return [
@@ -300,6 +310,11 @@ export function RecentDeploymentsCard({ recent, error }: { recent: readonly Plac
                       >
                         {deployment.stackName} <span className="text-muted-foreground font-normal">#{deployment.number}</span>
                       </Link>
+                    )}
+                    {deployment.commitSubject && (
+                      <span className="truncate text-xs" title={deployment.commitSubject}>
+                        {deployment.commitSubject}
+                      </span>
                     )}
                     <span className="text-muted-foreground truncate font-mono text-xs">
                       {[environment?.name, shortCommit(deployment.commit), t(`deployments.trigger.${deployment.trigger}`)].filter(Boolean).join(" · ")}

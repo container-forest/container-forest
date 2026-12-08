@@ -92,6 +92,7 @@ public sealed class LibGit2SharpGitSourceTests : IDisposable
         Assert.Equal(sha, snapshot.Commit.Value);
         Assert.Equal(["compose.yaml", "conf/nginx.conf"], snapshot.Files.Select(f => f.Path.Value).Order());
         Assert.Equal("services: {}", Encoding.UTF8.GetString(snapshot.Files.Single(f => f.Path.Value == "compose.yaml").Content));
+        Assert.Equal("test", snapshot.Subject);
     }
 
     [Fact]

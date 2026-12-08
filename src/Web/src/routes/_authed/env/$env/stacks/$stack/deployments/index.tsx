@@ -128,6 +128,11 @@ function DeploymentHistoryScreen() {
                   </TableCell>
                   <TableCell className="hidden text-sm sm:table-cell">
                     <span className="font-mono">{shortCommit(deployment.commit) ?? "—"}</span>
+                    {deployment.commitSubject && (
+                      <div className="max-w-80 truncate" title={deployment.commitSubject}>
+                        {deployment.commitSubject}
+                      </div>
+                    )}
                     {deployment.endorsement !== "NotChecked" && (
                       <div className="text-muted-foreground text-xs" title={t("deployments.columns.endorsement")}>
                         {t(`deployment.endorsement.status.${deployment.endorsement}`, { name: deployment.signedBy ?? "—" })}

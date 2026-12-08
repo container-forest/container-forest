@@ -617,7 +617,7 @@ internal sealed partial class LibGit2SharpGitSource(
 
         var reader = new TreeReader(maxBytes, directory, cancellationToken);
         reader.Read(tree, prefix: "");
-        return new GitSnapshot(sha, reader.Files, reader.Skipped, OuterAttributes(commit, directory));
+        return new GitSnapshot(sha, reader.Files, reader.Skipped, OuterAttributes(commit, directory), commit.MessageShort);
     }
 
     /// <summary>The .gitattributes of the root and of each directory between it and the stack's directory.</summary>

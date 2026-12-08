@@ -609,6 +609,7 @@ const uk: Translation = {
     summary: {
       online: "Онлайн: {{online}} з {{total}}",
       newest: "Найновіший агент: {{version}}",
+      aggregator: "Агрегатор: {{version}}",
     },
     behind: "відстає",
     uptime: "онлайн, хост працює {{count}} д {{hours}} год",
@@ -699,6 +700,15 @@ const uk: Translation = {
     description: "Агент середовища, його реєстрація, креди registry і ролі.",
     agent: "Агент",
     offlineHint: "Агент зареєстрований, але зараз не підключений. Контейнери на сервері працюють далі; команди до нього не виконуються.",
+    agentVersion: {
+      title: "Версія агента",
+      versions: "Агент: {{agent}}; агрегатор: {{aggregator}}.",
+      agentOnly: "Агент: {{agent}}.",
+      behind: "Агент старіший за агрегатор. Він працює далі, але новим можливостям може знадобитися новий агент.",
+      howTo: "На хості, у каталозі агента (deploy/agent):",
+      copy: "Копіювати",
+      upToDate: "Агент оновлений.",
+    },
     enrollment: {
       title: "Реєстрація агента",
       hint: "Видайте токен і запустіть агента на сервері з наведеним compose-файлом. Токен одноразовий і діє 24 години.",
@@ -1324,6 +1334,9 @@ const uk: Translation = {
       containerCrashed: "{{name}} зупинився",
       containerUnhealthy: "{{name}} нездоровий",
       held: "{{stack}} утримується на {{commit}}",
+      agentBehind: "Агент середовища {{name}} відстає",
+      versions: "агент {{agent}}, агрегатор {{aggregator}}",
+      upgrade: "Як оновити",
       heldSince: "з {{when}}",
       open: "Відкрити",
       logs: "Логи",
@@ -1442,6 +1455,7 @@ const uk: Translation = {
     groups: { deployments: "Деплої", imageHook: "Хук образів" },
     back: "Усі стеки",
     header: {
+      ahead: "нових комітів у гілці: {{n}}",
       deployedAt: "розгорнуто {{date}}",
       pin: "Закріпити в бічній панелі",
       unpin: "Відкріпити з бічної панелі",
@@ -2412,7 +2426,12 @@ const uk: Translation = {
   },
   notifications: {
     title: "Сповіщення",
-    summary: { channels: "Каналів Discord: {{count}}", rules: "Правил: {{count}}" },
+    summary: {
+      channels: "Каналів Discord: {{count}}",
+      rules: "Правил: {{count}}",
+      last: "останнє сповіщення {{when}}",
+      lastFailed: "останнє сповіщення не надіслано {{when}}",
+    },
     grid: {
       description: "Події по рядках, канали по стовпцях. Кожна плашка — правило: звідки беруться його події. Клацніть, щоб змінити події; + додає правило в цей канал.",
       event: "Подія",

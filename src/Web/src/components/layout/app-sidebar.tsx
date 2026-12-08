@@ -3,7 +3,7 @@ import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { type ComponentType, type ReactNode, type SVGProps } from "react";
 import { useTranslation } from "react-i18next";
 import { useLogoutMutation } from "@/api/auth";
-import { environmentsQuery, meQuery } from "@/api/queries";
+import { aggregatorInfoQuery, environmentsQuery, meQuery } from "@/api/queries";
 import { isEditorRole } from "@/api/users";
 import {
   HomeIcon,
@@ -231,7 +231,8 @@ export function SidebarContent({ onNavigate = () => {}, rail = false }: { onNavi
   ].filter((item) => item !== false);
   // Counts from what is loaded: the home page asks the agents, other pages leave their containers in the cache.
   const home = useHomeData({ fetchAgents: false });
-  const attention = attentionOf(home.data, home.latest).length;
+  const { data: info } = useQuery(aggregatorInfoQuery);
+  const attention = attentionOf(home.data, home.latest, info?.version).length;
   const current = home.data.find((d) => d.environment.id === environment?.id);
   const containerProblems = current?.containers?.filter((c) => hasCrashed(c) || isUnhealthy(c)).length ?? 0;
   // The open page is an administration page: its group shows however it was left.

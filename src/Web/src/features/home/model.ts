@@ -1,6 +1,6 @@
 import type { components } from "@/api/schema.gen";
 import type { Container } from "@/features/containers/model";
-import type { Environment } from "@/features/environments/model";
+import { agentTargetVersion, type Environment, isAgentBehind } from "@/features/environments/model";
 import type { Stack } from "@/features/stacks/model";
 import type { UnmanagedStack } from "@/features/unmanaged-stacks/model";
 
@@ -90,18 +90,30 @@ export function stackHealth(
 /** Something the user should look at, worst first. */
 export type AttentionItem =
   | { kind: "agentOffline"; health: "bad"; environment: Environment }
+  | { kind: "agentBehind"; health: "warn"; environment: Environment; version: string }
   | { kind: "deploymentFailed"; health: "bad"; environment: Environment; deployment: PlacedDeployment }
   | { kind: "containerCrashed" | "containerUnhealthy"; health: Health; environment: Environment; container: Container }
   | { kind: "held"; health: "warn"; environment: Environment; stack: Stack };
 
 const healthOrder: Record<Health, number> = { bad: 0, warn: 1, unknown: 2, idle: 3, ok: 4 };
 
-export function attentionOf(data: readonly EnvironmentData[], latest: readonly PlacedDeployment[] | undefined): AttentionItem[] {
+/** @param aggregatorVersion Agents older than it are behind; without it, those older than the newest agent are. */
+export function attentionOf(
+  data: readonly EnvironmentData[],
+  latest: readonly PlacedDeployment[] | undefined,
+  aggregatorVersion?: string,
+): AttentionItem[] {
   const items: AttentionItem[] = [];
+  const target = agentTargetVersion(
+    data.map((d) => d.environment),
+    aggregatorVersion,
+  );
   for (const { environment, stacks, containers } of data) {
     // An agent that never connected is a setup step (the environment page says so), not an outage.
     if (!environment.isOnline && environment.isEnrolled && environment.lastSeenAt !== null) {
       items.push({ kind: "agentOffline", health: "bad", environment });
+    } else if (target !== undefined && isAgentBehind(environment, target)) {
+      items.push({ kind: "agentBehind", health: "warn", environment, version: target });
     }
 
     for (const deployment of latest ?? []) {

@@ -45,6 +45,36 @@
         }
       }
     },
+    "/api/info": {
+      "get": {
+        "tags": [
+          "Account"
+        ],
+        "operationId": "GetAggregatorInfo",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AggregatorInfoResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/users/{id}/two-factor": {
       "delete": {
         "tags": [
@@ -8741,6 +8771,77 @@
         }
       }
     },
+    "/api/stacks/{id}/branch": {
+      "get": {
+        "tags": [
+          "Stacks"
+        ],
+        "operationId": "GetStackBranch",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StackBranchResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/stacks/{id}/source": {
       "put": {
         "tags": [
@@ -12707,6 +12808,17 @@
           }
         }
       },
+      "AggregatorInfoResponse": {
+        "required": [
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "string"
+          }
+        }
+      },
       "AggregatorSigningKeyResponse": {
         "required": [
           "id",
@@ -14734,6 +14846,12 @@
             ],
             "format": "int32",
             "default": 0
+          },
+          "commitSubject": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -14893,6 +15011,12 @@
             ],
             "format": "int32",
             "default": 0
+          },
+          "commitSubject": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -16771,6 +16895,12 @@
           },
           "unchanged": {
             "type": "boolean"
+          },
+          "commitSubject": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -17946,6 +18076,31 @@
           "content": {
             "type": "string",
             "format": "byte"
+          }
+        }
+      },
+      "StackBranchResponse": {
+        "required": [
+          "head",
+          "commitsAhead",
+          "moreAhead"
+        ],
+        "type": "object",
+        "properties": {
+          "head": {
+            "type": "string"
+          },
+          "commitsAhead": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "moreAhead": {
+            "type": "boolean"
           }
         }
       },

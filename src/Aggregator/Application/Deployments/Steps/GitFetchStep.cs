@@ -25,6 +25,7 @@ public sealed class GitFetchStep(IGitSource git, ISecretProtector protector, Dep
         context.Deployment.ResolveCommit(commit);
         var source = await git.ReadAsync(context.Repository, commit, directory, options.MaxBundleBytes, cancellationToken);
         context.Source = source;
+        context.Deployment.RecordCommitSubject(source.Subject);
 
         var where = directory.Length == 0 ? "repository root" : $"'{directory}'";
         context.Info($"Commit {source.Commit.Short} on {stack.Branch}: {source.Files.Count} file(s) in {where}.");

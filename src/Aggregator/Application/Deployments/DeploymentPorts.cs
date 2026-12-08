@@ -62,11 +62,13 @@ public sealed record GitAccess(GitCredentials? Credentials, bool IsTrustedHost)
 /// The .gitattributes files of the directories above the one read (from the root down); those inside it are among
 /// <paramref name="Files"/>. They say which files the forest git filter encrypts (ADR-0010).
 /// </param>
+/// <param name="Subject">The first line of the commit's message; null when unknown.</param>
 public sealed record GitSnapshot(
     CommitSha Commit,
     IReadOnlyList<SourceFile> Files,
     IReadOnlyList<string> SkippedPaths,
-    IReadOnlyList<GitAttributesFile>? OuterAttributes = null);
+    IReadOnlyList<GitAttributesFile>? OuterAttributes = null,
+    string? Subject = null);
 
 /// <param name="IsSecret">Decrypted from SOPS: the agent keeps it in memory (tmpfs), never on the host's disk.</param>
 public sealed record SourceFile(StackFilePath Path, byte[] Content, bool IsExecutable, bool IsSecret = false);
@@ -148,7 +150,8 @@ public sealed record DeploymentSummary(
     CommitEndorsement Endorsement = CommitEndorsement.NotChecked,
     string? SignerName = null,
     bool Unchanged = false,
-    int Number = 0);
+    int Number = 0,
+    string? CommitSubject = null);
 
 /// <summary>Configuration section "Deployments" (env: CF_DEPLOYMENTS__...).</summary>
 public sealed class DeploymentOptions

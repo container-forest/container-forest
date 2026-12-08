@@ -11,6 +11,13 @@ export const meQuery = queryOptions({
   staleTime: 60_000,
 });
 
+/** The aggregator's version; agents older than it are behind. An upgrade restarts the aggregator, which refetches everything. */
+export const aggregatorInfoQuery = queryOptions({
+  queryKey: ["info"],
+  queryFn: async ({ signal }) => unwrap(await api.GET("/api/info", { signal })),
+  staleTime: 10 * 60_000,
+});
+
 /** Whether backups run and how the latest ones went (ADR-0014). Administrators only. */
 export const backupStatusQuery = queryOptions({
   queryKey: ["backup", "status"],
@@ -306,6 +313,19 @@ export const stackQuery = (id: string) =>
   queryOptions({
     queryKey: ["stacks", id],
     queryFn: async ({ signal }) => unwrap(await api.GET("/api/stacks/{id}", { params: { path: { id } }, signal })),
+  });
+
+/**
+ * How far the stack's branch is ahead of the deployed commit. The aggregator fetches the branch for it, so the key
+ * stays out of `["stacks", …]`, which live updates make stale often; a new deployed commit is a new key.
+ */
+export const stackBranchQuery = (stackId: string, deployedCommit: string | null | undefined) =>
+  queryOptions({
+    queryKey: ["stack-branch", stackId, deployedCommit ?? null],
+    queryFn: async ({ signal }) =>
+      unwrap(await api.GET("/api/stacks/{id}/branch", { params: { path: { id: stackId } }, signal })),
+    staleTime: 2 * 60_000,
+    retry: false,
   });
 
 /** The stack's latest deployments, newest first (at most 50). */

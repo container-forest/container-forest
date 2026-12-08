@@ -22,19 +22,18 @@ function TokensScreen() {
   const revokeError = revoke.error ? describeError(revoke.error) : undefined;
 
   return (
-    <div className="grid gap-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div className="max-w-2xl">
-          <h2 className="font-heading text-xl font-semibold">{t("tokens.title")}</h2>
-          <p className="text-muted-foreground mt-1">{t("tokens.description")}</p>
-        </div>
+    <div className="grid gap-4">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <p className="text-muted-foreground max-w-2xl text-sm">{t("tokens.description")}</p>
         <CreateTokenDialog />
       </div>
 
       {tokens.length === 0 ? (
-        <p className="text-muted-foreground">{t("tokens.empty")}</p>
+        <p className="text-muted-foreground text-sm">{t("tokens.empty")}</p>
       ) : (
-        <TokenTable tokens={tokens} revoking={revoke.isPending} onRevoke={(token) => revoke.mutate(token.id)} />
+        <div className="bg-card rounded-[14px] border px-2 py-1">
+          <TokenTable tokens={tokens} revoking={revoke.isPending} onRevoke={(token) => revoke.mutate(token.id)} />
+        </div>
       )}
       <div aria-live="polite">
         {revokeError && (

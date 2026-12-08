@@ -37,6 +37,8 @@ import { Route as AuthedEnvironmentsEnvironmentIdRouteImport } from './routes/_a
 import { Route as AuthedMeIndexRouteImport } from './routes/_authed/me/index'
 import { Route as AuthedMeAppearanceRouteImport } from './routes/_authed/me/appearance'
 import { Route as AuthedMeDiscordRouteImport } from './routes/_authed/me/discord'
+import { Route as AuthedMeSecurityRouteImport } from './routes/_authed/me/security'
+import { Route as AuthedMeSigningKeysRouteImport } from './routes/_authed/me/signing-keys'
 import { Route as AuthedMeTokensRouteImport } from './routes/_authed/me/tokens'
 import { Route as AuthedNotificationsIndexRouteImport } from './routes/_authed/notifications/index'
 import { Route as AuthedNotificationsHistoryRouteImport } from './routes/_authed/notifications/history'
@@ -229,6 +231,16 @@ const AuthedMeAppearanceRoute = AuthedMeAppearanceRouteImport.update({
 const AuthedMeDiscordRoute = AuthedMeDiscordRouteImport.update({
   id: '/discord',
   path: '/discord',
+  getParentRoute: () => AuthedMeRouteRoute,
+} as any)
+const AuthedMeSecurityRoute = AuthedMeSecurityRouteImport.update({
+  id: '/security',
+  path: '/security',
+  getParentRoute: () => AuthedMeRouteRoute,
+} as any)
+const AuthedMeSigningKeysRoute = AuthedMeSigningKeysRouteImport.update({
+  id: '/signing-keys',
+  path: '/signing-keys',
   getParentRoute: () => AuthedMeRouteRoute,
 } as any)
 const AuthedMeTokensRoute = AuthedMeTokensRouteImport.update({
@@ -545,6 +557,8 @@ export interface FileRoutesByFullPath {
   '/environments/$environmentId': typeof AuthedEnvironmentsEnvironmentIdRoute
   '/me/appearance': typeof AuthedMeAppearanceRoute
   '/me/discord': typeof AuthedMeDiscordRoute
+  '/me/security': typeof AuthedMeSecurityRoute
+  '/me/signing-keys': typeof AuthedMeSigningKeysRoute
   '/me/tokens': typeof AuthedMeTokensRoute
   '/notifications/history': typeof AuthedNotificationsHistoryRoute
   '/notifications/rules': typeof AuthedNotificationsRulesRoute
@@ -617,6 +631,8 @@ export interface FileRoutesByTo {
   '/environments/$environmentId': typeof AuthedEnvironmentsEnvironmentIdRoute
   '/me/appearance': typeof AuthedMeAppearanceRoute
   '/me/discord': typeof AuthedMeDiscordRoute
+  '/me/security': typeof AuthedMeSecurityRoute
+  '/me/signing-keys': typeof AuthedMeSigningKeysRoute
   '/me/tokens': typeof AuthedMeTokensRoute
   '/notifications/history': typeof AuthedNotificationsHistoryRoute
   '/notifications/rules': typeof AuthedNotificationsRulesRoute
@@ -694,6 +710,8 @@ export interface FileRoutesById {
   '/_authed/environments/$environmentId': typeof AuthedEnvironmentsEnvironmentIdRoute
   '/_authed/me/appearance': typeof AuthedMeAppearanceRoute
   '/_authed/me/discord': typeof AuthedMeDiscordRoute
+  '/_authed/me/security': typeof AuthedMeSecurityRoute
+  '/_authed/me/signing-keys': typeof AuthedMeSigningKeysRoute
   '/_authed/me/tokens': typeof AuthedMeTokensRoute
   '/_authed/notifications/history': typeof AuthedNotificationsHistoryRoute
   '/_authed/notifications/rules': typeof AuthedNotificationsRulesRoute
@@ -775,6 +793,8 @@ export interface FileRouteTypes {
     | '/environments/$environmentId'
     | '/me/appearance'
     | '/me/discord'
+    | '/me/security'
+    | '/me/signing-keys'
     | '/me/tokens'
     | '/notifications/history'
     | '/notifications/rules'
@@ -847,6 +867,8 @@ export interface FileRouteTypes {
     | '/environments/$environmentId'
     | '/me/appearance'
     | '/me/discord'
+    | '/me/security'
+    | '/me/signing-keys'
     | '/me/tokens'
     | '/notifications/history'
     | '/notifications/rules'
@@ -923,6 +945,8 @@ export interface FileRouteTypes {
     | '/_authed/environments/$environmentId'
     | '/_authed/me/appearance'
     | '/_authed/me/discord'
+    | '/_authed/me/security'
+    | '/_authed/me/signing-keys'
     | '/_authed/me/tokens'
     | '/_authed/notifications/history'
     | '/_authed/notifications/rules'
@@ -1178,6 +1202,20 @@ declare module '@tanstack/react-router' {
       path: '/discord'
       fullPath: '/me/discord'
       preLoaderRoute: typeof AuthedMeDiscordRouteImport
+      parentRoute: typeof AuthedMeRouteRoute
+    }
+    '/_authed/me/security': {
+      id: '/_authed/me/security'
+      path: '/security'
+      fullPath: '/me/security'
+      preLoaderRoute: typeof AuthedMeSecurityRouteImport
+      parentRoute: typeof AuthedMeRouteRoute
+    }
+    '/_authed/me/signing-keys': {
+      id: '/_authed/me/signing-keys'
+      path: '/signing-keys'
+      fullPath: '/me/signing-keys'
+      preLoaderRoute: typeof AuthedMeSigningKeysRouteImport
       parentRoute: typeof AuthedMeRouteRoute
     }
     '/_authed/me/tokens': {
@@ -1549,6 +1587,8 @@ const AuthedAuditRouteRouteWithChildren =
 interface AuthedMeRouteRouteChildren {
   AuthedMeAppearanceRoute: typeof AuthedMeAppearanceRoute
   AuthedMeDiscordRoute: typeof AuthedMeDiscordRoute
+  AuthedMeSecurityRoute: typeof AuthedMeSecurityRoute
+  AuthedMeSigningKeysRoute: typeof AuthedMeSigningKeysRoute
   AuthedMeTokensRoute: typeof AuthedMeTokensRoute
   AuthedMeIndexRoute: typeof AuthedMeIndexRoute
 }
@@ -1556,6 +1596,8 @@ interface AuthedMeRouteRouteChildren {
 const AuthedMeRouteRouteChildren: AuthedMeRouteRouteChildren = {
   AuthedMeAppearanceRoute: AuthedMeAppearanceRoute,
   AuthedMeDiscordRoute: AuthedMeDiscordRoute,
+  AuthedMeSecurityRoute: AuthedMeSecurityRoute,
+  AuthedMeSigningKeysRoute: AuthedMeSigningKeysRoute,
   AuthedMeTokensRoute: AuthedMeTokensRoute,
   AuthedMeIndexRoute: AuthedMeIndexRoute,
 }

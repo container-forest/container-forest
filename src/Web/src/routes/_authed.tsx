@@ -33,8 +33,8 @@ export const Route = createFileRoute("/_authed")({
     }
 
     // An administrator who must set up two-factor first (ADR-0019): the aggregator refuses everything else anyway.
-    if (me.twoFactorSetupRequired && location.pathname !== "/me") {
-      throw redirect({ to: "/me" });
+    if (me.twoFactorSetupRequired && location.pathname !== "/me/security") {
+      throw redirect({ to: "/me/security" });
     }
 
     return { me };

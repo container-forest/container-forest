@@ -69,3 +69,6 @@ export { default as PinIcon } from "~icons/material-symbols/keep-outline-rounded
 export { default as PinFilledIcon } from "~icons/material-symbols/keep-rounded";
 export { default as PanelLeftCloseIcon } from "~icons/material-symbols/left-panel-close-outline-rounded";
 export { default as PanelLeftOpenIcon } from "~icons/material-symbols/left-panel-open-outline-rounded";
+export { default as ChartIcon } from "~icons/material-symbols/monitoring-rounded";
+export { default as ImageIcon } from "~icons/material-symbols/deployed-code-update-outline-rounded";
+export { default as TuneIcon } from "~icons/material-symbols/tune-rounded";

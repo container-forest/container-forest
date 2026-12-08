@@ -30,7 +30,6 @@ import { rowActionsClass, rowClass, rowLinkClass } from "@/lib/row-link";
 import { cn } from "@/lib/utils";
 import { useLiveStatus } from "@/components/live/hub-provider";
 import { pollingInterval } from "@/features/live/model";
-import { MetricsSettingsCard } from "@/components/metrics/metrics-settings-card";
 import { environmentLink } from "@/features/navigation/paths";
 
 export const Route = createFileRoute("/_authed/environments/")({
@@ -176,7 +175,6 @@ function EnvironmentsScreen() {
           </p>
         </>
       )}
-      {me.isAdmin && <MetricsSettingsCard />}
     </div>
   );
 }

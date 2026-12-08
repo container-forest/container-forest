@@ -6,7 +6,7 @@ import { useLogoutMutation } from "@/api/auth";
 import { environmentsQuery, meQuery } from "@/api/queries";
 import { isEditorRole } from "@/api/users";
 import {
-  BackupIcon,
+  TuneIcon,
   BellIcon,
   ChevronDownIcon,
   ChevronsUpDownIcon,
@@ -215,9 +215,9 @@ export function SidebarContent({ onNavigate = () => {}, rail = false }: { onNavi
     canSeeRepositories && { key: "repositories" as const, active: at("/repositories", "/git-connections"), icon: FolderGitIcon, to: "/repositories" as const },
     isAdmin && { key: "users" as const, active: at("/users"), icon: UsersIcon, to: "/users" as const },
     isAdmin && { key: "notifications" as const, active: at("/notifications"), icon: BellIcon, to: "/notifications" as const },
-    isAdmin && { key: "backup" as const, active: at("/backup"), icon: BackupIcon, to: "/backup" as const },
     isAdmin && { key: "terminals" as const, active: at("/terminals"), icon: TerminalIcon, to: "/terminals" as const },
     isAdmin && { key: "audit" as const, active: at("/audit"), icon: FileSearchIcon, to: "/audit" as const },
+    isAdmin && { key: "systemSettings" as const, active: at("/admin/settings"), icon: TuneIcon, to: "/admin/settings" as const },
   ].filter((item) => item !== false);
   // The open page is an administration page: its group shows however it was left.
   const showAdmin = rail || adminOpen || adminItems.some((item) => item.active);

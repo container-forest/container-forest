@@ -1,12 +1,10 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useSuspenseQuery } from "@tanstack/react-query";
-import { type ErrorComponentProps, createFileRoute } from "@tanstack/react-router";
+import { type ErrorComponentProps } from "@tanstack/react-router";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
 import { hasStatus } from "@/api/client";
-import { userQuery } from "@/api/queries";
 import {
   type Role,
   type RoleAssignment,
@@ -30,70 +28,20 @@ import {
   UserCheckIcon,
   UserXIcon,
 } from "@/components/icons";
-import { BackLink, useBack } from "@/components/navigation/back-link";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { UserPasskeysCard } from "@/components/passkeys/user-passkeys-card";
-import { UserSigningKeysCard } from "@/components/signing-keys/user-signing-keys-card";
-import { UserTokensCard } from "@/components/tokens/user-tokens-card";
 import { GrantRoleForm } from "@/components/users/grant-role-form";
 import { ResetPasswordDialog } from "@/components/users/reset-password-dialog";
-import { UserKindBadge, UserStatusBadge, UserTwoFactorBadge } from "@/components/users/user-badges";
-import { UserTwoFactorCard } from "@/components/two-factor/user-two-factor-card";
-import { fromSearchSchema, rememberedListSearch } from "@/features/navigation/back";
 import type { MessageKey } from "@/i18n";
 import { formatDate, formatDateTime } from "@/lib/format";
-import { userNamePattern, userStatus } from "@/lib/users";
+import { userNamePattern } from "@/lib/users";
 import { cn } from "@/lib/utils";
 
-export const Route = createFileRoute("/_authed/users/$userId")({
-  validateSearch: z.object({ from: fromSearchSchema }),
-  loader: ({ context, params }) => context.queryClient.ensureQueryData(userQuery(params.userId)),
-  component: UserScreen,
-  errorComponent: UserLoadError,
-});
-
-/** One user: name, access, password and roles. Administrators only. */
-function UserScreen() {
-  const { t, i18n } = useTranslation();
-  const { userId } = Route.useParams();
-  const { data } = useSuspenseQuery(userQuery(userId));
-  const { user, roleAssignments } = data;
-  const now = new Date();
-  const back = useBack(Route.useSearch().from, {}, { link: { to: "/users", search: rememberedListSearch("users") ?? {} }, label: t("user.back") });
-
-  return (
-    <div className="mx-auto grid w-full max-w-3xl gap-6">
-      <div className="grid gap-3">
-        <BackLink {...back} />
-        <div className="flex flex-wrap items-center gap-3">
-          <h1 className="font-heading text-2xl font-semibold">{user.userName}</h1>
-          <UserKindBadge user={user} />
-          <UserTwoFactorBadge user={user} />
-          <UserStatusBadge user={user} now={now} />
-        </div>
-        <p className="text-muted-foreground text-sm">
-          {t("user.createdAt", { date: formatDateTime(user.createdAt, i18n.resolvedLanguage) })}
-        </p>
-      </div>
-
-      {userStatus(user, now) === "locked" && <LockoutCard user={user} />}
-      <RenameCard key={user.userName} user={user} />
-      <AccessCard user={user} />
-      <RolesCard user={user} assignments={roleAssignments} />
-      {user.twoFactorEnabled && <UserTwoFactorCard user={user} />}
-      <UserPasskeysCard userId={user.id} />
-      <UserSigningKeysCard userId={user.id} />
-      <UserTokensCard userId={user.id} />
-    </div>
-  );
-}
-
-function LockoutCard({ user }: { user: User }) {
+export function LockoutCard({ user }: { user: User }) {
   const { t, i18n } = useTranslation();
   const unlock = useUnlockUserMutation(user.id);
 
@@ -118,7 +66,7 @@ const renameSchema = z.object({
 type RenameForm = z.infer<typeof renameSchema>;
 
 /** Keyed by the name, so a successful rename starts the form over from the new name. */
-function RenameCard({ user }: { user: User }) {
+export function RenameCard({ user }: { user: User }) {
   const { t } = useTranslation();
   const rename = useRenameUserMutation(user.id);
   const {
@@ -161,7 +109,7 @@ function RenameCard({ user }: { user: User }) {
   );
 }
 
-function AccessCard({ user }: { user: User }) {
+export function AccessCard({ user }: { user: User }) {
   const { t } = useTranslation();
   const setActive = useSetUserActiveMutation(user.id);
   const setAdmin = useSetAdminMutation(user.id);
@@ -270,7 +218,7 @@ function AccessCard({ user }: { user: User }) {
   );
 }
 
-function RolesCard({ user, assignments }: { user: User; assignments: RoleAssignment[] }) {
+export function RolesCard({ user, assignments }: { user: User; assignments: RoleAssignment[] }) {
   const { t, i18n } = useTranslation();
   const changeRole = useChangeRoleMutation(user.id);
   const revokeRole = useRevokeRoleMutation(user.id);
@@ -374,7 +322,7 @@ function RolesCard({ user, assignments }: { user: User; assignments: RoleAssignm
   );
 }
 
-function UserLoadError({ error }: ErrorComponentProps) {
+export function UserLoadError({ error }: ErrorComponentProps) {
   const { t } = useTranslation();
   const message = hasStatus(error, 404) ? t("user.notFound") : hasStatus(error, 403) ? t("users.forbidden") : t("user.loadFailed");
 

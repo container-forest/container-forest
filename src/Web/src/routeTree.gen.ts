@@ -24,6 +24,7 @@ import { Route as AuthedNotificationsRouteRouteImport } from './routes/_authed/n
 import { Route as AuthedRepositoriesRouteImport } from './routes/_authed/repositories'
 import { Route as AuthedTerminalsRouteImport } from './routes/_authed/terminals'
 import { Route as AuthedTokensRouteImport } from './routes/_authed/tokens'
+import { Route as AuthedAdminSettingsRouteRouteImport } from './routes/_authed/admin/settings/route'
 import { Route as AuthedCliAuthorizeRouteImport } from './routes/_authed/cli/authorize'
 import { Route as AuthedCliDeviceRouteImport } from './routes/_authed/cli/device'
 import { Route as AuthedDeploymentsDeploymentIdRouteImport } from './routes/_authed/deployments/$deploymentId'
@@ -34,13 +35,22 @@ import { Route as AuthedNotificationsIndexRouteImport } from './routes/_authed/n
 import { Route as AuthedNotificationsHistoryRouteImport } from './routes/_authed/notifications/history'
 import { Route as AuthedStacksIndexRouteImport } from './routes/_authed/stacks/index'
 import { Route as AuthedUsersIndexRouteImport } from './routes/_authed/users/index'
-import { Route as AuthedUsersUserIdRouteImport } from './routes/_authed/users/$userId'
+import { Route as AuthedUsersUserIdRouteRouteImport } from './routes/_authed/users/$userId/route'
+import { Route as AuthedAdminSettingsIndexRouteImport } from './routes/_authed/admin/settings/index'
+import { Route as AuthedAdminSettingsBackupRouteImport } from './routes/_authed/admin/settings/backup'
+import { Route as AuthedAdminSettingsImageUpdatesRouteImport } from './routes/_authed/admin/settings/image-updates'
+import { Route as AuthedAdminSettingsResourceUsageRouteImport } from './routes/_authed/admin/settings/resource-usage'
+import { Route as AuthedAdminSettingsSignInRouteImport } from './routes/_authed/admin/settings/sign-in'
 import { Route as AuthedEnvEnvIndexRouteImport } from './routes/_authed/env/$env/index'
 import { Route as AuthedEnvEnvKeysRouteImport } from './routes/_authed/env/$env/keys'
 import { Route as AuthedNotificationsChannelsIndexRouteImport } from './routes/_authed/notifications/channels/index'
 import { Route as AuthedNotificationsChannelsChannelIdRouteImport } from './routes/_authed/notifications/channels/$channelId'
 import { Route as AuthedStacksStackIdIndexRouteImport } from './routes/_authed/stacks/$stackId/index'
 import { Route as AuthedStacksStackIdDeploymentsRouteImport } from './routes/_authed/stacks/$stackId/deployments'
+import { Route as AuthedUsersUserIdIndexRouteImport } from './routes/_authed/users/$userId/index'
+import { Route as AuthedUsersUserIdRolesRouteImport } from './routes/_authed/users/$userId/roles'
+import { Route as AuthedUsersUserIdSecurityRouteImport } from './routes/_authed/users/$userId/security'
+import { Route as AuthedUsersUserIdTokensRouteImport } from './routes/_authed/users/$userId/tokens'
 import { Route as AuthedContainersEnvironmentIdContainerIdLogsRouteImport } from './routes/_authed/containers_.$environmentId.$containerId.logs'
 import { Route as AuthedContainersEnvironmentIdContainerIdMetricsRouteImport } from './routes/_authed/containers_.$environmentId.$containerId.metrics'
 import { Route as AuthedContainersEnvironmentIdContainerIdTerminalRouteImport } from './routes/_authed/containers_.$environmentId.$containerId.terminal'
@@ -135,6 +145,12 @@ const AuthedTokensRoute = AuthedTokensRouteImport.update({
   path: '/tokens',
   getParentRoute: () => AuthedRoute,
 } as any)
+const AuthedAdminSettingsRouteRoute =
+  AuthedAdminSettingsRouteRouteImport.update({
+    id: '/admin/settings',
+    path: '/admin/settings',
+    getParentRoute: () => AuthedRoute,
+  } as any)
 const AuthedCliAuthorizeRoute = AuthedCliAuthorizeRouteImport.update({
   id: '/cli/authorize',
   path: '/cli/authorize',
@@ -189,11 +205,41 @@ const AuthedUsersIndexRoute = AuthedUsersIndexRouteImport.update({
   path: '/users/',
   getParentRoute: () => AuthedRoute,
 } as any)
-const AuthedUsersUserIdRoute = AuthedUsersUserIdRouteImport.update({
+const AuthedUsersUserIdRouteRoute = AuthedUsersUserIdRouteRouteImport.update({
   id: '/users/$userId',
   path: '/users/$userId',
   getParentRoute: () => AuthedRoute,
 } as any)
+const AuthedAdminSettingsIndexRoute =
+  AuthedAdminSettingsIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => AuthedAdminSettingsRouteRoute,
+  } as any)
+const AuthedAdminSettingsBackupRoute =
+  AuthedAdminSettingsBackupRouteImport.update({
+    id: '/backup',
+    path: '/backup',
+    getParentRoute: () => AuthedAdminSettingsRouteRoute,
+  } as any)
+const AuthedAdminSettingsImageUpdatesRoute =
+  AuthedAdminSettingsImageUpdatesRouteImport.update({
+    id: '/image-updates',
+    path: '/image-updates',
+    getParentRoute: () => AuthedAdminSettingsRouteRoute,
+  } as any)
+const AuthedAdminSettingsResourceUsageRoute =
+  AuthedAdminSettingsResourceUsageRouteImport.update({
+    id: '/resource-usage',
+    path: '/resource-usage',
+    getParentRoute: () => AuthedAdminSettingsRouteRoute,
+  } as any)
+const AuthedAdminSettingsSignInRoute =
+  AuthedAdminSettingsSignInRouteImport.update({
+    id: '/sign-in',
+    path: '/sign-in',
+    getParentRoute: () => AuthedAdminSettingsRouteRoute,
+  } as any)
 const AuthedEnvEnvIndexRoute = AuthedEnvEnvIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -228,6 +274,27 @@ const AuthedStacksStackIdDeploymentsRoute =
     path: '/stacks/$stackId/deployments',
     getParentRoute: () => AuthedRoute,
   } as any)
+const AuthedUsersUserIdIndexRoute = AuthedUsersUserIdIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AuthedUsersUserIdRouteRoute,
+} as any)
+const AuthedUsersUserIdRolesRoute = AuthedUsersUserIdRolesRouteImport.update({
+  id: '/roles',
+  path: '/roles',
+  getParentRoute: () => AuthedUsersUserIdRouteRoute,
+} as any)
+const AuthedUsersUserIdSecurityRoute =
+  AuthedUsersUserIdSecurityRouteImport.update({
+    id: '/security',
+    path: '/security',
+    getParentRoute: () => AuthedUsersUserIdRouteRoute,
+  } as any)
+const AuthedUsersUserIdTokensRoute = AuthedUsersUserIdTokensRouteImport.update({
+  id: '/tokens',
+  path: '/tokens',
+  getParentRoute: () => AuthedUsersUserIdRouteRoute,
+} as any)
 const AuthedContainersEnvironmentIdContainerIdLogsRoute =
   AuthedContainersEnvironmentIdContainerIdLogsRouteImport.update({
     id: '/containers_/$environmentId/$containerId/logs',
@@ -351,23 +418,33 @@ export interface FileRoutesByFullPath {
   '/repositories': typeof AuthedRepositoriesRoute
   '/terminals': typeof AuthedTerminalsRoute
   '/tokens': typeof AuthedTokensRoute
+  '/admin/settings': typeof AuthedAdminSettingsRouteRouteWithChildren
   '/env/$env': typeof AuthedEnvEnvRouteRouteWithChildren
+  '/users/$userId': typeof AuthedUsersUserIdRouteRouteWithChildren
   '/cli/authorize': typeof AuthedCliAuthorizeRoute
   '/cli/device': typeof AuthedCliDeviceRoute
   '/deployments/$deploymentId': typeof AuthedDeploymentsDeploymentIdRoute
   '/environments/$environmentId': typeof AuthedEnvironmentsEnvironmentIdRoute
   '/notifications/history': typeof AuthedNotificationsHistoryRoute
-  '/users/$userId': typeof AuthedUsersUserIdRoute
   '/environments/': typeof AuthedEnvironmentsIndexRoute
   '/notifications/': typeof AuthedNotificationsIndexRoute
   '/stacks/': typeof AuthedStacksIndexRoute
   '/users/': typeof AuthedUsersIndexRoute
+  '/admin/settings/backup': typeof AuthedAdminSettingsBackupRoute
+  '/admin/settings/image-updates': typeof AuthedAdminSettingsImageUpdatesRoute
+  '/admin/settings/resource-usage': typeof AuthedAdminSettingsResourceUsageRoute
+  '/admin/settings/sign-in': typeof AuthedAdminSettingsSignInRoute
   '/env/$env/keys': typeof AuthedEnvEnvKeysRoute
   '/notifications/channels/$channelId': typeof AuthedNotificationsChannelsChannelIdRoute
   '/stacks/$stackId/deployments': typeof AuthedStacksStackIdDeploymentsRoute
+  '/users/$userId/roles': typeof AuthedUsersUserIdRolesRoute
+  '/users/$userId/security': typeof AuthedUsersUserIdSecurityRoute
+  '/users/$userId/tokens': typeof AuthedUsersUserIdTokensRoute
+  '/admin/settings/': typeof AuthedAdminSettingsIndexRoute
   '/env/$env/': typeof AuthedEnvEnvIndexRoute
   '/notifications/channels/': typeof AuthedNotificationsChannelsIndexRoute
   '/stacks/$stackId/': typeof AuthedStacksStackIdIndexRoute
+  '/users/$userId/': typeof AuthedUsersUserIdIndexRoute
   '/env/$env/stacks/$stack': typeof AuthedEnvEnvStacksStackRouteRouteWithChildren
   '/containers/$environmentId/$containerId/logs': typeof AuthedContainersEnvironmentIdContainerIdLogsRoute
   '/containers/$environmentId/$containerId/metrics': typeof AuthedContainersEnvironmentIdContainerIdMetricsRoute
@@ -406,17 +483,25 @@ export interface FileRoutesByTo {
   '/deployments/$deploymentId': typeof AuthedDeploymentsDeploymentIdRoute
   '/environments/$environmentId': typeof AuthedEnvironmentsEnvironmentIdRoute
   '/notifications/history': typeof AuthedNotificationsHistoryRoute
-  '/users/$userId': typeof AuthedUsersUserIdRoute
   '/environments': typeof AuthedEnvironmentsIndexRoute
   '/notifications': typeof AuthedNotificationsIndexRoute
   '/stacks': typeof AuthedStacksIndexRoute
   '/users': typeof AuthedUsersIndexRoute
+  '/admin/settings/backup': typeof AuthedAdminSettingsBackupRoute
+  '/admin/settings/image-updates': typeof AuthedAdminSettingsImageUpdatesRoute
+  '/admin/settings/resource-usage': typeof AuthedAdminSettingsResourceUsageRoute
+  '/admin/settings/sign-in': typeof AuthedAdminSettingsSignInRoute
   '/env/$env/keys': typeof AuthedEnvEnvKeysRoute
   '/notifications/channels/$channelId': typeof AuthedNotificationsChannelsChannelIdRoute
   '/stacks/$stackId/deployments': typeof AuthedStacksStackIdDeploymentsRoute
+  '/users/$userId/roles': typeof AuthedUsersUserIdRolesRoute
+  '/users/$userId/security': typeof AuthedUsersUserIdSecurityRoute
+  '/users/$userId/tokens': typeof AuthedUsersUserIdTokensRoute
+  '/admin/settings': typeof AuthedAdminSettingsIndexRoute
   '/env/$env': typeof AuthedEnvEnvIndexRoute
   '/notifications/channels': typeof AuthedNotificationsChannelsIndexRoute
   '/stacks/$stackId': typeof AuthedStacksStackIdIndexRoute
+  '/users/$userId': typeof AuthedUsersUserIdIndexRoute
   '/containers/$environmentId/$containerId/logs': typeof AuthedContainersEnvironmentIdContainerIdLogsRoute
   '/containers/$environmentId/$containerId/metrics': typeof AuthedContainersEnvironmentIdContainerIdMetricsRoute
   '/containers/$environmentId/$containerId/terminal': typeof AuthedContainersEnvironmentIdContainerIdTerminalRoute
@@ -452,23 +537,33 @@ export interface FileRoutesById {
   '/_authed/terminals': typeof AuthedTerminalsRoute
   '/_authed/tokens': typeof AuthedTokensRoute
   '/_authed/': typeof AuthedIndexRoute
+  '/_authed/admin/settings': typeof AuthedAdminSettingsRouteRouteWithChildren
   '/_authed/env/$env': typeof AuthedEnvEnvRouteRouteWithChildren
+  '/_authed/users/$userId': typeof AuthedUsersUserIdRouteRouteWithChildren
   '/_authed/cli/authorize': typeof AuthedCliAuthorizeRoute
   '/_authed/cli/device': typeof AuthedCliDeviceRoute
   '/_authed/deployments/$deploymentId': typeof AuthedDeploymentsDeploymentIdRoute
   '/_authed/environments/$environmentId': typeof AuthedEnvironmentsEnvironmentIdRoute
   '/_authed/notifications/history': typeof AuthedNotificationsHistoryRoute
-  '/_authed/users/$userId': typeof AuthedUsersUserIdRoute
   '/_authed/environments/': typeof AuthedEnvironmentsIndexRoute
   '/_authed/notifications/': typeof AuthedNotificationsIndexRoute
   '/_authed/stacks/': typeof AuthedStacksIndexRoute
   '/_authed/users/': typeof AuthedUsersIndexRoute
+  '/_authed/admin/settings/backup': typeof AuthedAdminSettingsBackupRoute
+  '/_authed/admin/settings/image-updates': typeof AuthedAdminSettingsImageUpdatesRoute
+  '/_authed/admin/settings/resource-usage': typeof AuthedAdminSettingsResourceUsageRoute
+  '/_authed/admin/settings/sign-in': typeof AuthedAdminSettingsSignInRoute
   '/_authed/env/$env/keys': typeof AuthedEnvEnvKeysRoute
   '/_authed/notifications/channels/$channelId': typeof AuthedNotificationsChannelsChannelIdRoute
   '/_authed/stacks/$stackId/deployments': typeof AuthedStacksStackIdDeploymentsRoute
+  '/_authed/users/$userId/roles': typeof AuthedUsersUserIdRolesRoute
+  '/_authed/users/$userId/security': typeof AuthedUsersUserIdSecurityRoute
+  '/_authed/users/$userId/tokens': typeof AuthedUsersUserIdTokensRoute
+  '/_authed/admin/settings/': typeof AuthedAdminSettingsIndexRoute
   '/_authed/env/$env/': typeof AuthedEnvEnvIndexRoute
   '/_authed/notifications/channels/': typeof AuthedNotificationsChannelsIndexRoute
   '/_authed/stacks/$stackId/': typeof AuthedStacksStackIdIndexRoute
+  '/_authed/users/$userId/': typeof AuthedUsersUserIdIndexRoute
   '/_authed/env/$env/stacks/$stack': typeof AuthedEnvEnvStacksStackRouteRouteWithChildren
   '/_authed/containers_/$environmentId/$containerId/logs': typeof AuthedContainersEnvironmentIdContainerIdLogsRoute
   '/_authed/containers_/$environmentId/$containerId/metrics': typeof AuthedContainersEnvironmentIdContainerIdMetricsRoute
@@ -505,23 +600,33 @@ export interface FileRouteTypes {
     | '/repositories'
     | '/terminals'
     | '/tokens'
+    | '/admin/settings'
     | '/env/$env'
+    | '/users/$userId'
     | '/cli/authorize'
     | '/cli/device'
     | '/deployments/$deploymentId'
     | '/environments/$environmentId'
     | '/notifications/history'
-    | '/users/$userId'
     | '/environments/'
     | '/notifications/'
     | '/stacks/'
     | '/users/'
+    | '/admin/settings/backup'
+    | '/admin/settings/image-updates'
+    | '/admin/settings/resource-usage'
+    | '/admin/settings/sign-in'
     | '/env/$env/keys'
     | '/notifications/channels/$channelId'
     | '/stacks/$stackId/deployments'
+    | '/users/$userId/roles'
+    | '/users/$userId/security'
+    | '/users/$userId/tokens'
+    | '/admin/settings/'
     | '/env/$env/'
     | '/notifications/channels/'
     | '/stacks/$stackId/'
+    | '/users/$userId/'
     | '/env/$env/stacks/$stack'
     | '/containers/$environmentId/$containerId/logs'
     | '/containers/$environmentId/$containerId/metrics'
@@ -560,17 +665,25 @@ export interface FileRouteTypes {
     | '/deployments/$deploymentId'
     | '/environments/$environmentId'
     | '/notifications/history'
-    | '/users/$userId'
     | '/environments'
     | '/notifications'
     | '/stacks'
     | '/users'
+    | '/admin/settings/backup'
+    | '/admin/settings/image-updates'
+    | '/admin/settings/resource-usage'
+    | '/admin/settings/sign-in'
     | '/env/$env/keys'
     | '/notifications/channels/$channelId'
     | '/stacks/$stackId/deployments'
+    | '/users/$userId/roles'
+    | '/users/$userId/security'
+    | '/users/$userId/tokens'
+    | '/admin/settings'
     | '/env/$env'
     | '/notifications/channels'
     | '/stacks/$stackId'
+    | '/users/$userId'
     | '/containers/$environmentId/$containerId/logs'
     | '/containers/$environmentId/$containerId/metrics'
     | '/containers/$environmentId/$containerId/terminal'
@@ -605,23 +718,33 @@ export interface FileRouteTypes {
     | '/_authed/terminals'
     | '/_authed/tokens'
     | '/_authed/'
+    | '/_authed/admin/settings'
     | '/_authed/env/$env'
+    | '/_authed/users/$userId'
     | '/_authed/cli/authorize'
     | '/_authed/cli/device'
     | '/_authed/deployments/$deploymentId'
     | '/_authed/environments/$environmentId'
     | '/_authed/notifications/history'
-    | '/_authed/users/$userId'
     | '/_authed/environments/'
     | '/_authed/notifications/'
     | '/_authed/stacks/'
     | '/_authed/users/'
+    | '/_authed/admin/settings/backup'
+    | '/_authed/admin/settings/image-updates'
+    | '/_authed/admin/settings/resource-usage'
+    | '/_authed/admin/settings/sign-in'
     | '/_authed/env/$env/keys'
     | '/_authed/notifications/channels/$channelId'
     | '/_authed/stacks/$stackId/deployments'
+    | '/_authed/users/$userId/roles'
+    | '/_authed/users/$userId/security'
+    | '/_authed/users/$userId/tokens'
+    | '/_authed/admin/settings/'
     | '/_authed/env/$env/'
     | '/_authed/notifications/channels/'
     | '/_authed/stacks/$stackId/'
+    | '/_authed/users/$userId/'
     | '/_authed/env/$env/stacks/$stack'
     | '/_authed/containers_/$environmentId/$containerId/logs'
     | '/_authed/containers_/$environmentId/$containerId/metrics'
@@ -754,6 +877,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedTokensRouteImport
       parentRoute: typeof AuthedRoute
     }
+    '/_authed/admin/settings': {
+      id: '/_authed/admin/settings'
+      path: '/admin/settings'
+      fullPath: '/admin/settings'
+      preLoaderRoute: typeof AuthedAdminSettingsRouteRouteImport
+      parentRoute: typeof AuthedRoute
+    }
     '/_authed/cli/authorize': {
       id: '/_authed/cli/authorize'
       path: '/cli/authorize'
@@ -828,8 +958,43 @@ declare module '@tanstack/react-router' {
       id: '/_authed/users/$userId'
       path: '/users/$userId'
       fullPath: '/users/$userId'
-      preLoaderRoute: typeof AuthedUsersUserIdRouteImport
+      preLoaderRoute: typeof AuthedUsersUserIdRouteRouteImport
       parentRoute: typeof AuthedRoute
+    }
+    '/_authed/admin/settings/': {
+      id: '/_authed/admin/settings/'
+      path: '/'
+      fullPath: '/admin/settings/'
+      preLoaderRoute: typeof AuthedAdminSettingsIndexRouteImport
+      parentRoute: typeof AuthedAdminSettingsRouteRoute
+    }
+    '/_authed/admin/settings/backup': {
+      id: '/_authed/admin/settings/backup'
+      path: '/backup'
+      fullPath: '/admin/settings/backup'
+      preLoaderRoute: typeof AuthedAdminSettingsBackupRouteImport
+      parentRoute: typeof AuthedAdminSettingsRouteRoute
+    }
+    '/_authed/admin/settings/image-updates': {
+      id: '/_authed/admin/settings/image-updates'
+      path: '/image-updates'
+      fullPath: '/admin/settings/image-updates'
+      preLoaderRoute: typeof AuthedAdminSettingsImageUpdatesRouteImport
+      parentRoute: typeof AuthedAdminSettingsRouteRoute
+    }
+    '/_authed/admin/settings/resource-usage': {
+      id: '/_authed/admin/settings/resource-usage'
+      path: '/resource-usage'
+      fullPath: '/admin/settings/resource-usage'
+      preLoaderRoute: typeof AuthedAdminSettingsResourceUsageRouteImport
+      parentRoute: typeof AuthedAdminSettingsRouteRoute
+    }
+    '/_authed/admin/settings/sign-in': {
+      id: '/_authed/admin/settings/sign-in'
+      path: '/sign-in'
+      fullPath: '/admin/settings/sign-in'
+      preLoaderRoute: typeof AuthedAdminSettingsSignInRouteImport
+      parentRoute: typeof AuthedAdminSettingsRouteRoute
     }
     '/_authed/env/$env/': {
       id: '/_authed/env/$env/'
@@ -872,6 +1037,34 @@ declare module '@tanstack/react-router' {
       fullPath: '/stacks/$stackId/deployments'
       preLoaderRoute: typeof AuthedStacksStackIdDeploymentsRouteImport
       parentRoute: typeof AuthedRoute
+    }
+    '/_authed/users/$userId/': {
+      id: '/_authed/users/$userId/'
+      path: '/'
+      fullPath: '/users/$userId/'
+      preLoaderRoute: typeof AuthedUsersUserIdIndexRouteImport
+      parentRoute: typeof AuthedUsersUserIdRouteRoute
+    }
+    '/_authed/users/$userId/roles': {
+      id: '/_authed/users/$userId/roles'
+      path: '/roles'
+      fullPath: '/users/$userId/roles'
+      preLoaderRoute: typeof AuthedUsersUserIdRolesRouteImport
+      parentRoute: typeof AuthedUsersUserIdRouteRoute
+    }
+    '/_authed/users/$userId/security': {
+      id: '/_authed/users/$userId/security'
+      path: '/security'
+      fullPath: '/users/$userId/security'
+      preLoaderRoute: typeof AuthedUsersUserIdSecurityRouteImport
+      parentRoute: typeof AuthedUsersUserIdRouteRoute
+    }
+    '/_authed/users/$userId/tokens': {
+      id: '/_authed/users/$userId/tokens'
+      path: '/tokens'
+      fullPath: '/users/$userId/tokens'
+      preLoaderRoute: typeof AuthedUsersUserIdTokensRouteImport
+      parentRoute: typeof AuthedUsersUserIdRouteRoute
     }
     '/_authed/containers_/$environmentId/$containerId/logs': {
       id: '/_authed/containers_/$environmentId/$containerId/logs'
@@ -1024,6 +1217,29 @@ const AuthedNotificationsRouteRouteWithChildren =
     AuthedNotificationsRouteRouteChildren,
   )
 
+interface AuthedAdminSettingsRouteRouteChildren {
+  AuthedAdminSettingsBackupRoute: typeof AuthedAdminSettingsBackupRoute
+  AuthedAdminSettingsImageUpdatesRoute: typeof AuthedAdminSettingsImageUpdatesRoute
+  AuthedAdminSettingsResourceUsageRoute: typeof AuthedAdminSettingsResourceUsageRoute
+  AuthedAdminSettingsSignInRoute: typeof AuthedAdminSettingsSignInRoute
+  AuthedAdminSettingsIndexRoute: typeof AuthedAdminSettingsIndexRoute
+}
+
+const AuthedAdminSettingsRouteRouteChildren: AuthedAdminSettingsRouteRouteChildren =
+  {
+    AuthedAdminSettingsBackupRoute: AuthedAdminSettingsBackupRoute,
+    AuthedAdminSettingsImageUpdatesRoute: AuthedAdminSettingsImageUpdatesRoute,
+    AuthedAdminSettingsResourceUsageRoute:
+      AuthedAdminSettingsResourceUsageRoute,
+    AuthedAdminSettingsSignInRoute: AuthedAdminSettingsSignInRoute,
+    AuthedAdminSettingsIndexRoute: AuthedAdminSettingsIndexRoute,
+  }
+
+const AuthedAdminSettingsRouteRouteWithChildren =
+  AuthedAdminSettingsRouteRoute._addFileChildren(
+    AuthedAdminSettingsRouteRouteChildren,
+  )
+
 interface AuthedEnvEnvStacksStackRouteRouteChildren {
   AuthedEnvEnvStacksStackAutomationRoute: typeof AuthedEnvEnvStacksStackAutomationRoute
   AuthedEnvEnvStacksStackPolicyRoute: typeof AuthedEnvEnvStacksStackPolicyRoute
@@ -1084,6 +1300,26 @@ const AuthedEnvEnvRouteRouteChildren: AuthedEnvEnvRouteRouteChildren = {
 const AuthedEnvEnvRouteRouteWithChildren =
   AuthedEnvEnvRouteRoute._addFileChildren(AuthedEnvEnvRouteRouteChildren)
 
+interface AuthedUsersUserIdRouteRouteChildren {
+  AuthedUsersUserIdRolesRoute: typeof AuthedUsersUserIdRolesRoute
+  AuthedUsersUserIdSecurityRoute: typeof AuthedUsersUserIdSecurityRoute
+  AuthedUsersUserIdTokensRoute: typeof AuthedUsersUserIdTokensRoute
+  AuthedUsersUserIdIndexRoute: typeof AuthedUsersUserIdIndexRoute
+}
+
+const AuthedUsersUserIdRouteRouteChildren: AuthedUsersUserIdRouteRouteChildren =
+  {
+    AuthedUsersUserIdRolesRoute: AuthedUsersUserIdRolesRoute,
+    AuthedUsersUserIdSecurityRoute: AuthedUsersUserIdSecurityRoute,
+    AuthedUsersUserIdTokensRoute: AuthedUsersUserIdTokensRoute,
+    AuthedUsersUserIdIndexRoute: AuthedUsersUserIdIndexRoute,
+  }
+
+const AuthedUsersUserIdRouteRouteWithChildren =
+  AuthedUsersUserIdRouteRoute._addFileChildren(
+    AuthedUsersUserIdRouteRouteChildren,
+  )
+
 interface AuthedRouteChildren {
   AuthedNotificationsRouteRoute: typeof AuthedNotificationsRouteRouteWithChildren
   AuthedAccountRoute: typeof AuthedAccountRoute
@@ -1098,12 +1334,13 @@ interface AuthedRouteChildren {
   AuthedTerminalsRoute: typeof AuthedTerminalsRoute
   AuthedTokensRoute: typeof AuthedTokensRoute
   AuthedIndexRoute: typeof AuthedIndexRoute
+  AuthedAdminSettingsRouteRoute: typeof AuthedAdminSettingsRouteRouteWithChildren
   AuthedEnvEnvRouteRoute: typeof AuthedEnvEnvRouteRouteWithChildren
+  AuthedUsersUserIdRouteRoute: typeof AuthedUsersUserIdRouteRouteWithChildren
   AuthedCliAuthorizeRoute: typeof AuthedCliAuthorizeRoute
   AuthedCliDeviceRoute: typeof AuthedCliDeviceRoute
   AuthedDeploymentsDeploymentIdRoute: typeof AuthedDeploymentsDeploymentIdRoute
   AuthedEnvironmentsEnvironmentIdRoute: typeof AuthedEnvironmentsEnvironmentIdRoute
-  AuthedUsersUserIdRoute: typeof AuthedUsersUserIdRoute
   AuthedEnvironmentsIndexRoute: typeof AuthedEnvironmentsIndexRoute
   AuthedStacksIndexRoute: typeof AuthedStacksIndexRoute
   AuthedUsersIndexRoute: typeof AuthedUsersIndexRoute
@@ -1129,12 +1366,13 @@ const AuthedRouteChildren: AuthedRouteChildren = {
   AuthedTerminalsRoute: AuthedTerminalsRoute,
   AuthedTokensRoute: AuthedTokensRoute,
   AuthedIndexRoute: AuthedIndexRoute,
+  AuthedAdminSettingsRouteRoute: AuthedAdminSettingsRouteRouteWithChildren,
   AuthedEnvEnvRouteRoute: AuthedEnvEnvRouteRouteWithChildren,
+  AuthedUsersUserIdRouteRoute: AuthedUsersUserIdRouteRouteWithChildren,
   AuthedCliAuthorizeRoute: AuthedCliAuthorizeRoute,
   AuthedCliDeviceRoute: AuthedCliDeviceRoute,
   AuthedDeploymentsDeploymentIdRoute: AuthedDeploymentsDeploymentIdRoute,
   AuthedEnvironmentsEnvironmentIdRoute: AuthedEnvironmentsEnvironmentIdRoute,
-  AuthedUsersUserIdRoute: AuthedUsersUserIdRoute,
   AuthedEnvironmentsIndexRoute: AuthedEnvironmentsIndexRoute,
   AuthedStacksIndexRoute: AuthedStacksIndexRoute,
   AuthedUsersIndexRoute: AuthedUsersIndexRoute,

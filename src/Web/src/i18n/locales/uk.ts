@@ -402,6 +402,13 @@ const uk: Translation = {
   },
   containerLogs: {
     back: "До контейнерів",
+    stackOf: "стек {{name}}",
+    filterPlaceholder: "Фільтр рядків",
+    stderrOnly: "лише stderr",
+    follow: "Стежити",
+    more: "Інші дії з логом",
+    up: "працює {{time}}",
+    id: "id {{id}}",
     title: "Логи {{name}}",
     description: "Середовище {{environment}}. Нові рядки дозавантажуються кнопкою «Оновити» або з’являються одразу в режимі «Наживо».",
     agentOffline: "Агент середовища {{name}} офлайн: логи недоступні.",

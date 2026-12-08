@@ -404,6 +404,13 @@ const en = {
   },
   containerLogs: {
     back: "Back to containers",
+    stackOf: "stack {{name}}",
+    filterPlaceholder: "Filter lines",
+    stderrOnly: "stderr only",
+    follow: "Follow",
+    more: "More log actions",
+    up: "up {{time}}",
+    id: "id {{id}}",
     title: "Logs of {{name}}",
     description: "Environment {{environment}}. Newer lines are loaded with Refresh, or come as they are written with Live.",
     agentOffline: "The agent of environment {{name}} is offline: logs are unavailable.",

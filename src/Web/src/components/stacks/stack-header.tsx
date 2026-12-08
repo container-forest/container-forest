@@ -10,6 +10,8 @@ import {
   ChevronDownIcon,
   Loader2Icon,
   MoreHorizontalIcon,
+  PinIcon,
+  PinFilledIcon,
   PlayIcon,
   RefreshCwIcon,
   RotateCwIcon,
@@ -36,6 +38,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { originParam } from "@/features/navigation/back";
 import { deploymentLink } from "@/features/navigation/paths";
+import { isPinned, pinnedStacksState, togglePinned, useStoredState } from "@/features/navigation/sidebar";
 import {
   type Stack,
   type StackAction,
@@ -81,10 +84,30 @@ export function StackHeader({ stack, back }: { stack: Stack; back: Back }) {
             )}
           </>
         }
-        actions={<StackActions stack={stack} deploying={status.kind === "deploying"} />}
+        actions={
+          <>
+            <PinButton stack={stack} />
+            <StackActions stack={stack} deploying={status.kind === "deploying"} />
+          </>
+        }
       />
       {stack.heldCommit && <HoldBanner stack={stack} heldCommit={stack.heldCommit} />}
     </div>
+  );
+}
+
+/** Pins the stack to the sidebar, or unpins it; a choice of this browser. */
+function PinButton({ stack }: { stack: Stack }) {
+  const { t } = useTranslation();
+  const [pinned, setPinned] = useStoredState(pinnedStacksState);
+  const item = { environmentId: stack.environmentId, name: stack.name };
+  const on = isPinned(pinned, item);
+  const label = on ? t("stack.header.unpin") : t("stack.header.pin");
+
+  return (
+    <Button variant="ghost" size="icon" aria-pressed={on} aria-label={label} title={label} onClick={() => setPinned(togglePinned(pinned, item))}>
+      {on ? <PinFilledIcon /> : <PinIcon />}
+    </Button>
   );
 }
 

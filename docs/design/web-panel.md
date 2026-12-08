@@ -146,7 +146,7 @@ ADR-0020, `src/components/secrets/stack-secrets-card.tsx`, `src/features/secrets
 
 ADR-0015, `src/components/images`, `src/features/images/model.ts`, `src/api/images.ts`.
 
-- On a stack's screen: `ImagePoliciesCard` (policies, the last check's state, *What would change* for everyone who sees the stack; *Check now*, pinning a tag, unpinning, changing and removing for an Editor; the latest update commits) and `ImageHookCard` (the token is shown once, only in component state; the mutation has `gcTime: 0`).
+- On a stack's screen: `ImagePoliciesCard` (policies, the last check's state, *What would change* for everyone who sees the stack; *Check now*, pinning a tag, unpinning, changing and removing for an Editor; the latest update commits) and `ImageHookRows` (the token is shown once, only in component state; the mutation has `gcTime: 0`).
 - In the connection dialog: `PushTokenSection`, the write token next to the access token.
 - In the system settings (`/admin/settings/image-updates`) an administrator sees `ImageUpdatesAdminCard`: the aggregator's public key with copy and rotate, retired keys, registry polling and its interval (fields set by the aggregator's environment are locked).
 

@@ -44,7 +44,7 @@ import { cn } from "@/lib/utils";
 import { Meter } from "@/components/layout/meter";
 
 /** The outcome of the last action. Kept as a key, not text, so it follows a language switch. */
-interface Notice {
+export interface Notice {
   kind: "success" | "error";
   key: MessageKey;
   name?: string;
@@ -60,7 +60,7 @@ export interface ContainerUsage {
   memoryBytes: number;
 }
 
-interface PendingAction {
+export interface PendingAction {
   container: Container;
   action: "stop" | "restart" | "remove";
 }
@@ -212,7 +212,7 @@ export function ContainerTable({
   );
 }
 
-const actionIcons = { start: PlayIcon, stop: SquareIcon, restart: RotateCwIcon, remove: Trash2Icon } as const;
+export const actionIcons = { start: PlayIcon, stop: SquareIcon, restart: RotateCwIcon, remove: Trash2Icon } as const;
 
 function ContainerRow({
   container,
@@ -339,7 +339,7 @@ function UsageCells({ current, usage }: { current: CurrentContainer | undefined;
 }
 
 /** Confirms a stop, restart or removal; stop and restart also ask how long Docker may wait for a clean exit. */
-function StopDialog({
+export function StopDialog({
   pending,
   onCancel,
   onConfirm,

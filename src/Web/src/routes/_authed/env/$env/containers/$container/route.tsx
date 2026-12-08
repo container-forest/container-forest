@@ -2,6 +2,7 @@ import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { Link, Outlet, createFileRoute, useSearch } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { containersQuery, environmentsQuery } from "@/api/queries";
+import { ContainerHeaderActions } from "@/components/containers/container-header-actions";
 import { PageHeader } from "@/components/layout/page-header";
 import { ContainerTabs } from "@/components/metrics/container-tabs";
 import { BackLink, useBack } from "@/components/navigation/back-link";
@@ -12,7 +13,7 @@ import { containersLink, stackLink } from "@/features/navigation/paths";
 import { findContainer } from "@/features/terminal/model";
 
 /**
- * One container's pages (`/env/<slug>/containers/<name>/…`): a header with its state, image and stack, and the Logs,
+ * One container's pages (`/env/<slug>/containers/<name>/…`): a header with its state, image, stack and actions, and the Logs,
  * Metrics and Terminal tabs. The name, not the id, is the address: compose recreates containers with new ids.
  */
 export const Route = createFileRoute("/_authed/env/$env/containers/$container")({
@@ -63,6 +64,7 @@ function ContainerLayout() {
             {container && <span>{container.statusText}</span>}
           </>
         }
+        actions={container && <ContainerHeaderActions environmentId={environmentId} container={container} />}
       />
       <ContainerTabs environmentId={environmentId} containerId={name} from={from} />
       <Outlet />

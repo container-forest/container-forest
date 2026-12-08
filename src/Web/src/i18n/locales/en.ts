@@ -2043,15 +2043,9 @@ const en = {
       },
     },
     howTo: {
-      title: "How to encrypt secrets",
-      description: "You need sops and age on your computer. The environment's private key exists only on the aggregator.",
-      config:
-        "Add a rule to .sops.yaml at the repository root ('forest secrets init' writes it for you). A backup or personal key goes into the recovery keys below, not straight into the file: the CLI adds the registered ones.",
-      copyConfig: "Copy .sops.yaml",
-      encrypt: "Encrypt the file (the format follows the extension: .env, .yaml, .json, anything else as binary) and commit it:",
-      deploy:
-        "Deploy the stack. The aggregator finds the encrypted files itself; the agent keeps them in memory only (tmpfs), never on the host's disk.",
-      rotate: "After a new key, re-encrypt the files for it, and only then delete the old one:",
+      title: "Add a SOPS rule",
+      description: "From the repository root, use your secrets directory in place of {{directory}}/. Run forest secrets init first if the repository has no .sops.yaml.",
+      copy: "Copy command",
     },
   },
   repositories: {

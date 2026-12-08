@@ -42,33 +42,10 @@ export function isCurrent(keys: readonly AgeKey[], key: AgeKey): boolean {
   return currentKey(keys, key.stackId ?? null)?.id === key.id;
 }
 
-/**
- * A `.sops.yaml` rule for the stacks of one environment. Another key of a person or a backup belongs in the register
- * of recovery keys (ADR-0024): a key nobody registered is a warning at deployment, and refused under Enforce.
- */
-export function sopsConfig(environmentName: string, recipient: string): string {
-  return [
-    "creation_rules:",
-    `  # Stacks of environment "${environmentName}": point path_regex at their directory.`,
-    `  - path_regex: ^${regexEscape(slug(environmentName))}/`,
-    `    age: ${recipient}`,
-    "",
-  ].join("\n");
-}
-
-/** The commands for the panel's how-to; the file names are examples. */
-export const sopsCommands = {
-  encrypt: "sops encrypt --in-place secrets.env",
-  edit: "sops edit secrets.env",
-  updateKeys: "sops updatekeys secrets.env",
-} as const;
-
-function slug(name: string): string {
-  return name.trim().toLowerCase().replace(/[^a-z0-9._-]+/g, "-") || "environment";
-}
-
-function regexEscape(text: string): string {
-  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+/** The CLI accepts an environment name or ID. Prefer short, shell-safe names; a GUID-shaped name would be parsed as an ID. */
+export function ruleAddCommand(environment: { name: string; id: string; slug: string }): string {
+  const target = /^[a-zA-Z0-9._-]{1,31}$/.test(environment.name) ? environment.name : environment.id;
+  return `forest secrets rule add ${environment.slug}/=${target}`;
 }
 
 export type StackSecretList = components["schemas"]["StackSecretListResponse"];

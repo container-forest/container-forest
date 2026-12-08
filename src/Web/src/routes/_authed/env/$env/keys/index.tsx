@@ -14,7 +14,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { Environment } from "@/features/containers/model";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { type AgeKey, type KeyUsage, currentKey, isCurrent, keyUsage, sopsCommands, sopsConfig } from "@/features/keys/model";
+import { type AgeKey, type KeyUsage, currentKey, isCurrent, keyUsage, ruleAddCommand } from "@/features/keys/model";
 import { describeError } from "@/features/stacks/model";
 import { formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -205,7 +205,7 @@ function EnvironmentKeys({ environment }: { environment: Environment }) {
         </div>
       </section>
 
-      {current && <HowTo environment={environment} recipient={current.recipient} />}
+      {current && <HowTo environment={environment} />}
 
       <StackKeyDialog
         open={stackDialog}
@@ -308,36 +308,16 @@ function StackKeyDialog({
   );
 }
 
-function HowTo({ environment, recipient }: { environment: Environment; recipient: string }) {
+function HowTo({ environment }: { environment: Environment }) {
   const { t } = useTranslation();
-  const config = sopsConfig(environment.name, recipient);
+  const command = ruleAddCommand(environment);
 
   return (
-    <aside aria-labelledby="keys-howto" className="bg-card grid min-w-0 gap-4 rounded-xl border p-4">
-      <div>
-        <h2 id="keys-howto" className="font-heading font-semibold">
-          {t("keys.howTo.title")}
-        </h2>
-        <p className="text-muted-foreground mt-1 text-sm">{t("keys.howTo.description")}</p>
-      </div>
-      <ol className="grid min-w-0 grid-cols-1 list-decimal gap-4 pl-5 text-sm">
-        <li className="min-w-0 space-y-2">
-          <span>{t("keys.howTo.config")}</span>
-          <pre className="bg-muted overflow-x-auto rounded-md p-3 font-mono text-xs">{config}</pre>
-          <div>
-            <CopyButton text={config} label={t("keys.howTo.copyConfig")} />
-          </div>
-        </li>
-        <li className="min-w-0 space-y-2">
-          <span>{t("keys.howTo.encrypt")}</span>
-          <pre className="bg-muted overflow-x-auto rounded-md p-3 font-mono text-xs">{sopsCommands.encrypt}</pre>
-        </li>
-        <li>{t("keys.howTo.deploy")}</li>
-        <li className="min-w-0 space-y-2">
-          <span>{t("keys.howTo.rotate")}</span>
-          <pre className="bg-muted overflow-x-auto rounded-md p-3 font-mono text-xs">{sopsCommands.updateKeys}</pre>
-        </li>
-      </ol>
+    <aside aria-labelledby="keys-howto" className="bg-card grid min-w-0 gap-3 rounded-xl border p-4">
+      <h2 id="keys-howto" className="font-heading font-semibold">{t("keys.howTo.title")}</h2>
+      <p className="text-muted-foreground text-sm">{t("keys.howTo.description", { directory: environment.slug })}</p>
+      <pre className="bg-muted rounded-md p-3 font-mono text-xs whitespace-pre-wrap break-words"><code>{command}</code></pre>
+      <div><CopyButton text={command} label={t("keys.howTo.copy")} /></div>
     </aside>
   );
 }

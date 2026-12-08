@@ -75,6 +75,7 @@ ADR-0018. `DeploymentService.RollbackAsync`, `POST /api/stacks/{id}/rollback` (`
 - Creating a stack and changing its source accept only a repository allowed in the stack's environment (`GitRepository.IsUsableIn`), otherwise 404.
 - An Editor on the stack changes the source (repository, branch, compose file) (`StackService.ChangeSourceAsync`), but not during an unfinished deployment (409): a queued deployment reads the source when it starts.
 - A stack's name doesn't change: it's the compose project and the directory on the host.
+- **Deployment numbers** (ADR-0026): each deployment gets `Number`, 1, 2, … within its stack, when it is saved (`AggregatorDbContext.NumberDeploymentsAsync`, in an immediate SQLite transaction, with a unique index on stack and number as the guard). `GET /api/stacks/{id}/deployments/{number}` reads one by it; the panel's URLs use it. The migration numbered existing deployments in the order they were queued.
 
 **Deleting a stack** (`DELETE /api/stacks/{id}`, `StackService.RemoveAsync`)
 

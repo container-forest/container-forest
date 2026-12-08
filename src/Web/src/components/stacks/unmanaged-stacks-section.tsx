@@ -21,8 +21,8 @@ import {
   needsUnmanagedConfirmation,
   shortConfigFiles,
   unmanagedStackActions,
-  unmanagedStackLink,
 } from "@/features/unmanaged-stacks/model";
+import { unmanagedStackLink } from "@/features/navigation/paths";
 import { rowActionsClass, rowClass, rowLinkClass } from "@/lib/row-link";
 import { cn } from "@/lib/utils";
 
@@ -106,7 +106,7 @@ export function UnmanagedStacksSection({ environment, search }: { environment: E
                   <TableRow key={stack.name} className={rowClass}>
                     <TableCell className="whitespace-normal">
                       <Link
-                        {...unmanagedStackLink(environment.id, stack.name)}
+                        {...unmanagedStackLink(environment.slug, stack.name)}
                         className={cn("font-medium whitespace-nowrap", rowLinkClass)}
                       >
                         {stack.name}

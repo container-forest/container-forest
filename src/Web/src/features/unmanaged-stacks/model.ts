@@ -34,11 +34,6 @@ export function shortConfigFiles(stack: UnmanagedStack): string[] {
   return stack.configFiles.map((file) => (file.startsWith(prefix) ? file.slice(prefix.length) : file));
 }
 
-/** The stack's own page; the name is the compose project name, unique on its host. */
-export function unmanagedStackLink(environmentId: string, name: string) {
-  return { to: "/stacks/unmanaged/$environmentId/$stackName", params: { environmentId, stackName: name } } as const;
-}
-
 /** What the aggregator records for an unmanaged stack's compose operations. */
 export const unmanagedStackAuditActions = [
   "UnmanagedStackStarted",

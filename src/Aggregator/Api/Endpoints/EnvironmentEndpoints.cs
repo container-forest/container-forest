@@ -239,7 +239,7 @@ internal static class EnvironmentEndpoints
                 var created = await environments.CreateAsync(request.Name, request.Slug, request.IsPrivate, ct);
                 return TypedResults.Created(
                     $"/api/environments/{created.Id}",
-                    new EnvironmentCreatedResponse(created.Id.Value, created.Name, created.EnrollmentToken.Token, created.EnrollmentToken.ExpiresAt));
+                    new EnvironmentCreatedResponse(created.Id.Value, created.Name, created.EnrollmentToken.Token, created.EnrollmentToken.ExpiresAt, created.Slug));
             })
             .WithName("CreateEnvironment")
             .ProducesProblem(StatusCodes.Status400BadRequest)

@@ -10,7 +10,7 @@ import { type Stack, type StackAction, describeError } from "@/features/stacks/m
 
 /** What a quick action ended with, for the line above the list. Keys, not text, so it follows a language switch. */
 export type StackQuickResult =
-  | { kind: "deployed"; stack: string; deploymentId: string }
+  | { kind: "deployed"; stack: string; deploymentNumber: number | string }
   | { kind: "done"; stack: string; action: StackAction }
   | { kind: "composeFailed"; stack: string; error: string | null }
   | { kind: "error"; stack: string; key: MessageKey; detail?: string };
@@ -33,7 +33,7 @@ export function StackQuickActions({ stack, onResult }: { stack: Stack; onResult:
   const onDeploy = () => {
     onResult(undefined);
     deploy.mutate(false, {
-      onSuccess: (deployment) => onResult({ kind: "deployed", stack: stack.name, deploymentId: deployment.id }),
+      onSuccess: (deployment) => onResult({ kind: "deployed", stack: stack.name, deploymentNumber: deployment.number }),
       onError: fail,
     });
   };

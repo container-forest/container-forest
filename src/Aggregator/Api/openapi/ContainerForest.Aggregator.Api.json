@@ -15131,6 +15131,10 @@
           "expiresAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "slug": {
+            "type": "string",
+            "default": ""
           }
         }
       },
@@ -17414,6 +17418,15 @@
             "items": {
               "$ref": "#/components/schemas/SecretValueRangeResponse"
             }
+          },
+          "deploymentNumber": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
           }
         }
       },

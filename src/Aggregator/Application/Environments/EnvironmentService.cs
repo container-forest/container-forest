@@ -12,7 +12,7 @@ namespace ContainerForest.Aggregator.Application.Environments;
 
 public sealed record EnrollmentToken(string Token, DateTimeOffset ExpiresAt);
 
-public sealed record EnvironmentCreated(EnvironmentId Id, string Name, EnrollmentToken EnrollmentToken);
+public sealed record EnvironmentCreated(EnvironmentId Id, string Name, EnrollmentToken EnrollmentToken, string Slug = "");
 
 /// <param name="Role">
 /// The user's role on the environment as a whole; null when the user sees it only through stack roles.
@@ -86,7 +86,7 @@ public sealed class EnvironmentService(
             var token = IssueToken(environment, now);
             environments.Add(environment);
             await unitOfWork.SaveChangesAsync(cancellationToken);
-            return new EnvironmentCreated(environment.Id, environment.Name, token);
+            return new EnvironmentCreated(environment.Id, environment.Name, token, environment.Slug);
         }, cancellationToken);
     }
 

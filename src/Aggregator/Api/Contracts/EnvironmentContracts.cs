@@ -131,7 +131,7 @@ public sealed record CreateEnvironmentRequest(string Name, bool IsPrivate, strin
 public sealed record UpdateEnvironmentRequest(string Name, bool IsPrivate, string? Slug = null);
 
 /// <param name="EnrollmentToken">Shown only here: the agent's first start takes it (CF_AGENT__ENROLLMENTTOKEN).</param>
-public sealed record EnvironmentCreatedResponse(Guid Id, string Name, string EnrollmentToken, DateTimeOffset ExpiresAt);
+public sealed record EnvironmentCreatedResponse(Guid Id, string Name, string EnrollmentToken, DateTimeOffset ExpiresAt, string Slug = "");
 
 /// <param name="EnrollmentToken">Shown only here.</param>
 public sealed record EnrollmentTokenResponse(string EnrollmentToken, DateTimeOffset ExpiresAt);

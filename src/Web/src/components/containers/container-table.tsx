@@ -31,6 +31,8 @@ import {
   takesStopTimeout,
 } from "@/features/containers/model";
 import { rowActionsClass, rowClass, rowLinkClass } from "@/lib/row-link";
+import { containerLogsLink } from "@/features/navigation/paths";
+import { useEnvironmentSlug } from "@/components/navigation/use-environment-slug";
 import { cn } from "@/lib/utils";
 
 /** The outcome of the last action. Kept as a key, not text, so it follows a language switch. */
@@ -120,7 +122,6 @@ export function ContainerTable({
           {containers.map((container) => (
             <ContainerRow
               key={container.id}
-              environmentId={environmentId}
               container={container}
               showStack={showStack}
               from={from}
@@ -151,7 +152,6 @@ export function ContainerTable({
 const actionIcons = { start: PlayIcon, stop: SquareIcon, restart: RotateCwIcon, remove: Trash2Icon } as const;
 
 function ContainerRow({
-  environmentId,
   container,
   showStack,
   from,
@@ -160,7 +160,6 @@ function ContainerRow({
   language,
   onAction,
 }: {
-  environmentId: string;
   container: Container;
   showStack: boolean;
   from: string | undefined;
@@ -170,6 +169,7 @@ function ContainerRow({
   onAction: (container: Container, action: ContainerAction) => void;
 }) {
   const { t } = useTranslation();
+  const env = useEnvironmentSlug();
   const group = stateFilterOf(container.state);
 
   return (
@@ -180,8 +180,7 @@ function ContainerRow({
           {/* Everyone who sees a container may read its log (Viewer and up). The name, not the id, keeps the link
               working after compose recreates the container. The link covers the whole row. */}
           <Link
-            to="/containers/$environmentId/$containerId/logs"
-            params={{ environmentId, containerId: container.name }}
+            {...containerLogsLink(env, container.name)}
             search={{ from }}
             className={rowLinkClass}
           >

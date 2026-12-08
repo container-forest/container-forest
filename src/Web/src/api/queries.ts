@@ -335,6 +335,20 @@ export const deploymentQuery = (id: string) =>
     queryFn: async ({ signal }) => unwrap(await api.GET("/api/deployments/{id}", { params: { path: { id } }, signal })),
   });
 
+/**
+ * The id of a stack's deployment by its number within the stack (the panel's URLs carry the number). The pair never
+ * changes, so it is asked once; the deployment itself is then `deploymentQuery`, which live updates keep fresh.
+ */
+export const deploymentIdByNumberQuery = (stackId: string, number: number) =>
+  queryOptions({
+    queryKey: ["stacks", stackId, "deployment-numbers", number],
+    staleTime: Infinity,
+    queryFn: async ({ signal }) =>
+      unwrap(
+        await api.GET("/api/stacks/{id}/deployments/{number}", { params: { path: { id: stackId, number } }, signal }),
+      ).id,
+  });
+
 /** Ranges the metrics graphs offer; the aggregator picks raw samples, minutes or hours for each (ADR-0017). */
 export type MetricsRange = "15m" | "1h" | "6h" | "24h" | "7d" | "30d" | "90d";
 

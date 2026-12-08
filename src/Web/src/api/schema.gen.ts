@@ -2800,6 +2800,8 @@ export interface components {
             enrollmentToken: string;
             /** Format: date-time */
             expiresAt: string;
+            /** @default  */
+            slug: string;
         };
         EnvironmentMetricsResponse: {
             window: components["schemas"]["MetricsWindowResponse"];
@@ -3335,6 +3337,8 @@ export interface components {
             becomingPlain: string[];
             newPlain: string[];
             encryptedValues: components["schemas"]["SecretValueRangeResponse"][];
+            /** Format: int32 */
+            deploymentNumber?: null | number | string;
         };
         /** @enum {unknown} */
         SecretKeyKind: "Environment" | "Stack" | "Unknown" | "Recovery" | "RemovedRecovery";

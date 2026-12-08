@@ -1,7 +1,5 @@
-import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
-import { stackQuery } from "@/api/queries";
 import { ArrowLeftIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { type BackLinkTarget, originLink, parseOrigin } from "@/features/navigation/back";
@@ -34,18 +32,16 @@ export function BackLink({ link, label, variant = "text" }: Back & { variant?: "
 
 /**
  * The back link to the page named by the `from` search param, or `fallback` (the page's own list) without one.
- * A managed stack is named once its query answers; it is usually cached from the page the user came from.
+ * `page` is the open page's environment slug and, on a deployment, its stack's name.
  */
-export function useBack(from: string | undefined, page: { environmentId?: string; stackId?: string }, fallback: Back): Back {
+export function useBack(from: string | undefined, page: { env?: string; stack?: string }, fallback: Back): Back {
   const { t } = useTranslation();
   const link = originLink(parseOrigin(from), page);
-  const stackId = link?.to === "/stacks/$stackId" ? link.params.stackId : undefined;
-  const stack = useQuery({ ...stackQuery(stackId ?? ""), enabled: stackId !== undefined });
 
   switch (link?.to) {
-    case "/stacks/$stackId":
-      return { link, label: stack.data ? t("navigation.backTo", { name: stack.data.name }) : t("navigation.backToStack") };
-    case "/stacks/unmanaged/$environmentId/$stackName":
+    case "/env/$env/stacks/$stack":
+      return { link, label: t("navigation.backTo", { name: link.params.stack }) };
+    case "/env/$env/unmanaged/$stackName":
       return { link, label: t("navigation.backTo", { name: link.params.stackName }) };
     case "/audit":
       return { link, label: t("navigation.backToAudit") };

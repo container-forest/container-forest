@@ -1,0 +1,323 @@
+import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
+import { type ErrorComponentProps, createFileRoute, notFound, useNavigate } from "@tanstack/react-router";
+import { useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { z } from "zod";
+import { hasStatus } from "@/api/client";
+import { deploymentIdByNumberQuery, deploymentQuery, stackQuery } from "@/api/queries";
+import { useApproveCommitMutation, useRollbackStackMutation } from "@/api/stacks";
+import { ConfirmAction } from "@/components/confirm-action";
+import { ErrorText } from "@/components/form-messages";
+import { Loader2Icon, PlayIcon, UndoIcon } from "@/components/icons";
+import { BackLink, useBack } from "@/components/navigation/back-link";
+import { DeploymentStatusBadge } from "@/components/stacks/deployment-status-badge";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Label } from "@/components/ui/label";
+import { fromSearchSchema } from "@/features/navigation/back";
+import { deploymentLink, stackDeploymentsLink } from "@/features/navigation/paths";
+import { useEnvironmentSlug } from "@/components/navigation/use-environment-slug";
+import {
+  DEPLOYMENT_POLL_MS,
+  type DeploymentDetails,
+  type DeploymentLogLine,
+  type Stack,
+  canApproveCommit,
+  canRollbackTo,
+  describeError,
+  durationSeconds,
+  isFinished,
+  shortCommit,
+  splitDuration,
+} from "@/features/stacks/model";
+import { formatDateTime } from "@/lib/format";
+import { cn } from "@/lib/utils";
+import { useLiveStatus } from "@/components/live/hub-provider";
+import { pollingInterval } from "@/features/live/model";
+
+export const Route = createFileRoute("/_authed/env/$env/stacks/$stack/deployments/$number")({
+  validateSearch: z.object({ from: fromSearchSchema }),
+  loader: async ({ context, params }) => {
+    const number = Number(params.number);
+    if (!Number.isSafeInteger(number) || number <= 0) {
+      throw notFound();
+    }
+
+    const deploymentId = await context.queryClient.ensureQueryData(deploymentIdByNumberQuery(context.stackId, number));
+    await context.queryClient.ensureQueryData(deploymentQuery(deploymentId));
+    return { deploymentId };
+  },
+  notFoundComponent: DeploymentNotFound,
+  component: DeploymentScreen,
+  errorComponent: DeploymentLoadError,
+});
+
+/** One deployment: its outcome and log, followed until it finishes. */
+function DeploymentScreen() {
+  const { t, i18n } = useTranslation();
+  const { deploymentId } = Route.useLoaderData();
+  const { env, stack: stackName } = Route.useParams();
+  const live = useLiveStatus();
+  const { data: deployment } = useSuspenseQuery({
+    ...deploymentQuery(deploymentId),
+    // Live updates report every step; polling only stands in while the connection is down.
+    refetchInterval: (query) =>
+      query.state.data && !isFinished(query.state.data.status) ? pollingInterval(live, DEPLOYMENT_POLL_MS) : false,
+  });
+  const stack = useQuery(stackQuery(deployment.stackId));
+  const back = useBack(Route.useSearch().from, { env, stack: stackName }, {
+    link: stackDeploymentsLink(env, stackName),
+    label: t("deployment.back", { name: stackName }),
+  });
+  const language = i18n.resolvedLanguage;
+  const seconds = durationSeconds(deployment, new Date());
+
+  return (
+    <div className="mx-auto grid w-full max-w-5xl gap-6">
+      <div className="grid gap-3">
+        <BackLink {...back} />
+        <div className="flex flex-wrap items-center gap-3">
+          <h1 className="font-heading text-2xl font-semibold">
+            {t("deployment.title", { date: formatDateTime(deployment.queuedAt, language) })}
+          </h1>
+          <DeploymentStatusBadge status={deployment.status} />
+        </div>
+      </div>
+
+      <Card>
+        <CardContent>
+          <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-[auto_1fr]">
+            <dt className="text-muted-foreground">{t("deployments.columns.commit")}</dt>
+            <dd className="font-mono" title={deployment.commit ?? undefined}>
+              {shortCommit(deployment.commit) ?? "—"}
+            </dd>
+            <dt className="text-muted-foreground">{t("deployments.columns.kind")}</dt>
+            <dd>
+              {t(`deployments.trigger.${deployment.trigger}`)}
+              {deployment.pullPolicy === "Always" && `, ${t("deployments.withPull")}`}
+              {deployment.unchanged && `, ${t("deployments.unchanged")}`}
+            </dd>
+            <dt className="text-muted-foreground">{t("deployment.startedAt")}</dt>
+            <dd>{deployment.startedAt ? formatDateTime(deployment.startedAt, language) : "—"}</dd>
+            <dt className="text-muted-foreground">{t("deployment.finishedAt")}</dt>
+            <dd>{deployment.finishedAt ? formatDateTime(deployment.finishedAt, language) : "—"}</dd>
+            <dt className="text-muted-foreground">{t("deployments.columns.duration")}</dt>
+            <dd>{seconds === null ? "—" : t("deployments.duration", splitDuration(seconds))}</dd>
+            {deployment.endorsement.status !== "NotChecked" && <EndorsementRows deployment={deployment} />}
+          </dl>
+          {deployment.error && (
+            <p role="alert" className="text-destructive mt-4 text-sm" lang="en">
+              {deployment.error}
+            </p>
+          )}
+          {stack.data && canApproveCommit(deployment, stack.data) && (
+            <ApproveCommit deployment={deployment} stack={stack.data} />
+          )}
+          {stack.data && canRollbackTo(deployment, stack.data) && <Rollback deployment={deployment} stack={stack.data} />}
+        </CardContent>
+      </Card>
+
+      <LogCard deployment={deployment} />
+    </div>
+  );
+}
+
+/** Who endorsed the commit, with which key, or why nobody did (ADR-0011). */
+function EndorsementRows({ deployment }: { deployment: DeploymentDetails }) {
+  const { t } = useTranslation();
+  const { status, problem, signedBy, keyFingerprint } = deployment.endorsement;
+
+  return (
+    <>
+      <dt className="text-muted-foreground">{t("deployment.endorsement.label")}</dt>
+      <dd>{t(`deployment.endorsement.status.${status}`, { name: signedBy ?? "—" })}</dd>
+      {keyFingerprint && (
+        <>
+          <dt className="text-muted-foreground">{t("deployment.endorsement.key")}</dt>
+          <dd className="font-mono text-xs break-all">{keyFingerprint}</dd>
+        </>
+      )}
+      {problem && (
+        <>
+          <dt className="text-muted-foreground">{t("deployment.endorsement.problem")}</dt>
+          <dd>{t(`deployment.endorsement.problems.${problem}`)}</dd>
+        </>
+      )}
+    </>
+  );
+}
+
+/**
+ * Deploys the commit of an earlier successful deployment again, as a rollback: the stack is then held at it, so automatic
+ * deployments do not bring back what was rolled back.
+ */
+function Rollback({ deployment, stack }: { deployment: DeploymentDetails; stack: Stack }) {
+  const env = useEnvironmentSlug();
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const { from } = Route.useSearch();
+  const rollback = useRollbackStackMutation(stack.id);
+  const commit = deployment.commit ?? "";
+  const error = rollback.error ? describeError(rollback.error) : undefined;
+
+  return (
+    <div className="mt-4 grid gap-2">
+      <div>
+        <ConfirmAction
+          variant="outline"
+          title={t("deployment.rollback.title", { name: stack.name, commit: shortCommit(commit) })}
+          description={t("deployment.rollback.description", { commit: shortCommit(commit) })}
+          confirmLabel={t("deployment.rollback.action")}
+          disabled={rollback.isPending}
+          onConfirm={() =>
+            rollback.mutate(
+              { commit },
+              { onSuccess: (next) => void navigate({ ...deploymentLink(env, stack.name, next.number), search: { from } }) },
+            )
+          }
+        >
+          {rollback.isPending ? <Loader2Icon data-icon="inline-start" className="animate-spin" /> : <UndoIcon data-icon="inline-start" />}
+          {t("deployment.rollback.action")}
+        </ConfirmAction>
+      </div>
+      <div aria-live="polite">
+        {error && (
+          <ErrorText>
+            {t("deployment.rollback.failed")} {t(error.key)} {error.detail}
+          </ErrorText>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Deploys the rejected commit unsigned, approved by its full SHA: the person vouches for the content instead of a
+ * signature. If the branch has moved on, the new deployment fails rather than deploying something else. A rejected
+ * rollback is retried as a rollback with the approval.
+ */
+function ApproveCommit({ deployment, stack }: { deployment: DeploymentDetails; stack: Stack }) {
+  const env = useEnvironmentSlug();
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  // The new deployment keeps this one's back link.
+  const { from } = Route.useSearch();
+  const approve = useApproveCommitMutation(stack.id);
+  const rollback = useRollbackStackMutation(stack.id);
+  const isRollback = deployment.trigger === "Rollback";
+  const commit = deployment.commit ?? "";
+  const failure = approve.error ?? rollback.error;
+  const error = failure ? describeError(failure) : undefined;
+  const pending = approve.isPending || rollback.isPending;
+  const onSuccess = (next: DeploymentDetails) =>
+    void navigate({ ...deploymentLink(env, stack.name, next.number), search: { from } });
+
+  return (
+    <div className="mt-4 grid gap-2">
+      <div>
+        <ConfirmAction
+          variant="outline"
+          title={
+            isRollback
+              ? t("deployment.endorsement.approve.rollbackTitle", { commit: shortCommit(commit) })
+              : t("deployment.endorsement.approve.title", { commit: shortCommit(commit) })
+          }
+          description={
+            isRollback
+              ? t("deployment.endorsement.approve.rollbackDescription", { sha: commit })
+              : t("deployment.endorsement.approve.description", { sha: commit })
+          }
+          confirmLabel={t("deployment.endorsement.approve.action")}
+          disabled={pending}
+          onConfirm={() =>
+            isRollback
+              ? rollback.mutate({ commit, approve: true }, { onSuccess })
+              : approve.mutate({ commit, pull: deployment.pullPolicy === "Always" }, { onSuccess })
+          }
+        >
+          {pending ? <Loader2Icon data-icon="inline-start" className="animate-spin" /> : <PlayIcon data-icon="inline-start" />}
+          {t("deployment.endorsement.approve.action")}
+        </ConfirmAction>
+      </div>
+      <div aria-live="polite">
+        {error && (
+          <ErrorText>
+            {t("deployment.endorsement.approve.failed")} {t(error.key)} {error.detail}
+          </ErrorText>
+        )}
+      </div>
+    </div>
+  );
+}
+
+const levelClasses: Record<DeploymentLogLine["level"], string> = {
+  Info: "",
+  Warning: "text-amber-600 dark:text-amber-400",
+  Error: "text-destructive",
+};
+
+/** The pipeline's and compose's lines; while the deployment runs, the view keeps to the newest line unless told not to. */
+function LogCard({ deployment }: { deployment: DeploymentDetails }) {
+  const { t, i18n } = useTranslation();
+  const [problemsOnly, setProblemsOnly] = useState(false);
+  const [follow, setFollow] = useState(true);
+  const end = useRef<HTMLDivElement>(null);
+  const lines = problemsOnly ? deployment.log.filter((line) => line.level !== "Info") : deployment.log;
+  const timeFormat = new Intl.DateTimeFormat(i18n.resolvedLanguage, { timeStyle: "medium" });
+
+  useEffect(() => {
+    if (follow && !isFinished(deployment.status)) {
+      end.current?.scrollIntoView({ block: "nearest" });
+    }
+  }, [follow, deployment.status, deployment.log.length]);
+
+  return (
+    <Card>
+      <CardHeader className="flex flex-wrap items-center justify-between gap-3">
+        <CardTitle>{t("deployment.log.title")}</CardTitle>
+        <div className="flex flex-wrap gap-4">
+          <div className="flex items-center gap-2">
+            <Checkbox id="log-problems" checked={problemsOnly} onCheckedChange={(checked) => setProblemsOnly(checked === true)} />
+            <Label htmlFor="log-problems">{t("deployment.log.problemsOnly")}</Label>
+          </div>
+          {!isFinished(deployment.status) && (
+            <div className="flex items-center gap-2">
+              <Checkbox id="log-follow" checked={follow} onCheckedChange={(checked) => setFollow(checked === true)} />
+              <Label htmlFor="log-follow">{t("deployment.log.follow")}</Label>
+            </div>
+          )}
+        </div>
+      </CardHeader>
+      <CardContent>
+        {lines.length === 0 ? (
+          <p className="text-muted-foreground text-sm">{deployment.log.length === 0 ? t("deployment.log.empty") : t("deployment.log.noProblems")}</p>
+        ) : (
+          <div className="bg-muted max-h-[32rem] overflow-auto rounded-md p-3 font-mono text-xs" lang="en">
+            {lines.map((line, index) => (
+              <div key={index} className={cn("grid grid-cols-[auto_1fr] gap-3", levelClasses[line.level])}>
+                <span className="text-muted-foreground">{timeFormat.format(new Date(line.at))}</span>
+                <span className="whitespace-pre-wrap break-all">{line.text}</span>
+              </div>
+            ))}
+            <div ref={end} />
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+function DeploymentLoadError({ error }: ErrorComponentProps) {
+  const { t } = useTranslation();
+
+  return <ErrorText>{hasStatus(error, 404) ? t("deployment.notFound") : t("deployment.loadFailed")}</ErrorText>;
+}
+
+function DeploymentNotFound() {
+  const { t } = useTranslation();
+  return (
+    <p role="alert" className="text-destructive">
+      {t("navigation.deploymentNotFound")}
+    </p>
+  );
+}

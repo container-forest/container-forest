@@ -18,15 +18,17 @@ export const NO_STACK = "none";
 export const stateFilters = ["all", "running", "stopped", "other"] as const;
 export type StateFilter = (typeof stateFilters)[number];
 
-/** The screen's URL: which environment, and the table filters, so a link shows the same view. */
+/** The screen's table filters in its URL, so a link shows the same view; the environment is in the path. */
 export const containersSearchSchema = z.object({
-  environment: z.string().optional().catch(undefined),
   stack: z.string().optional().catch(undefined),
   state: z.enum(stateFilters).optional().catch(undefined),
   q: z.string().optional().catch(undefined),
 });
 
 export type ContainersSearch = z.infer<typeof containersSearchSchema>;
+
+/** The old `/containers?environment=<id>` URL, which redirects to the environment's path with the same filters. */
+export const legacyContainersSearchSchema = containersSearchSchema.extend({ environment: z.string().optional().catch(undefined) });
 
 /** Seconds Docker waits for the process to exit before killing it; the aggregator accepts 0..300 and defaults to 10. */
 export const DEFAULT_STOP_TIMEOUT = 10;

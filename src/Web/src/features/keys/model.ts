@@ -1,4 +1,3 @@
-import { z } from "zod";
 import type { components } from "@/api/schema.gen";
 
 export type AgeKey = components["schemas"]["AgeKeyResponse"];
@@ -32,10 +31,6 @@ export const recoveryKeyNamePattern = /^[a-z0-9][a-z0-9._-]{0,63}$/;
 
 /** An age public key, never the secret one. */
 export const ageRecipientPattern = /^age1[02-9ac-hj-np-z]{58}$/;
-
-export const keysSearchSchema = z.object({
-  environment: z.string().optional().catch(undefined),
-});
 
 /** The aggregator lists keys newest first; files are encrypted for the newest, older ones still decrypt. */
 export function currentKey(keys: readonly AgeKey[], stackId: string | null = null): AgeKey | undefined {

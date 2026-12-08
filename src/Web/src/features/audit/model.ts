@@ -172,35 +172,44 @@ export function pageRange(page: number, pageSize: number, total: number) {
  */
 export type TargetLink = (
   | { to: "/users/$userId"; params: { userId: string } }
-  | { to: "/environments/$environmentId"; params: { environmentId: string } }
-  | { to: "/stacks/$stackId"; params: { stackId: string } }
-  | { to: "/stacks/unmanaged/$environmentId/$stackName"; params: { environmentId: string; stackName: string } }
-  | { to: "/containers/$environmentId/$containerId/logs"; params: { environmentId: string; containerId: string } }
+  | { to: "/env/$env"; params: { env: string } }
+  | { to: "/env/$env/stacks/$stack"; params: { env: string; stack: string } }
+  | { to: "/env/$env/unmanaged/$stackName"; params: { env: string; stackName: string } }
+  | { to: "/env/$env/containers/$container/logs"; params: { env: string; container: string } }
 ) & { search: { from: "audit" } };
 
 /** The target's page opened from the log: its back link returns to the log with the same filters. */
 const fromAudit = { search: { from: "audit" } } as const;
 
-export function targetLink(entry: AuditEntry): TargetLink | undefined {
+/**
+ * `slugOf` gives an environment's slug by id; an environment the user cannot see (or that is gone) has none, and its
+ * objects get no link.
+ */
+export function targetLink(entry: AuditEntry, slugOf: (environmentId: string) => string | undefined): TargetLink | undefined {
+  const env = entry.environmentId ? slugOf(entry.environmentId) : undefined;
   switch (entry.targetKind) {
     case "User":
       return entry.targetId && looksLikeGuid(entry.targetId)
         ? { to: "/users/$userId", params: { userId: entry.targetId }, ...fromAudit }
         : undefined;
     case "Environment":
-      return entry.environmentId ? { to: "/environments/$environmentId", params: { environmentId: entry.environmentId }, ...fromAudit } : undefined;
+      return env ? { to: "/env/$env", params: { env }, ...fromAudit } : undefined;
     case "Stack":
-      if (entry.stackId) {
-        return { to: "/stacks/$stackId", params: { stackId: entry.stackId }, ...fromAudit };
+      if (!env || !entry.targetName) {
+        return undefined;
       }
 
-      // An unmanaged stack (ADR-0016) has no id; the compose project name on its environment is its address.
-      return entry.environmentId && entry.targetName && entry.action.startsWith("UnmanagedStack")
-        ? { to: "/stacks/unmanaged/$environmentId/$stackName", params: { environmentId: entry.environmentId, stackName: entry.targetName }, ...fromAudit }
+      // A managed stack has an id, an unmanaged one (ADR-0016) only its compose project name; both go by name.
+      if (entry.stackId) {
+        return { to: "/env/$env/stacks/$stack", params: { env, stack: entry.targetName }, ...fromAudit };
+      }
+
+      return entry.action.startsWith("UnmanagedStack")
+        ? { to: "/env/$env/unmanaged/$stackName", params: { env, stackName: entry.targetName }, ...fromAudit }
         : undefined;
     case "Container":
-      return entry.environmentId && entry.targetName
-        ? { to: "/containers/$environmentId/$containerId/logs", params: { environmentId: entry.environmentId, containerId: entry.targetName }, ...fromAudit }
+      return env && entry.targetName
+        ? { to: "/env/$env/containers/$container/logs", params: { env, container: entry.targetName }, ...fromAudit }
         : undefined;
     default:
       return undefined;

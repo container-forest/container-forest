@@ -82,9 +82,19 @@ export const environmentFormSchema = z.object({
     .max(MAX_ENVIRONMENT_NAME, "environments.form.nameInvalid" satisfies MessageKey)
     .refine((name) => !controlCharacters.test(name), "environments.form.nameInvalid" satisfies MessageKey),
   isPrivate: z.boolean(),
+  // Empty on a new environment: the aggregator makes one from the name. Same rule as DockerEnvironment.IsValidSlug.
+  slug: z
+    .string()
+    .trim()
+    .regex(/^([a-z0-9][a-z0-9-]{0,62})?$/, "environments.form.slugInvalid" satisfies MessageKey),
 });
 
 export type EnvironmentForm = z.infer<typeof environmentFormSchema>;
+
+/** The request body of a form: an empty slug is left to the aggregator (a new one) or unchanged (an edit). */
+export function environmentRequestOf(form: EnvironmentForm): { name: string; isPrivate: boolean; slug: string | null } {
+  return { name: form.name, isPrivate: form.isPrivate, slug: form.slug === "" ? null : form.slug };
+}
 
 /** RegistryCredential.MaxUsernameLength in the aggregator. */
 export const MAX_REGISTRY_USERNAME = 255;

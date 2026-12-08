@@ -28,6 +28,7 @@ import {
   targetLink,
 } from "@/features/audit/model";
 import { describeError } from "@/features/stacks/model";
+import { slugOf } from "@/features/navigation/paths";
 import { formatTimestamp } from "@/lib/format";
 
 /** Radix Select cannot hold an empty value; "all" stands for "no filter", which the URL leaves out. */
@@ -327,7 +328,8 @@ function AuditTable({ entries, onActor }: { entries: readonly AuditEntry[]; onAc
 
 /** The target's name, linked to its page when it has one. */
 function AuditTarget({ entry }: { entry: AuditEntry }) {
-  const link = targetLink(entry);
+  const { data: environments } = useQuery(environmentsQuery);
+  const link = targetLink(entry, (id) => slugOf(environments, id));
   const name = entry.targetName ?? entry.targetId;
   if (!name) {
     return null;

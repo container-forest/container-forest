@@ -70,3 +70,29 @@ function slug(name: string): string {
 function regexEscape(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
+
+export type StackSecretList = components["schemas"]["StackSecretListResponse"];
+
+/** What is encrypted for a key at the heads of the stacks' branches: how many stacks and files, if every list loaded. */
+export interface KeyUsage {
+  stacks: number;
+  files: number;
+  /** Some stacks' lists are still loading or failed, so the numbers may be low. */
+  partial: boolean;
+}
+
+/**
+ * The stacks and sops files whose metadata names `recipient`, from each stack's secret list (`undefined` while it
+ * loads or after it failed). A previous key with no files left is safe to delete.
+ */
+export function keyUsage(recipient: string, lists: readonly (StackSecretList | undefined)[]): KeyUsage {
+  let stacks = 0;
+  let files = 0;
+  for (const list of lists) {
+    const count = list?.files.filter((f) => f.recipients.some((r) => r.recipient === recipient)).length ?? 0;
+    files += count;
+    stacks += count > 0 ? 1 : 0;
+  }
+
+  return { stacks, files, partial: lists.some((l) => l === undefined) };
+}

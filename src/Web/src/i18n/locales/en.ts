@@ -1832,6 +1832,8 @@ const en = {
   deployment: {
     back: "Deployments of {{name}}",
     title: "Deployment {{date}}",
+    queuedAt: "Queued",
+    facts: { trigger: "Trigger", previous: "Previous" },
     startedAt: "Started",
     finishedAt: "Finished",
     notFound: "Deployment not found.",
@@ -1920,6 +1922,17 @@ const en = {
     rotateTitle: "New key for {{name}}?",
     rotateDescription:
       "Encrypt new files for the new key. Older keys keep decrypting the existing files until you delete them: re-encrypt the files first (sops updatekeys).",
+    createFor: "New key for {{name}}",
+    tabs: { label: "Key kinds", keys: "Keys", recovery: "Recovery keys" },
+    usage: {
+      none: "no files",
+      left: "{{count}} files left",
+      files: "{{count}} files",
+      stacksAndFiles: "{{stacks}} stacks · {{files}} files",
+    },
+    usageLoading: "Counting files…",
+    usagePartial: "Some stacks' files could not be read; the count may be low.",
+    usageHint: "Used by: sops files at the head of each stack's branch whose metadata names the key. A previous key with no files left is safe to delete.",
     current: "Current",
     previous: "Previous",
     copy: "Copy",
@@ -1930,12 +1943,15 @@ const en = {
     deleteFailed: "Could not delete the key.",
     wholeEnvironment: "Whole environment",
     stackKey: {
+      action: "Stack key",
       title: "A key of one stack",
       description: "Secrets encrypted for a stack's key are decrypted only by that stack's deployments and by those who may deploy it. They are truly isolated only under the compose policy in Enforce mode. The .sops.yaml rule: forest secrets rule add <path>=<environment>/<stack>.",
       stack: "Stack",
       create: "Create stack key",
     },
     columns: {
+      status: "Status",
+      usedBy: "Used by",
       scope: "Scope",
       recipient: "Public key",
       createdAt: "Created",

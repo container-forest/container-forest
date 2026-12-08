@@ -1829,6 +1829,8 @@ const uk: Translation = {
   deployment: {
     back: "Деплої {{name}}",
     title: "Деплой {{date}}",
+    queuedAt: "У черзі з",
+    facts: { trigger: "Запуск", previous: "Попередній" },
     startedAt: "Початок",
     finishedAt: "Завершення",
     notFound: "Деплой не знайдено.",
@@ -1917,6 +1919,17 @@ const uk: Translation = {
     rotateTitle: "Новий ключ для {{name}}?",
     rotateDescription:
       "Нові файли шифруйте для нового ключа. Старі ключі й далі розшифровують наявні файли, доки ви їх не видалите: спершу перешифруйте файли (sops updatekeys).",
+    createFor: "Новий ключ для {{name}}",
+    tabs: { label: "Види ключів", keys: "Ключі", recovery: "Ключі відновлення" },
+    usage: {
+      none: "файлів немає",
+      left: "залишилось файлів: {{count}}",
+      files: "файлів: {{count}}",
+      stacksAndFiles: "стеків: {{stacks}} · файлів: {{files}}",
+    },
+    usageLoading: "Рахую файли…",
+    usagePartial: "Файли деяких стеків не вдалося прочитати; число може бути меншим за справжнє.",
+    usageHint: "Використовують: файли sops на голові гілки кожного стеку, у метаданих яких є цей ключ. Попередній ключ без файлів можна видаляти.",
     current: "Поточний",
     previous: "Попередній",
     copy: "Копіювати",
@@ -1927,12 +1940,15 @@ const uk: Translation = {
     deleteFailed: "Не вдалося видалити ключ.",
     wholeEnvironment: "Усе середовище",
     stackKey: {
+      action: "Ключ стеку",
       title: "Ключ окремого стеку",
       description: "Секрети, зашифровані ключем стеку, розшифровує лише деплой цього стеку і ті, хто може його деплоїти. Справжня ізоляція — лише з політикою compose в режимі «Застосовувати». Правило .sops.yaml: forest secrets rule add <шлях>=<середовище>/<стек>.",
       stack: "Стек",
       create: "Створити ключ стеку",
     },
     columns: {
+      status: "Стан",
+      usedBy: "Використовують",
       scope: "Чий",
       recipient: "Публічний ключ",
       createdAt: "Створено",

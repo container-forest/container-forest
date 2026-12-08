@@ -80,7 +80,7 @@ function StackLayout() {
   );
 
   return (
-    <div className="mx-auto grid w-full max-w-5xl gap-6">
+    <div className="mx-auto grid w-full max-w-5xl gap-6 max-md:pb-20">
       <StackHeader stack={stack} crumbs={crumbs} />
       <RouteTabs label={t("stack.tabs.label")} tabs={tabs} />
       <Outlet />

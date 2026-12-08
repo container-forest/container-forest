@@ -52,7 +52,7 @@ function ContainerLayout() {
   ];
 
   return (
-    <div className="grid gap-6">
+    <div className="grid gap-6 max-md:pb-20">
       <PageHeader
         back={<Breadcrumbs items={crumbs} back={back} />}
         title={name}
@@ -80,6 +80,7 @@ function ContainerLayout() {
           )
         }
         actions={container && <ContainerHeaderActions key={container.id} environmentId={environmentId} container={container} />}
+        stickyActions
       />
       <ContainerTabs environmentId={environmentId} containerId={name} from={from} />
       <Outlet />

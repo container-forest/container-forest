@@ -107,9 +107,8 @@ export function StackHeader({ stack, crumbs }: { stack: Stack; crumbs: ReactNode
             )}
           </>
         }
-        actions={
-<StackActions stack={stack} deploying={status.kind === "deploying"} />
-        }
+        actions={<StackActions stack={stack} deploying={status.kind === "deploying"} />}
+        stickyActions
       />
       {stack.heldCommit && <HoldBanner stack={stack} heldCommit={stack.heldCommit} />}
     </div>

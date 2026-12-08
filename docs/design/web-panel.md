@@ -42,6 +42,15 @@ ADR-0026. Everything about one environment lives under `/env/<slug>/`, with name
   - It's registered only in a production build (`setUpApp` in `src/features/pwa/model.ts`). Offline, `_authed` shows `ConnectionError` and reloads itself on the `online` event.
   - To check locally: `npm run build && npm run preview`. Caddy serves the manifest as `application/manifest+json`; `sw.js` and the icons are `no-cache`.
 
+## Stack page
+
+A managed stack's page is a header and tabs, each tab a child route of `routes/_authed/env/$env/stacks/$stack/route.tsx`, so it has its own URL:
+
+- **Header** (`StackHeader`, `src/components/stacks/stack-header.tsx`, on every tab): name, a status pill (`stackStatusOf`: deploying, held, not deployed, or running n/m of the stack's containers), the deployed commit, branch, compose file and time, and the actions: *Deploy* with *Deploy and pull images* in its menu, *Restart*, and *Down* behind ⋯. A deployment opens its page; restart and down show compose's output in a dialog. A rollback hold is a banner under the header.
+- **Tabs** (`visibleStackTabs`): *Overview* (containers, resource usage, latest deployments), *Deployments* (the history with its status filter), *Secrets*, *Automation* (deploy on push, restart after file changes, the deploy hook, image updates and the image hook), *Policy* (signed commits and image digests, compose policy allowances), *Settings* (source, removing the stack). A system stack has only *Overview*, *Deployments* and *Settings*; *Policy* is hidden from someone who can neither deploy nor see allowances.
+- The cards themselves are in `src/components/stacks/stack-cards.tsx` and the components they were before.
+- A single deployment's page (`…/deployments/<number>`) is under the same route but keeps its own header, without the tabs.
+
 ## Containers and logs
 
 - Shared components: `ContainerTable` (the containers screen and `StackContainersCard` on managed and unmanaged stack pages), `StackQuickActions` (the same order of icons as for containers).
@@ -104,7 +113,7 @@ ADR-0017, [metrics.md](metrics.md). Components are in `src/components/metrics`, 
 
 ## Rollback
 
-ADR-0018. A successful deployment's screen offers *Roll back to this commit* when its commit isn't the deployed one and the user may deploy (`canRollbackTo`, `src/features/stacks/model.ts`); the new deployment keeps the back link. A rejected rollback's *Approve and deploy* retries it as a rollback with `approve`. A held stack's page shows `HoldCard` above the actions, with *Release the hold* for an Editor.
+ADR-0018. A successful deployment's screen offers *Roll back to this commit* when its commit isn't the deployed one and the user may deploy (`canRollbackTo`, `src/features/stacks/model.ts`); the new deployment keeps the back link. A rejected rollback's *Approve and deploy* retries it as a rollback with `approve`. A held stack's page shows a banner under the header on every tab (`HoldBanner`), with *Release the hold* for an Editor.
 
 ## Secrets
 

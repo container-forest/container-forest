@@ -65,3 +65,7 @@ export { default as UserXIcon } from "~icons/material-symbols/person-off-rounded
 export { default as UsersIcon } from "~icons/material-symbols/group-rounded";
 export { default as WebhookIcon } from "~icons/material-symbols/webhook-rounded";
 export { default as XIcon } from "~icons/material-symbols/close-rounded";
+export { default as PinIcon } from "~icons/material-symbols/keep-outline-rounded";
+export { default as PinFilledIcon } from "~icons/material-symbols/keep-rounded";
+export { default as PanelLeftCloseIcon } from "~icons/material-symbols/left-panel-close-outline-rounded";
+export { default as PanelLeftOpenIcon } from "~icons/material-symbols/left-panel-open-outline-rounded";

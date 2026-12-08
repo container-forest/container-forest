@@ -48,6 +48,12 @@ const uk: Translation = {
       account: "Мій обліковий запис",
       tokens: "API-токени",
       appearance: "Вигляд",
+      home: "Початкова сторінка",
+      pinned: "Закріплені",
+      userMenu: "{{name}}: ваші налаштування й вихід",
+      administrator: "Адміністратор",
+      collapse: "Згорнути бічну панель",
+      expand: "Розгорнути бічну панель",
     },
   },
   roles: {
@@ -1323,6 +1329,8 @@ const uk: Translation = {
     back: "Усі стеки",
     header: {
       deployedAt: "розгорнуто {{date}}",
+      pin: "Закріпити в бічній панелі",
+      unpin: "Відкріпити з бічної панелі",
     },
     status: {
       deploying: "Розгортається",

@@ -50,6 +50,12 @@ const en = {
       account: "My account",
       tokens: "API tokens",
       appearance: "Appearance",
+      home: "Start page",
+      pinned: "Pinned",
+      userMenu: "{{name}}: your settings and sign out",
+      administrator: "Administrator",
+      collapse: "Collapse the sidebar",
+      expand: "Expand the sidebar",
     },
   },
   roles: {
@@ -1325,6 +1331,8 @@ const en = {
     back: "All stacks",
     header: {
       deployedAt: "deployed {{date}}",
+      pin: "Pin to the sidebar",
+      unpin: "Unpin from the sidebar",
     },
     status: {
       deploying: "Deploying",

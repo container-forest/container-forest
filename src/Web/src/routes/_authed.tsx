@@ -1,5 +1,5 @@
 import { Link, Outlet, createFileRoute, redirect } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { isUnauthorized } from "@/api/client";
 import { meQuery } from "@/api/queries";
@@ -11,6 +11,8 @@ import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Brand } from "@/components/layout/brand";
 import { ConnectionError } from "@/components/layout/connection-error";
+import { sidebarRailState, useStoredState } from "@/features/navigation/sidebar";
+import { cn } from "@/lib/utils";
 
 /**
  * Every page that needs a signed-in user lives under this pathless layout. A 401 from /api/me sends the
@@ -44,15 +46,30 @@ export const Route = createFileRoute("/_authed")({
 function AuthedLayout() {
   const { t } = useTranslation();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [rail, setRail] = useStoredState(sidebarRailState);
+
+  // Ctrl B (⌘ B) folds the sidebar into an icon rail and back, as in editors; not while typing.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      const typing = target?.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target?.tagName ?? "");
+      if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "b" && !typing) {
+        event.preventDefault();
+        setRail(!sidebarRailState.get());
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [setRail]);
 
   return (
     <HubProvider>
-      <div className="min-h-svh md:pl-64">
+      <div className={cn("min-h-svh", rail ? "md:pl-16" : "md:pl-64")}>
         {/* Wide screens: the sidebar stays in place while the page scrolls. Fixed to the viewport rather than sticky with
             a 100svh height: wherever that height differs from the visible one (zoom rounding, scrollbars, mobile toolbars),
             the end of the page pushed a sticky sidebar up by the difference. */}
-        <aside className="bg-sidebar fixed inset-y-0 left-0 z-30 hidden w-64 border-r md:block">
-          <SidebarContent />
+        <aside className={cn("bg-sidebar fixed inset-y-0 left-0 z-30 hidden border-r md:block", rail ? "w-16" : "w-64")}>
+          <SidebarContent rail={rail} />
         </aside>
 
         <div className="min-w-0">

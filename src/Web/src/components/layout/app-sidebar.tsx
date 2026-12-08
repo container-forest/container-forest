@@ -8,6 +8,11 @@ import { isEditorRole } from "@/api/users";
 import {
   BackupIcon,
   BellIcon,
+  ChevronDownIcon,
+  ChevronsUpDownIcon,
+  PanelLeftCloseIcon,
+  PanelLeftOpenIcon,
+  PinIcon,
   BoxIcon,
   FileSearchIcon,
   FolderGitIcon,
@@ -29,6 +34,17 @@ import { LiveIndicator } from "@/components/live/live-indicator";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Brand } from "@/components/layout/brand";
+import { Logo } from "@/components/layout/logo";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuShortcut,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { adminOpenState, pinnedStacksState, sidebarRailState, useStoredState } from "@/features/navigation/sidebar";
 import type { Environment } from "@/features/containers/model";
 import {
   type EnvironmentSection,
@@ -36,7 +52,7 @@ import {
   environmentPathOf,
   readRememberedEnvironment,
 } from "@/features/navigation/model";
-import { containersLink, environmentLink, keysLink, stacksLink } from "@/features/navigation/paths";
+import { containersLink, environmentLink, keysLink, stackLink, stacksLink } from "@/features/navigation/paths";
 import { cn } from "@/lib/utils";
 
 /**
@@ -58,25 +74,40 @@ const itemClass =
 const activeClass = "bg-sidebar-accent text-sidebar-accent-foreground font-semibold";
 const inactiveClass = "text-sidebar-foreground/75 hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground";
 
-/** A sidebar entry. Which one is active is decided here from the path, not by the router's link matching. */
+/**
+ * A sidebar entry. Which one is active is decided here from the path, not by the router's link matching. In the icon
+ * rail the label becomes the link's accessible name and tooltip.
+ */
 function NavItem({
   active,
   icon: Icon,
   label,
+  hint,
+  rail = false,
   children,
 }: {
   active: boolean;
   icon: ComponentType<SVGProps<SVGSVGElement>>;
   label: string;
-  children: (props: { className: string; "aria-current": "page" | undefined; children: ReactNode }) => ReactNode;
+  hint?: string;
+  rail?: boolean;
+  children: (props: {
+    className: string;
+    "aria-current": "page" | undefined;
+    "aria-label"?: string;
+    title?: string;
+    children: ReactNode;
+  }) => ReactNode;
 }) {
   return children({
-    className: cn(itemClass, active ? activeClass : inactiveClass),
+    className: cn(itemClass, active ? activeClass : inactiveClass, rail && "justify-center px-2.5"),
     "aria-current": active ? "page" : undefined,
+    ...(rail ? { "aria-label": label, title: label } : {}),
     children: (
       <>
         <Icon aria-hidden />
-        <span className="truncate">{label}</span>
+        {!rail && <span className="truncate">{label}</span>}
+        {!rail && hint && <span className="text-muted-foreground ml-auto truncate text-xs">{hint}</span>}
       </>
     ),
   });
@@ -89,6 +120,30 @@ function NavGroup({ label, children }: { label: ReactNode; children: ReactNode }
       <nav className="grid gap-0.5">{children}</nav>
     </div>
   );
+}
+
+/** Opens another environment in the same section, so on the containers of one it opens the containers of the other. */
+function useOpenEnvironment(environments: Environment[], section: EnvironmentSection | undefined, onNavigate: () => void) {
+  const navigate = useNavigate();
+
+  return (id: string) => {
+    const env = environments.find((e) => e.id === id)?.slug;
+    if (env === undefined) {
+      return;
+    }
+
+    onNavigate();
+    switch (section) {
+      case "containers":
+        return navigate(containersLink(env));
+      case "keys":
+        return navigate(keysLink(env));
+      case "settings":
+        return navigate(environmentLink(env));
+      default:
+        return navigate(stacksLink(env));
+    }
+  };
 }
 
 /**
@@ -107,26 +162,7 @@ function EnvironmentSwitcher({
   onNavigate: () => void;
 }) {
   const { t } = useTranslation();
-  const navigate = useNavigate();
-
-  const open = (id: string) => {
-    const env = environments.find((e) => e.id === id)?.slug;
-    if (env === undefined) {
-      return;
-    }
-
-    onNavigate();
-    switch (section) {
-      case "containers":
-        return navigate(containersLink(env));
-      case "keys":
-        return navigate(keysLink(env));
-      case "settings":
-        return navigate(environmentLink(env));
-      default:
-        return navigate(stacksLink(env));
-    }
-  };
+  const open = useOpenEnvironment(environments, section, onNavigate);
 
   return (
     <div className="grid gap-1.5 px-1">
@@ -159,141 +195,271 @@ function EnvironmentSwitcher({
 }
 
 /**
- * Everything the user can open, grouped by what it is about: the chosen environment, the whole installation
- * (administration) and the user's own settings. The same content fills the fixed sidebar on wide screens and the
- * menu sheet on phones; `onNavigate` lets the sheet close after a choice.
+ * Everything the user can open, grouped by what it is about: the chosen environment, pinned stacks, the whole
+ * installation (administration, which folds away) and, behind the menu on the user's name, their own settings. The
+ * same content fills the fixed sidebar on wide screens and the menu sheet on phones; `onNavigate` lets the sheet close
+ * after a choice. As an icon rail (`rail`, Ctrl B) it keeps only icons.
  */
-export function SidebarContent({ onNavigate = () => {} }: { onNavigate?: () => void }) {
+export function SidebarContent({ onNavigate = () => {}, rail = false }: { onNavigate?: () => void; rail?: boolean }) {
   const { t } = useTranslation();
-  const navigate = useNavigate();
   const { data: me } = useQuery(meQuery);
-  const logout = useLogoutMutation();
   const { environments, environment, section, pathname } = useCurrentEnvironment();
+  const [adminOpen, setAdminOpen] = useStoredState(adminOpenState);
 
   const isAdmin = me?.isAdmin ?? false;
   // Repositories are for administrators and editors; hiding the link is a convenience, the aggregator decides.
   const canSeeRepositories = isAdmin || environments.some((e) => isEditorRole(e.role));
   const at = (...prefixes: string[]) => prefixes.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+  const adminItems = [
+    isAdmin && { key: "environments" as const, active: pathname === "/environments" || pathname === "/environments/", icon: ServerIcon, to: "/environments" as const },
+    canSeeRepositories && { key: "repositories" as const, active: at("/repositories", "/git-connections"), icon: FolderGitIcon, to: "/repositories" as const },
+    isAdmin && { key: "users" as const, active: at("/users"), icon: UsersIcon, to: "/users" as const },
+    isAdmin && { key: "notifications" as const, active: at("/notifications"), icon: BellIcon, to: "/notifications" as const },
+    isAdmin && { key: "backup" as const, active: at("/backup"), icon: BackupIcon, to: "/backup" as const },
+    isAdmin && { key: "terminals" as const, active: at("/terminals"), icon: TerminalIcon, to: "/terminals" as const },
+    isAdmin && { key: "audit" as const, active: at("/audit"), icon: FileSearchIcon, to: "/audit" as const },
+  ].filter((item) => item !== false);
+  // The open page is an administration page: its group shows however it was left.
+  const showAdmin = rail || adminOpen || adminItems.some((item) => item.active);
 
   return (
-    // In development the Query devtools button sits in the bottom-left corner; the language switch stays above it.
-    <div className={cn("flex h-full flex-col gap-6 overflow-y-auto p-3", import.meta.env.DEV && "pb-16")}>
-      <div className="flex items-center justify-between gap-2 px-2 pt-1">
-        <Link to="/" onClick={onNavigate} className="text-base">
-          <Brand />
+    // In development the Query devtools button sits in the bottom-left corner; the user menu stays above it.
+    <div className={cn("flex h-full flex-col gap-5 overflow-x-hidden overflow-y-auto p-3", rail && "items-center px-2", import.meta.env.DEV && "pb-16")}>
+      <div className={cn("flex items-center justify-between gap-2 px-2 pt-1", rail && "px-0")}>
+        <Link to="/" onClick={onNavigate} className="text-base" aria-label={rail ? t("layout.nav.home") : undefined}>
+          {rail ? <Logo className="size-7" /> : <Brand />}
         </Link>
-        <LiveIndicator />
+        {!rail && <LiveIndicator />}
       </div>
 
       {environments.length === 0 ? (
-        <p className="text-muted-foreground px-3 text-sm">{t("layout.nav.noEnvironments")}</p>
+        !rail && <p className="text-muted-foreground px-3 text-sm">{t("layout.nav.noEnvironments")}</p>
       ) : (
-        <div className="grid gap-3">
-          <EnvironmentSwitcher
-            environments={environments}
-            environment={environment}
-            section={section}
-            onNavigate={onNavigate}
-          />
+        <div className={cn("grid gap-3", rail && "justify-items-center")}>
+          {rail ? (
+            <RailEnvironmentSwitcher environments={environments} environment={environment} section={section} />
+          ) : (
+            <EnvironmentSwitcher environments={environments} environment={environment} section={section} onNavigate={onNavigate} />
+          )}
           {environment && (
             <nav className="grid gap-0.5" aria-label={t("layout.nav.environment")}>
-              <NavItem active={section === "stacks"} icon={LayersIcon} label={t("layout.nav.stacks")}>
+              <NavItem rail={rail} active={section === "stacks"} icon={LayersIcon} label={t("layout.nav.stacks")}>
                 {(props) => <Link {...stacksLink(environment.slug)} onClick={onNavigate} {...props} />}
               </NavItem>
-              <NavItem active={section === "containers"} icon={BoxIcon} label={t("layout.nav.containers")}>
+              <NavItem rail={rail} active={section === "containers"} icon={BoxIcon} label={t("layout.nav.containers")}>
                 {(props) => <Link {...containersLink(environment.slug)} onClick={onNavigate} {...props} />}
               </NavItem>
-              <NavItem active={section === "keys"} icon={KeyIcon} label={t("layout.nav.keys")}>
+              <NavItem rail={rail} active={section === "keys"} icon={KeyIcon} label={t("layout.nav.keys")}>
                 {(props) => <Link {...keysLink(environment.slug)} onClick={onNavigate} {...props} />}
               </NavItem>
-              <NavItem active={section === "settings"} icon={SettingsIcon} label={t("layout.nav.settings")}>
-                {(props) => (
-                  <Link {...environmentLink(environment.slug)} onClick={onNavigate} {...props} />
-                )}
+              <NavItem rail={rail} active={section === "settings"} icon={SettingsIcon} label={t("layout.nav.settings")}>
+                {(props) => <Link {...environmentLink(environment.slug)} onClick={onNavigate} {...props} />}
               </NavItem>
             </nav>
           )}
         </div>
       )}
 
-      {(isAdmin || canSeeRepositories) && (
-        <NavGroup label={t("layout.nav.administration")}>
-          {isAdmin && (
-            <NavItem active={pathname === "/environments" || pathname === "/environments/"} icon={ServerIcon} label={t("layout.nav.environments")}>
-              {(props) => <Link to="/environments" onClick={onNavigate} {...props} />}
-            </NavItem>
+      {!rail && <PinnedStacks environments={environments} pathname={pathname} onNavigate={onNavigate} />}
+
+      {adminItems.length > 0 && (
+        <div className={cn("grid gap-1", rail && "justify-items-center")}>
+          {rail ? (
+            <div className="bg-sidebar-border mx-auto h-px w-6" aria-hidden />
+          ) : (
+            <button
+              type="button"
+              className="text-muted-foreground hover:text-foreground flex items-center justify-between rounded-md px-3 text-xs font-semibold tracking-wider uppercase"
+              aria-expanded={showAdmin}
+              onClick={() => setAdminOpen(!showAdmin)}
+            >
+              {t("layout.nav.administration")}
+              <ChevronDownIcon className={cn("size-4 transition-transform", !showAdmin && "-rotate-90")} aria-hidden />
+            </button>
           )}
-          {canSeeRepositories && (
-            <NavItem active={at("/repositories", "/git-connections")} icon={FolderGitIcon} label={t("layout.nav.repositories")}>
-              {(props) => <Link to="/repositories" onClick={onNavigate} {...props} />}
-            </NavItem>
+          {showAdmin && (
+            <nav className="grid gap-0.5" aria-label={t("layout.nav.administration")}>
+              {adminItems.map((item) => (
+                <NavItem key={item.key} rail={rail} active={item.active} icon={item.icon} label={t(`layout.nav.${item.key}`)}>
+                  {(props) => <Link to={item.to} onClick={onNavigate} {...props} />}
+                </NavItem>
+              ))}
+            </nav>
           )}
-          {isAdmin && (
-            <NavItem active={at("/users")} icon={UsersIcon} label={t("layout.nav.users")}>
-              {(props) => <Link to="/users" onClick={onNavigate} {...props} />}
-            </NavItem>
-          )}
-          {isAdmin && (
-            <NavItem active={at("/notifications")} icon={BellIcon} label={t("layout.nav.notifications")}>
-              {(props) => <Link to="/notifications" onClick={onNavigate} {...props} />}
-            </NavItem>
-          )}
-          {isAdmin && (
-            <NavItem active={at("/backup")} icon={BackupIcon} label={t("layout.nav.backup")}>
-              {(props) => <Link to="/backup" onClick={onNavigate} {...props} />}
-            </NavItem>
-          )}
-          {isAdmin && (
-            <NavItem active={at("/terminals")} icon={TerminalIcon} label={t("layout.nav.terminals")}>
-              {(props) => <Link to="/terminals" onClick={onNavigate} {...props} />}
-            </NavItem>
-          )}
-          {isAdmin && (
-            <NavItem active={at("/audit")} icon={FileSearchIcon} label={t("layout.nav.audit")}>
-              {(props) => <Link to="/audit" onClick={onNavigate} {...props} />}
-            </NavItem>
-          )}
-        </NavGroup>
+        </div>
       )}
 
-      <div className="mt-auto grid gap-3">
-        <NavGroup label={t("layout.nav.mine")}>
-          <NavItem active={at("/account")} icon={UserIcon} label={me?.userName ?? t("layout.nav.account")}>
-            {(props) => <Link to="/account" onClick={onNavigate} title={t("layout.nav.account")} {...props} />}
-          </NavItem>
-          <NavItem active={at("/discord")} icon={DiscordIcon} label={t("layout.nav.discord")}>
-            {(props) => <Link to="/discord" onClick={onNavigate} {...props} />}
-          </NavItem>
-          <NavItem active={at("/tokens")} icon={TokenIcon} label={t("layout.nav.tokens")}>
-            {(props) => <Link to="/tokens" onClick={onNavigate} {...props} />}
-          </NavItem>
-          <NavItem active={at("/appearance")} icon={PaletteIcon} label={t("layout.nav.appearance")}>
-            {(props) => <Link to="/appearance" onClick={onNavigate} {...props} />}
-          </NavItem>
-        </NavGroup>
-        <div className="flex items-center justify-between gap-2 px-1">
-          <div className="flex items-center gap-1">
-            <LanguageSwitcher />
-            <ThemeToggle />
-          </div>
-          <Button
-            variant="ghost"
-            size="sm"
-            disabled={logout.isPending}
-            onClick={() =>
-              logout.mutate(undefined, {
-                onSuccess: () => {
-                  onNavigate();
-                  void navigate({ to: "/login" });
-                },
-              })
-            }
-          >
-            <LogOutIcon data-icon="inline-start" />
-            {t("layout.signOut")}
-          </Button>
-        </div>
+      <div className={cn("mt-auto grid gap-2", rail && "justify-items-center")}>
+        <UserMenu rail={rail} pathname={pathname} onNavigate={onNavigate} />
       </div>
     </div>
+  );
+}
+
+/** Stacks the user pinned from their pages, in any environment; one in an environment they can't see is left out. */
+function PinnedStacks({
+  environments,
+  pathname,
+  onNavigate,
+}: {
+  environments: Environment[];
+  pathname: string;
+  onNavigate: () => void;
+}) {
+  const { t } = useTranslation();
+  const [pinned] = useStoredState(pinnedStacksState);
+  const shown = pinned.flatMap((p) => {
+    const environment = environments.find((e) => e.id === p.environmentId);
+    return environment === undefined ? [] : [{ ...p, environment }];
+  });
+  if (shown.length === 0) {
+    return null;
+  }
+
+  // The environment's name only when the pins span several.
+  const several = new Set(shown.map((p) => p.environmentId)).size > 1;
+  return (
+    <NavGroup label={t("layout.nav.pinned")}>
+      {shown.map((p) => {
+        const link = stackLink(p.environment.slug, p.name);
+        const path = `/env/${p.environment.slug}/stacks/${p.name}`;
+        return (
+          <NavItem
+            key={`${p.environmentId}/${p.name}`}
+            active={pathname === path || pathname.startsWith(`${path}/`)}
+            icon={PinIcon}
+            label={p.name}
+            hint={several ? p.environment.name : undefined}
+          >
+            {(props) => <Link {...link} onClick={onNavigate} {...props} />}
+          </NavItem>
+        );
+      })}
+    </NavGroup>
+  );
+}
+
+/** The icon rail's environment picker: the current environment's initials, a menu of the others. */
+function RailEnvironmentSwitcher({
+  environments,
+  environment,
+  section,
+}: {
+  environments: Environment[];
+  environment: Environment | undefined;
+  section: EnvironmentSection | undefined;
+}) {
+  const { t } = useTranslation();
+  const open = useOpenEnvironment(environments, section, () => {});
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="outline" size="icon" className="bg-background font-semibold" aria-label={t("layout.nav.environment")} title={environment?.name}>
+          {(environment?.name ?? "?").slice(0, 2)}
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent side="right" align="start">
+        {environments.map((e) => (
+          <DropdownMenuItem key={e.id} onSelect={() => void open(e.id)}>
+            <span aria-hidden className={cn("size-2 shrink-0 rounded-full", e.isOnline ? "bg-emerald-500" : "bg-muted-foreground/50")} />
+            {e.name}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+/**
+ * The user's own settings, the language and theme, folding the sidebar and signing out, in a menu on their name at the
+ * bottom of the sidebar.
+ */
+function UserMenu({ rail, pathname, onNavigate }: { rail: boolean; pathname: string; onNavigate: () => void }) {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const { data: me } = useQuery(meQuery);
+  const logout = useLogoutMutation();
+  const [, setRail] = useStoredState(sidebarRailState);
+  const name = me?.userName ?? t("layout.nav.account");
+  const mine = ["/account", "/discord", "/tokens", "/appearance"].some((p) => pathname === p || pathname.startsWith(`${p}/`));
+  const go = (to: "/account" | "/discord" | "/tokens" | "/appearance") => {
+    onNavigate();
+    void navigate({ to });
+  };
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button
+          type="button"
+          className={cn(
+            "hover:bg-sidebar-accent/60 focus-visible:ring-sidebar-ring flex w-full items-center gap-3 rounded-lg p-2 text-left outline-none focus-visible:ring-2",
+            mine && "bg-sidebar-accent",
+            rail && "w-auto p-1",
+          )}
+          aria-label={rail ? t("layout.nav.userMenu", { name }) : undefined}
+          title={rail ? name : undefined}
+        >
+          <span aria-hidden className="bg-primary text-primary-foreground grid size-8 shrink-0 place-items-center rounded-full text-sm font-semibold uppercase">
+            {name.slice(0, 1)}
+          </span>
+          {!rail && (
+            <span className="grid min-w-0 flex-1">
+              <span className="truncate text-sm font-semibold">{name}</span>
+              <span className="text-muted-foreground truncate text-xs">{me?.isAdmin ? t("layout.nav.administrator") : t("layout.nav.mine")}</span>
+            </span>
+          )}
+          {!rail && <ChevronsUpDownIcon className="text-muted-foreground size-4 shrink-0" aria-hidden />}
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent side={rail ? "right" : "top"} align={rail ? "end" : "start"} className="w-60">
+        <DropdownMenuLabel className="grid">
+          <span className="truncate">{name}</span>
+          <span className="text-muted-foreground text-xs font-normal">{me?.isAdmin ? t("layout.nav.administrator") : t("layout.nav.mine")}</span>
+        </DropdownMenuLabel>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem onSelect={() => go("/account")}>
+          <UserIcon />
+          {t("layout.nav.account")}
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => go("/discord")}>
+          <DiscordIcon />
+          {t("layout.nav.discord")}
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => go("/tokens")}>
+          <TokenIcon />
+          {t("layout.nav.tokens")}
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => go("/appearance")}>
+          <PaletteIcon />
+          {t("layout.nav.appearance")}
+        </DropdownMenuItem>
+        <div className="flex items-center gap-1 px-1 py-1">
+          <LanguageSwitcher />
+          <ThemeToggle />
+        </div>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem className="hidden md:flex" onSelect={() => setRail(!rail)}>
+          {rail ? <PanelLeftOpenIcon /> : <PanelLeftCloseIcon />}
+          {rail ? t("layout.nav.expand") : t("layout.nav.collapse")}
+          <DropdownMenuShortcut>Ctrl B</DropdownMenuShortcut>
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          disabled={logout.isPending}
+          onSelect={() =>
+            logout.mutate(undefined, {
+              onSuccess: () => {
+                onNavigate();
+                void navigate({ to: "/login" });
+              },
+            })
+          }
+        >
+          <LogOutIcon />
+          {t("layout.signOut")}
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

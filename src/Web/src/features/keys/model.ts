@@ -42,31 +42,34 @@ export function isCurrent(keys: readonly AgeKey[], key: AgeKey): boolean {
   return currentKey(keys, key.stackId ?? null)?.id === key.id;
 }
 
+/** The CLI accepts an environment name or ID. Prefer short, shell-safe names; a GUID-shaped name would be parsed as an ID. */
+export function ruleAddCommand(environment: { name: string; id: string; slug: string }): string {
+  const target = /^[a-zA-Z0-9._-]{1,31}$/.test(environment.name) ? environment.name : environment.id;
+  return `forest secrets rule add ${environment.slug}/=${target}`;
+}
+
+export type StackSecretList = components["schemas"]["StackSecretListResponse"];
+
+/** What is encrypted for a key at the heads of the stacks' branches: how many stacks and files, if every list loaded. */
+export interface KeyUsage {
+  stacks: number;
+  files: number;
+  /** Some stacks' lists are still loading or failed, so the numbers may be low. */
+  partial: boolean;
+}
+
 /**
- * A `.sops.yaml` rule for the stacks of one environment. Another key of a person or a backup belongs in the register
- * of recovery keys (ADR-0024): a key nobody registered is a warning at deployment, and refused under Enforce.
+ * The stacks and sops files whose metadata names `recipient`, from each stack's secret list (`undefined` while it
+ * loads or after it failed). A previous key with no files left is safe to delete.
  */
-export function sopsConfig(environmentName: string, recipient: string): string {
-  return [
-    "creation_rules:",
-    `  # Stacks of environment "${environmentName}": point path_regex at their directory.`,
-    `  - path_regex: ^${regexEscape(slug(environmentName))}/`,
-    `    age: ${recipient}`,
-    "",
-  ].join("\n");
-}
+export function keyUsage(recipient: string, lists: readonly (StackSecretList | undefined)[]): KeyUsage {
+  let stacks = 0;
+  let files = 0;
+  for (const list of lists) {
+    const count = list?.files.filter((f) => f.recipients.some((r) => r.recipient === recipient)).length ?? 0;
+    files += count;
+    stacks += count > 0 ? 1 : 0;
+  }
 
-/** The commands for the panel's how-to; the file names are examples. */
-export const sopsCommands = {
-  encrypt: "sops encrypt --in-place secrets.env",
-  edit: "sops edit secrets.env",
-  updateKeys: "sops updatekeys secrets.env",
-} as const;
-
-function slug(name: string): string {
-  return name.trim().toLowerCase().replace(/[^a-z0-9._-]+/g, "-") || "environment";
-}
-
-function regexEscape(text: string): string {
-  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return { stacks, files, partial: lists.some((l) => l === undefined) };
 }

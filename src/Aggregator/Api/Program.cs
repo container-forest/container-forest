@@ -66,6 +66,7 @@ app.MapAuthEndpoints();
 app.MapPasskeyEndpoints();
 app.MapDiscordAuthEndpoints();
 app.MapMeEndpoints();
+app.MapInfoEndpoints();
 app.MapTwoFactorEndpoints();
 app.MapApiTokenEndpoints();
 app.MapSigningKeyEndpoints();

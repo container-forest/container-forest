@@ -94,6 +94,15 @@ internal static class StackEndpoints
                 ToResponse(await service.GetAsync(StackId.From(id), ct)))
             .WithName("GetStack");
 
+        // Fetches the branch: the panel asks when a stack's page opens, not in lists.
+        api.MapGet("/stacks/{id:guid}/branch", async (Guid id, StackBranchService service, CancellationToken ct) =>
+                {
+                    var status = await service.GetAsync(StackId.From(id), ct);
+                    return new StackBranchResponse(status.Head.Value, status.CommitsAhead, status.MoreAhead);
+                })
+            .WithName("GetStackBranch")
+            .ProducesProblem(StatusCodes.Status409Conflict);
+
         api.MapDelete(
                 "/stacks/{id:guid}",
                 async (Guid id, StackService service, CancellationToken ct) =>
@@ -200,9 +209,17 @@ internal static class StackEndpoints
                 (await service.ListAsync(StackId.From(id), ct))
                     .Select(d => new DeploymentResponse(
                         d.Id.Value, d.Status, d.Trigger, d.PullPolicy, d.Commit?.Value, d.QueuedAt, d.StartedAt, d.FinishedAt, d.Error,
-                        d.Endorsement, d.SignerName, d.Unchanged, d.Number))
+                        d.Endorsement, d.SignerName, d.Unchanged, d.Number, d.CommitSubject))
                     .ToList())
             .WithName("ListDeployments");
+
+        api.MapGet("/deployments/overview", async (int? recent, DeploymentService service, CancellationToken ct) =>
+            {
+                var overview = await service.OverviewAsync(recent ?? 10, ct);
+                return new DeploymentOverviewResponse(
+                    overview.Recent.Select(ToPlaced).ToList(), overview.Latest.Select(ToPlaced).ToList());
+            })
+            .WithName("GetDeploymentOverview");
 
         api.MapGet(
                 "/stacks/{id:guid}/deployments/{number:int}",
@@ -310,6 +327,21 @@ internal static class StackEndpoints
         s.HeldSince,
         s.RepositoryUrl);
 
+    private static PlacedDeploymentResponse ToPlaced(PlacedDeployment p) => new(
+        p.Deployment.Id.Value,
+        p.Deployment.Number,
+        p.StackId.Value,
+        p.StackName.Value,
+        p.EnvironmentId.Value,
+        p.Deployment.Status,
+        p.Deployment.Trigger,
+        p.Deployment.Commit?.Value,
+        p.Deployment.QueuedAt,
+        p.Deployment.FinishedAt,
+        p.Deployment.Error,
+        p.Deployment.Unchanged,
+        p.Deployment.CommitSubject);
+
     private static DeploymentDetailsResponse ToDetails(Deployment d) => new(
         d.Id.Value,
         d.StackId.Value,
@@ -325,5 +357,6 @@ internal static class StackEndpoints
         new EndorsementResponse(d.Endorsement, d.EndorsementProblem, d.SignerName, d.SigningKeyFingerprint, d.ApprovedCommit?.Value,
             d.ImageUpdateId?.Value, d.SecretEditId?.Value, d.ReencryptionId?.Value),
         d.Unchanged,
-        d.Number);
+        d.Number,
+        d.CommitSubject);
 }

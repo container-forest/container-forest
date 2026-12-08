@@ -3,9 +3,10 @@ import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { type ComponentType, type ReactNode, type SVGProps } from "react";
 import { useTranslation } from "react-i18next";
 import { useLogoutMutation } from "@/api/auth";
-import { environmentsQuery, meQuery } from "@/api/queries";
+import { aggregatorInfoQuery, environmentsQuery, meQuery } from "@/api/queries";
 import { isEditorRole } from "@/api/users";
 import {
+  HomeIcon,
   TuneIcon,
   BellIcon,
   ChevronDownIcon,
@@ -15,6 +16,7 @@ import {
   PinIcon,
   BoxIcon,
   FileSearchIcon,
+  SearchIcon,
   FolderGitIcon,
   KeyIcon,
   LayersIcon,
@@ -53,6 +55,9 @@ import {
 } from "@/features/navigation/model";
 import { containersLink, environmentLink, keysLink, stackLink, stacksLink } from "@/features/navigation/paths";
 import { cn } from "@/lib/utils";
+import { openJumpDialog } from "@/components/search/jump-dialog";
+import { useHomeData } from "@/components/home/use-home-data";
+import { attentionOf, hasCrashed, isUnhealthy } from "@/features/home/model";
 
 /**
  * The environment the sidebar works with and the environment section that is open. A page under `/env/<slug>/`
@@ -82,6 +87,7 @@ function NavItem({
   icon: Icon,
   label,
   hint,
+  alert = false,
   rail = false,
   children,
 }: {
@@ -89,6 +95,8 @@ function NavItem({
   icon: ComponentType<SVGProps<SVGSVGElement>>;
   label: string;
   hint?: string;
+  /** The hint is a count of problems: shown in red. */
+  alert?: boolean;
   rail?: boolean;
   children: (props: {
     className: string;
@@ -106,7 +114,11 @@ function NavItem({
       <>
         <Icon aria-hidden />
         {!rail && <span className="truncate">{label}</span>}
-        {!rail && hint && <span className="text-muted-foreground ml-auto truncate text-xs">{hint}</span>}
+        {!rail && hint && (
+          <span className={cn("ml-auto truncate text-xs", alert ? "font-semibold text-red-600 dark:text-red-400" : "text-muted-foreground")}>
+            {hint}
+          </span>
+        )}
       </>
     ),
   });
@@ -217,6 +229,12 @@ export function SidebarContent({ onNavigate = () => {}, rail = false }: { onNavi
     isAdmin && { key: "audit" as const, active: at("/audit"), icon: FileSearchIcon, to: "/audit" as const },
     isAdmin && { key: "systemSettings" as const, active: at("/admin/settings"), icon: TuneIcon, to: "/admin/settings" as const },
   ].filter((item) => item !== false);
+  // Counts from what is loaded: the home page asks the agents, other pages leave their containers in the cache.
+  const home = useHomeData({ fetchAgents: false });
+  const { data: info } = useQuery(aggregatorInfoQuery);
+  const attention = attentionOf(home.data, home.latest, info?.version).length;
+  const current = home.data.find((d) => d.environment.id === environment?.id);
+  const containerProblems = current?.containers?.filter((c) => hasCrashed(c) || isUnhealthy(c)).length ?? 0;
   // The open page is an administration page: its group shows however it was left.
   const showAdmin = rail || adminOpen || adminItems.some((item) => item.active);
 
@@ -230,6 +248,40 @@ export function SidebarContent({ onNavigate = () => {}, rail = false }: { onNavi
         {!rail && <LiveIndicator />}
       </div>
 
+      <nav className={cn("grid gap-0.5", rail && "justify-items-center")} aria-label={t("layout.nav.home")}>
+        <NavItem
+          rail={rail}
+          active={pathname === "/"}
+          icon={HomeIcon}
+          label={t("layout.nav.home")}
+          hint={attention > 0 ? String(attention) : undefined}
+          alert
+        >
+          {(props) => <Link to="/" onClick={onNavigate} {...props} />}
+        </NavItem>
+        <button
+          type="button"
+          onClick={() => {
+            onNavigate();
+            openJumpDialog();
+          }}
+          aria-label={rail ? t("jump.button") : undefined}
+          title={rail ? `${t("jump.button")} (Ctrl K)` : undefined}
+          className={cn(
+            "text-muted-foreground hover:text-foreground hover:bg-sidebar-accent focus-visible:ring-ring/50 mt-1.5 flex items-center gap-2 rounded-lg border text-sm outline-none focus-visible:ring-3",
+            rail ? "size-10 justify-center" : "h-9 px-3",
+          )}
+        >
+          <SearchIcon className="size-4 shrink-0" />
+          {!rail && (
+            <>
+              <span className="flex-1 text-left">{t("jump.button")}</span>
+              <kbd className="bg-muted rounded px-1.5 font-mono text-[11px]">Ctrl K</kbd>
+            </>
+          )}
+        </button>
+      </nav>
+
       {environments.length === 0 ? (
         !rail && <p className="text-muted-foreground px-3 text-sm">{t("layout.nav.noEnvironments")}</p>
       ) : (
@@ -241,10 +293,23 @@ export function SidebarContent({ onNavigate = () => {}, rail = false }: { onNavi
           )}
           {environment && (
             <nav className="grid gap-0.5" aria-label={t("layout.nav.environment")}>
-              <NavItem rail={rail} active={section === "stacks"} icon={LayersIcon} label={t("layout.nav.stacks")}>
+              <NavItem
+                rail={rail}
+                active={section === "stacks"}
+                icon={LayersIcon}
+                label={t("layout.nav.stacks")}
+                hint={current?.stacks ? String(current.stacks.length) : undefined}
+              >
                 {(props) => <Link {...stacksLink(environment.slug)} onClick={onNavigate} {...props} />}
               </NavItem>
-              <NavItem rail={rail} active={section === "containers"} icon={BoxIcon} label={t("layout.nav.containers")}>
+              <NavItem
+                rail={rail}
+                active={section === "containers"}
+                icon={BoxIcon}
+                label={t("layout.nav.containers")}
+                hint={containerProblems > 0 ? t("layout.nav.containerProblems", { count: containerProblems }) : undefined}
+                alert
+              >
                 {(props) => <Link {...containersLink(environment.slug)} onClick={onNavigate} {...props} />}
               </NavItem>
               <NavItem rail={rail} active={section === "keys"} icon={KeyIcon} label={t("layout.nav.keys")}>

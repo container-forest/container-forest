@@ -6,15 +6,11 @@ import { useTranslation } from "react-i18next";
 import { hasStatus } from "@/api/client";
 import { containerLogsQuery, environmentsQuery } from "@/api/queries";
 import { CopyIcon, DownloadIcon, FilterXIcon, Loader2Icon, RefreshCwIcon, SearchIcon } from "@/components/icons";
-import { ContainerTabs } from "@/components/metrics/container-tabs";
-import { BackLink, useBack } from "@/components/navigation/back-link";
-import { containersLink } from "@/features/navigation/paths";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { listSearchFor } from "@/features/navigation/back";
 import type { MessageKey } from "@/i18n";
 import { type AnsiStyle, parseAnsi, stripAnsi } from "@/features/container-logs/ansi";
 import { followLogs } from "@/features/container-logs/live";
@@ -62,16 +58,12 @@ export const Route = createFileRoute("/_authed/env/$env/containers/$container/lo
 /** The end of one container's log: how many lines, which stream, search, auto-refresh, wrapping, colours, copying and saving. */
 function ContainerLogsScreen() {
   const { t } = useTranslation();
-  const { env, container: containerId } = Route.useParams();
+  const { container: containerId } = Route.useParams();
   const { environmentId } = Route.useRouteContext();
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
   const { data: environments } = useSuspenseQuery(environmentsQuery);
   const environment = environments.find((e) => e.id === environmentId);
-  const back = useBack(search.from, { env }, {
-    link: { ...containersLink(env), search: listSearchFor("containers", environmentId) },
-    label: t("containerLogs.back"),
-  });
 
   const setSearch = (patch: Partial<ContainerLogsSearch>) => {
     // Navigating to the same search would only re-run the loader.
@@ -84,12 +76,6 @@ function ContainerLogsScreen() {
 
   return (
     <div className="grid gap-6">
-      <div>
-        <BackLink {...back} variant="button" />
-        <h1 className="font-heading mt-2 text-2xl font-semibold break-all">{t("containerLogs.title", { name: containerId })}</h1>
-        {environment && <p className="text-muted-foreground mt-1">{t("containerLogs.description", { environment: environment.name })}</p>}
-      </div>
-      <ContainerTabs environmentId={environmentId} containerId={containerId} active="logs" from={search.from} />
 
       {environment === undefined ? (
         <p role="alert" className="text-destructive">

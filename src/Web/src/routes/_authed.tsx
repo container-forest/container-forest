@@ -6,6 +6,7 @@ import { meQuery } from "@/api/queries";
 import { MenuIcon } from "@/components/icons";
 import { SidebarContent } from "@/components/layout/app-sidebar";
 import { HubProvider } from "@/components/live/hub-provider";
+import { JumpDialog } from "@/components/search/jump-dialog";
 import { LiveIndicator } from "@/components/live/live-indicator";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
@@ -98,6 +99,7 @@ function AuthedLayout() {
           <main className="mx-auto w-full max-w-6xl p-4 sm:p-6 lg:p-8">
             <Outlet />
           </main>
+          <JumpDialog />
         </div>
       </div>
     </HubProvider>

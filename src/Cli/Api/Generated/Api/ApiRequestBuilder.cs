@@ -6,6 +6,7 @@ using ContainerForest.Cli.Api.Generated.Api.Deployments;
 using ContainerForest.Cli.Api.Generated.Api.Environments;
 using ContainerForest.Cli.Api.Generated.Api.GitConnections;
 using ContainerForest.Cli.Api.Generated.Api.ImagePolicies;
+using ContainerForest.Cli.Api.Generated.Api.Info;
 using ContainerForest.Cli.Api.Generated.Api.Me;
 using ContainerForest.Cli.Api.Generated.Api.NotificationChannels;
 using ContainerForest.Cli.Api.Generated.Api.NotificationRules;
@@ -61,6 +62,11 @@ namespace ContainerForest.Cli.Api.Generated.Api
         public global::ContainerForest.Cli.Api.Generated.Api.ImagePolicies.ImagePoliciesRequestBuilder ImagePolicies
         {
             get => new global::ContainerForest.Cli.Api.Generated.Api.ImagePolicies.ImagePoliciesRequestBuilder(PathParameters, RequestAdapter);
+        }
+        /// <summary>The info property</summary>
+        public global::ContainerForest.Cli.Api.Generated.Api.Info.InfoRequestBuilder Info
+        {
+            get => new global::ContainerForest.Cli.Api.Generated.Api.Info.InfoRequestBuilder(PathParameters, RequestAdapter);
         }
         /// <summary>The me property</summary>
         public global::ContainerForest.Cli.Api.Generated.Api.Me.MeRequestBuilder Me

@@ -139,6 +139,7 @@ public sealed class Deployment : Entity<DeploymentId>
     public const int MaxErrorLength = 2000;
     public const int MaxLogLines = 5000;
     public const int MaxLogLineLength = 2000;
+    public const int MaxCommitSubjectLength = 200;
 
     private readonly List<DeploymentLogLine> log = [];
 
@@ -219,6 +220,9 @@ public sealed class Deployment : Entity<DeploymentId>
 
     /// <summary>Commit being deployed; known once the pipeline has fetched the repository.</summary>
     public CommitSha? Commit { get; private set; }
+
+    /// <summary>The first line of the commit's message, cut to <see cref="MaxCommitSubjectLength"/>; null until it is read, and for deployments made before it was recorded.</summary>
+    public string? CommitSubject { get; private set; }
 
     public DateTimeOffset QueuedAt { get; private init; }
 
@@ -347,6 +351,15 @@ public sealed class Deployment : Entity<DeploymentId>
         }
 
         Commit = commit;
+    }
+
+    /// <summary>Records the first line of the deployed commit's message, for the panel's history.</summary>
+    public void RecordCommitSubject(string? subject)
+    {
+        EnsureStatus(DeploymentStatus.Running);
+        var line = subject?.Split('\n', 2)[0].Trim();
+        CommitSubject = string.IsNullOrEmpty(line) ? null
+            : line.Length > MaxCommitSubjectLength ? line[..(MaxCommitSubjectLength - 1)] + "…" : line;
     }
 
     /// <summary>True for deployments nobody started by hand: they must not move a stack off the line of its deployed commit.</summary>

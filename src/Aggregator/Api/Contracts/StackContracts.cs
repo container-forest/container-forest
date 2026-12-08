@@ -217,7 +217,29 @@ public sealed record DeploymentResponse(
     CommitEndorsement Endorsement,
     string? SignedBy,
     bool Unchanged = false,
-    int Number = 0);
+    int Number = 0,
+    string? CommitSubject = null);
+
+/// <summary>A deployment with its stack and environment, for lists across stacks.</summary>
+public sealed record PlacedDeploymentResponse(
+    Guid Id,
+    int Number,
+    Guid StackId,
+    string StackName,
+    Guid EnvironmentId,
+    DeploymentStatus Status,
+    DeploymentTrigger Trigger,
+    string? Commit,
+    DateTimeOffset QueuedAt,
+    DateTimeOffset? FinishedAt,
+    string? Error,
+    bool Unchanged,
+    string? CommitSubject = null);
+
+/// <param name="Recent">The newest deployments across the stacks the user sees, newest first.</param>
+/// <param name="Latest">The latest deployment of each such stack, newest first.</param>
+public sealed record DeploymentOverviewResponse(
+    IReadOnlyList<PlacedDeploymentResponse> Recent, IReadOnlyList<PlacedDeploymentResponse> Latest);
 
 public sealed record DeploymentDetailsResponse(
     Guid Id,
@@ -233,6 +255,12 @@ public sealed record DeploymentDetailsResponse(
     IReadOnlyList<DeploymentLogLineResponse> Log,
     EndorsementResponse Endorsement,
     bool Unchanged = false,
-    int Number = 0);
+    int Number = 0,
+    string? CommitSubject = null);
 
 public sealed record DeploymentLogLineResponse(DateTimeOffset At, DeploymentLogLevel Level, string Text);
+
+/// <param name="Head">The branch head, just fetched.</param>
+/// <param name="CommitsAhead">Commits on the branch the stack does not run; null when they cannot be counted.</param>
+/// <param name="MoreAhead">More than the aggregator counts (99) are ahead.</param>
+public sealed record StackBranchResponse(string Head, int? CommitsAhead, bool MoreAhead);

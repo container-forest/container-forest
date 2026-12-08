@@ -29,10 +29,7 @@ function ChannelsScreen() {
   return (
     <div className="grid gap-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="font-heading text-2xl font-semibold">{t("notifications.channels.title")}</h1>
-          <p className="text-muted-foreground mt-1 max-w-2xl">{t("notifications.channels.description")}</p>
-        </div>
+        <p className="text-muted-foreground max-w-2xl text-sm">{t("notifications.channels.description")}</p>
         <CreateChannelDialog />
       </div>
 

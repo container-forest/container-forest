@@ -1,5 +1,5 @@
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
-import { type ErrorComponentProps, createFileRoute, notFound, useNavigate } from "@tanstack/react-router";
+import { type ErrorComponentProps, Link, createFileRoute, notFound, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
@@ -9,6 +9,7 @@ import { useApproveCommitMutation, useRollbackStackMutation } from "@/api/stacks
 import { ConfirmAction } from "@/components/confirm-action";
 import { ErrorText } from "@/components/form-messages";
 import { Loader2Icon, PlayIcon, UndoIcon } from "@/components/icons";
+import { PageHeader } from "@/components/layout/page-header";
 import { BackLink, useBack } from "@/components/navigation/back-link";
 import { DeploymentStatusBadge } from "@/components/stacks/deployment-status-badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -65,59 +66,86 @@ function DeploymentScreen() {
       query.state.data && !isFinished(query.state.data.status) ? pollingInterval(live, DEPLOYMENT_POLL_MS) : false,
   });
   const stack = useQuery(stackQuery(deployment.stackId));
-  const back = useBack(Route.useSearch().from, { env, stack: stackName }, {
+  const { from } = Route.useSearch();
+  const back = useBack(from, { env, stack: stackName }, {
     link: stackDeploymentsLink(env, stackName),
     label: t("deployment.back", { name: stackName }),
   });
   const language = i18n.resolvedLanguage;
   const seconds = durationSeconds(deployment, new Date());
 
+  const actions = stack.data && (
+    <>
+      {canApproveCommit(deployment, stack.data) && <ApproveCommit deployment={deployment} stack={stack.data} />}
+      {canRollbackTo(deployment, stack.data) && <Rollback deployment={deployment} stack={stack.data} />}
+    </>
+  );
+
   return (
-    <div className="mx-auto grid w-full max-w-5xl gap-6">
-      <div className="grid gap-3">
-        <BackLink {...back} />
-        <div className="flex flex-wrap items-center gap-3">
-          <h1 className="font-heading text-2xl font-semibold">
-            {t("deployment.title", { date: formatDateTime(deployment.queuedAt, language) })}
-          </h1>
-          <DeploymentStatusBadge status={deployment.status} />
-        </div>
-      </div>
-
-      <Card>
-        <CardContent>
-          <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-[auto_1fr]">
-            <dt className="text-muted-foreground">{t("deployments.columns.commit")}</dt>
-            <dd className="font-mono" title={deployment.commit ?? undefined}>
+    <div className="grid grid-cols-1 gap-6">
+      <PageHeader
+        back={<BackLink {...back} />}
+        title={deployment.commitSubject ?? t("deployment.title", { date: formatDateTime(deployment.queuedAt, language) })}
+        badges={<DeploymentStatusBadge status={deployment.status} />}
+        meta={
+          <>
+            <span className="font-mono" title={deployment.commit ?? undefined}>
               {shortCommit(deployment.commit) ?? "—"}
-            </dd>
-            <dt className="text-muted-foreground">{t("deployments.columns.kind")}</dt>
-            <dd>
-              {t(`deployments.trigger.${deployment.trigger}`)}
-              {deployment.pullPolicy === "Always" && `, ${t("deployments.withPull")}`}
-              {deployment.unchanged && `, ${t("deployments.unchanged")}`}
-            </dd>
-            <dt className="text-muted-foreground">{t("deployment.startedAt")}</dt>
-            <dd>{deployment.startedAt ? formatDateTime(deployment.startedAt, language) : "—"}</dd>
-            <dt className="text-muted-foreground">{t("deployment.finishedAt")}</dt>
-            <dd>{deployment.finishedAt ? formatDateTime(deployment.finishedAt, language) : "—"}</dd>
-            <dt className="text-muted-foreground">{t("deployments.columns.duration")}</dt>
-            <dd>{seconds === null ? "—" : t("deployments.duration", splitDuration(seconds))}</dd>
-            {deployment.endorsement.status !== "NotChecked" && <EndorsementRows deployment={deployment} />}
-          </dl>
-          {deployment.error && (
-            <p role="alert" className="text-destructive mt-4 text-sm" lang="en">
-              {deployment.error}
-            </p>
-          )}
-          {stack.data && canApproveCommit(deployment, stack.data) && (
-            <ApproveCommit deployment={deployment} stack={stack.data} />
-          )}
-          {stack.data && canRollbackTo(deployment, stack.data) && <Rollback deployment={deployment} stack={stack.data} />}
-        </CardContent>
-      </Card>
+            </span>
+            <span>#{deployment.number}</span>
+            {deployment.commitSubject && <span>{formatDateTime(deployment.queuedAt, language)}</span>}
+            <span>{t(`deployments.trigger.${deployment.trigger}`)}</span>
+            {seconds !== null && <span>{t("deployments.duration", splitDuration(seconds))}</span>}
+          </>
+        }
+        actions={actions}
+      />
 
-      <LogCard deployment={deployment} />
+      {deployment.error && (
+        <p role="alert" className="text-destructive border-destructive/40 bg-destructive/5 rounded-lg border p-3 text-sm" lang="en">
+          {deployment.error}
+        </p>
+      )}
+
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[18rem_minmax(0,1fr)]">
+        <Card size="sm">
+          <CardContent>
+            <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2.5 text-sm">
+              <dt className="text-muted-foreground">{t("deployment.facts.trigger")}</dt>
+              <dd>
+                {t(`deployments.trigger.${deployment.trigger}`)}
+                {deployment.pullPolicy === "Always" && `, ${t("deployments.withPull")}`}
+                {deployment.unchanged && `, ${t("deployments.unchanged")}`}
+              </dd>
+              <dt className="text-muted-foreground">{t("deployments.columns.commit")}</dt>
+              <dd className="font-mono break-all" title={deployment.commit ?? undefined}>
+                {shortCommit(deployment.commit) ?? "—"}
+              </dd>
+              <dt className="text-muted-foreground">{t("deployment.queuedAt")}</dt>
+              <dd>{formatDateTime(deployment.queuedAt, language)}</dd>
+              <dt className="text-muted-foreground">{t("deployment.startedAt")}</dt>
+              <dd>{deployment.startedAt ? formatDateTime(deployment.startedAt, language) : "—"}</dd>
+              <dt className="text-muted-foreground">{t("deployment.finishedAt")}</dt>
+              <dd>{deployment.finishedAt ? formatDateTime(deployment.finishedAt, language) : "—"}</dd>
+              <dt className="text-muted-foreground">{t("deployments.columns.duration")}</dt>
+              <dd>{seconds === null ? "—" : t("deployments.duration", splitDuration(seconds))}</dd>
+              {deployment.endorsement.status !== "NotChecked" && <EndorsementRows deployment={deployment} />}
+              {Number(deployment.number) > 1 && (
+                <>
+                  <dt className="text-muted-foreground">{t("deployment.facts.previous")}</dt>
+                  <dd>
+                    <Link {...deploymentLink(env, stackName, Number(deployment.number) - 1)} search={{ from }} className="text-primary hover:underline">
+                      #{Number(deployment.number) - 1}
+                    </Link>
+                  </dd>
+                </>
+              )}
+            </dl>
+          </CardContent>
+        </Card>
+
+        <LogCard deployment={deployment} />
+      </div>
     </div>
   );
 }
@@ -161,7 +189,7 @@ function Rollback({ deployment, stack }: { deployment: DeploymentDetails; stack:
   const error = rollback.error ? describeError(rollback.error) : undefined;
 
   return (
-    <div className="mt-4 grid gap-2">
+    <div className="grid justify-items-end gap-2">
       <div>
         <ConfirmAction
           variant="outline"
@@ -213,7 +241,7 @@ function ApproveCommit({ deployment, stack }: { deployment: DeploymentDetails; s
     void navigate({ ...deploymentLink(env, stack.name, next.number), search: { from } });
 
   return (
-    <div className="mt-4 grid gap-2">
+    <div className="grid justify-items-end gap-2">
       <div>
         <ConfirmAction
           variant="outline"
@@ -292,7 +320,7 @@ function LogCard({ deployment }: { deployment: DeploymentDetails }) {
         {lines.length === 0 ? (
           <p className="text-muted-foreground text-sm">{deployment.log.length === 0 ? t("deployment.log.empty") : t("deployment.log.noProblems")}</p>
         ) : (
-          <div className="bg-muted max-h-[32rem] overflow-auto rounded-md p-3 font-mono text-xs" lang="en">
+          <div className="bg-muted max-h-[32rem] overflow-auto lg:max-h-[calc(100vh-16rem)] rounded-md p-3 font-mono text-xs" lang="en">
             {lines.map((line, index) => (
               <div key={index} className={cn("grid grid-cols-[auto_1fr] gap-3", levelClasses[line.level])}>
                 <span className="text-muted-foreground">{timeFormat.format(new Date(line.at))}</span>

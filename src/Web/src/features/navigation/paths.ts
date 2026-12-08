@@ -54,4 +54,10 @@ export const containersLink = (env: string) => ({ to: "/env/$env/containers", pa
 export const containerLogsLink = (env: string, container: string) =>
   ({ to: "/env/$env/containers/$container/logs", params: { env, container } }) as const;
 
+export const containerMetricsLink = (env: string, container: string) =>
+  ({ to: "/env/$env/containers/$container/metrics", params: { env, container } }) as const;
+
+export const containerTerminalLink = (env: string, container: string) =>
+  ({ to: "/env/$env/containers/$container/terminal", params: { env, container } }) as const;
+
 export const keysLink = (env: string) => ({ to: "/env/$env/keys", params: { env } }) as const;

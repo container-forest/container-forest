@@ -20,6 +20,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/info": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetAggregatorInfo"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/users/{id}/two-factor": {
         parameters: {
             query?: never;
@@ -1574,6 +1590,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/stacks/{id}/branch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetStackBranch"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/stacks/{id}/source": {
         parameters: {
             query?: never;
@@ -1760,6 +1792,22 @@ export interface paths {
         get: operations["ListDeployments"];
         put?: never;
         post: operations["DeployStack"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/deployments/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetDeploymentOverview"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2237,6 +2285,9 @@ export interface components {
             /** Format: uuid */
             stackId: null | string;
         };
+        AggregatorInfoResponse: {
+            version: string;
+        };
         AggregatorSigningKeyResponse: {
             /** Format: uuid */
             id: string;
@@ -2679,6 +2730,7 @@ export interface components {
              * @default 0
              */
             number: number | string;
+            commitSubject?: null | string;
         };
         /** @enum {unknown} */
         DeploymentLogLevel: "Info" | "Warning" | "Error";
@@ -2695,6 +2747,10 @@ export interface components {
             at: string;
             status: components["schemas"]["DeploymentStatus"];
             commit: null | string;
+        };
+        DeploymentOverviewResponse: {
+            recent: components["schemas"]["PlacedDeploymentResponse"][];
+            latest: components["schemas"]["PlacedDeploymentResponse"][];
         };
         DeploymentResponse: {
             /** Format: uuid */
@@ -2719,6 +2775,7 @@ export interface components {
              * @default 0
              */
             number: number | string;
+            commitSubject?: null | string;
         };
         /** @enum {unknown} */
         DeploymentStatus: "Queued" | "Running" | "Succeeded" | "Failed" | "Cancelled";
@@ -3142,6 +3199,27 @@ export interface components {
         PinImageRequest: {
             tag: string;
         };
+        PlacedDeploymentResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: int32 */
+            number: number | string;
+            /** Format: uuid */
+            stackId: string;
+            stackName: string;
+            /** Format: uuid */
+            environmentId: string;
+            status: components["schemas"]["DeploymentStatus"];
+            trigger: components["schemas"]["DeploymentTrigger"];
+            commit: null | string;
+            /** Format: date-time */
+            queuedAt: string;
+            /** Format: date-time */
+            finishedAt: null | string;
+            error: null | string;
+            unchanged: boolean;
+            commitSubject?: null | string;
+        };
         PolicyUnrestrictedRequest: {
             enabled: boolean;
         };
@@ -3431,6 +3509,12 @@ export interface components {
             /** Format: byte */
             content: string;
         };
+        StackBranchResponse: {
+            head: string;
+            /** Format: int32 */
+            commitsAhead: null | number | string;
+            moreAhead: boolean;
+        };
         StackCommandResponse: {
             succeeded: boolean;
             error: null | string;
@@ -3696,6 +3780,35 @@ export interface operations {
             };
             /** @description Forbidden */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetAggregatorInfo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AggregatorInfoResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -10789,6 +10902,64 @@ export interface operations {
             };
         };
     };
+    GetStackBranch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StackBranchResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     ChangeStackSource: {
         parameters: {
             query?: never;
@@ -11806,6 +11977,55 @@ export interface operations {
             };
             /** @description Service Unavailable */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetDeploymentOverview: {
+        parameters: {
+            query?: {
+                recent?: number | string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeploymentOverviewResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

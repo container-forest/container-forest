@@ -37,20 +37,125 @@ export function statusVariant(status: AgentStatus): "default" | "secondary" | "o
 }
 
 /** The environments screen's URL: the table filters, so a link shows the same view. */
+/** The chips over the environments table: every environment, or the ones that need a look for one reason. */
+export const fleetFilters = ["all", "offline", "behind", "disk"] as const;
+export type FleetFilter = (typeof fleetFilters)[number];
+
 export const environmentsSearchSchema = z.object({
-  status: z.enum(agentStatuses).optional().catch(undefined),
+  show: z.enum(fleetFilters).optional().catch(undefined),
   q: z.string().optional().catch(undefined),
 });
 
 export type EnvironmentsSearch = z.infer<typeof environmentsSearchSchema>;
 
-/** Environments with the status asked for whose name or agent host contains the search, ignoring case. */
-export function filterEnvironments(environments: readonly Environment[], search: EnvironmentsSearch): Environment[] {
-  const text = search.q?.trim().toLowerCase() ?? "";
+/** The search params, also from the old `?status=offline` links (the agent status select the table had before). */
+export function environmentsSearchOf(raw: Record<string, unknown>): EnvironmentsSearch {
+  const search = environmentsSearchSchema.parse(raw);
+  if (search.show === undefined && raw.status === "offline") {
+    return { ...search, show: "offline" };
+  }
+
+  return search;
+}
+
+/** A filesystem this full is worth a look; the same as the default disk alert threshold. */
+export const DISK_FULL_RATIO = 0.8;
+
+/** A host's latest usage as shares of one: CPU busy, memory used, the fullest filesystem; uptime in seconds. */
+export interface HostUsage {
+  cpu: number;
+  memory: number | null;
+  disk: number | null;
+  uptimeSeconds: number;
+}
+
+type CurrentMetrics = components["schemas"]["CurrentMetricsResponse"];
+
+/** The host part of the latest metrics sample; nothing before the first sample or without host metrics. */
+export function hostUsageOf(metrics: CurrentMetrics | undefined): HostUsage | undefined {
+  const host = metrics?.host;
+  if (!host) {
+    return undefined;
+  }
+
+  const memoryTotal = Number(host.memoryTotalBytes);
+  const ratios = host.filesystems.map((f) => Number(f.usedRatio)).filter((r) => Number.isFinite(r));
+  return {
+    cpu: Number(host.cpuBusy),
+    memory: memoryTotal > 0 ? Number(host.memoryUsedBytes) / memoryTotal : null,
+    disk: ratios.length > 0 ? Math.max(...ratios) : null,
+    uptimeSeconds: Number(host.uptimeSeconds),
+  };
+}
+
+/** The numbers of a version ("0.19.0+ad0dc0f" → [0, 19, 0]); build metadata and a pre-release tag are ignored. */
+function versionParts(version: string): number[] {
+  return version
+    .split(/[+-]/)[0]!
+    .split(".")
+    .map((part) => Number.parseInt(part, 10))
+    .map((n) => (Number.isNaN(n) ? 0 : n));
+}
+
+export function compareVersions(a: string, b: string): number {
+  const x = versionParts(a);
+  const y = versionParts(b);
+  for (let i = 0; i < Math.max(x.length, y.length); i++) {
+    const diff = (x[i] ?? 0) - (y[i] ?? 0);
+    if (diff !== 0) {
+      return diff;
+    }
+  }
+
+  return 0;
+}
+
+/** The newest agent version among the environments. */
+export function newestAgentVersion(environments: readonly Pick<Environment, "agentVersion">[]): string | undefined {
+  return environments
+    .map((e) => e.agentVersion)
+    .filter((v): v is string => !!v)
+    .reduce<string | undefined>((newest, v) => (newest === undefined || compareVersions(v, newest) > 0 ? v : newest), undefined);
+}
+
+/**
+ * The version agents should run: the aggregator's, or while it is unknown (an older aggregator, or the request
+ * failed) the newest one another environment already runs.
+ */
+export function agentTargetVersion(
+  environments: readonly Pick<Environment, "agentVersion">[],
+  aggregatorVersion: string | undefined,
+): string | undefined {
+  return aggregatorVersion ?? newestAgentVersion(environments);
+}
+
+export function isAgentBehind(environment: Pick<Environment, "agentVersion">, newest: string | undefined): boolean {
+  return !!environment.agentVersion && newest !== undefined && compareVersions(environment.agentVersion, newest) < 0;
+}
+
+export function matchesFleetFilter(
+  environment: Environment,
+  filter: FleetFilter,
+  newest: string | undefined,
+  usage: HostUsage | undefined,
+): boolean {
+  switch (filter) {
+    case "all":
+      return true;
+    case "offline":
+      return agentStatusOf(environment) !== "online";
+    case "behind":
+      return isAgentBehind(environment, newest);
+    case "disk":
+      return (usage?.disk ?? 0) >= DISK_FULL_RATIO;
+  }
+}
+
+/** Environments whose name or agent host contains the text, ignoring case. */
+export function filterEnvironmentsByText(environments: readonly Environment[], q: string | undefined): Environment[] {
+  const text = q?.trim().toLowerCase() ?? "";
   return environments.filter(
-    (e) =>
-      (search.status === undefined || agentStatusOf(e) === search.status) &&
-      (text === "" || e.name.toLowerCase().includes(text) || (e.agentHostname?.toLowerCase().includes(text) ?? false)),
+    (e) => text === "" || e.name.toLowerCase().includes(text) || (e.agentHostname?.toLowerCase().includes(text) ?? false),
   );
 }
 

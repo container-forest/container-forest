@@ -66,6 +66,7 @@ public static class DependencyInjection
         services.AddScoped<SopsSecretsService>();
         services.AddScoped<StackSecretsService>();
         services.AddScoped<StackService>();
+        services.AddScoped<StackBranchService>();
         services.AddScoped<StackCommandService>();
         services.AddScoped<UnmanagedStackService>();
         services.AddScoped<DeploymentService>();

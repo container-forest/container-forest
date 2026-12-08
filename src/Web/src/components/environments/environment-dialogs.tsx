@@ -128,7 +128,7 @@ export function CreateEnvironmentDialog() {
 }
 
 /** Renaming and privacy of one environment; administrators only. */
-export function EditEnvironmentDialog({ environment }: { environment: Environment }) {
+export function EditEnvironmentDialog({ environment, labelled = false }: { environment: Environment; /** A button with a label (the page header), not an icon (a row). */ labelled?: boolean }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const update = useUpdateEnvironmentMutation(environment.id);
@@ -166,9 +166,16 @@ export function EditEnvironmentDialog({ environment }: { environment: Environmen
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogTrigger asChild>
-        <Button variant="ghost" size="icon" title={t("environments.edit.title")} aria-label={`${t("environments.edit.title")}: ${environment.name}`}>
-          <PencilIcon />
-        </Button>
+        {labelled ? (
+          <Button variant="outline">
+            <PencilIcon />
+            {t("environment.header.edit")}
+          </Button>
+        ) : (
+          <Button variant="ghost" size="icon" title={t("environments.edit.title")} aria-label={`${t("environments.edit.title")}: ${environment.name}`}>
+            <PencilIcon />
+          </Button>
+        )}
       </DialogTrigger>
       <DialogContent>
         <form className="grid gap-4" noValidate onSubmit={onSubmit}>

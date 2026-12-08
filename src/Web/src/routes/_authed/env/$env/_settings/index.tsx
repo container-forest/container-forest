@@ -1,15 +1,17 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
+import { useTranslation } from "react-i18next";
 import { environmentsQuery } from "@/api/queries";
-import { AgentStatusCard } from "@/components/environments/environment-cards";
+import { EnvironmentOverview } from "@/components/environments/environment-overview";
 import { EnvironmentMetricsCard } from "@/components/metrics/metrics-card";
 
 export const Route = createFileRoute("/_authed/env/$env/_settings/")({
-  component: EnvironmentOverview,
+  component: EnvironmentOverviewTab,
 });
 
-/** The agent and the host's resource usage. */
-function EnvironmentOverview() {
+/** The host's usage, what needs a look, counts of stacks and roles; the host's charts below. */
+function EnvironmentOverviewTab() {
+  const { t } = useTranslation();
   const { environmentId } = Route.useRouteContext();
   const environment = useSuspenseQuery(environmentsQuery).data.find((e) => e.id === environmentId);
   if (environment === undefined) {
@@ -18,8 +20,10 @@ function EnvironmentOverview() {
 
   return (
     <div className="grid gap-6">
-      <AgentStatusCard environment={environment} />
-      <EnvironmentMetricsCard environmentId={environment.id} />
+      <EnvironmentOverview environment={environment} />
+      <section id="metrics" aria-label={t("environment.overview.charts")} className="scroll-mt-4">
+        <EnvironmentMetricsCard environmentId={environment.id} />
+      </section>
     </div>
   );
 }

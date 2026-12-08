@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { auditQuery, environmentsQuery } from "@/api/queries";
 import { AuditTarget } from "@/components/audit/audit-target";
@@ -126,7 +126,17 @@ export function SummaryText({ summary }: { summary: EnvironmentSummary }) {
 }
 
 /** The things to look at, worst first; each with the one link that helps. */
-export function AttentionCard({ items }: { items: readonly AttentionItem[] }) {
+export function AttentionCard({
+  items,
+  action,
+  scoped = false,
+}: {
+  items: readonly AttentionItem[];
+  /** Replaces the count in the header, e.g. a link to the whole list. */
+  action?: ReactNode;
+  /** On one environment's page: the rows leave out its name. */
+  scoped?: boolean;
+}) {
   const { t } = useTranslation();
   const shown = items.slice(0, 8);
 
@@ -134,10 +144,14 @@ export function AttentionCard({ items }: { items: readonly AttentionItem[] }) {
     <Card>
       <CardHeader>
         <CardTitle>{t("home.attention.title")}</CardTitle>
-        {items.length > 0 && (
-          <CardAction>
-            <span className="rounded-full bg-bad/15 px-2 py-0.5 text-xs font-semibold text-bad">{items.length}</span>
-          </CardAction>
+        {action ? (
+          <CardAction>{action}</CardAction>
+        ) : (
+          items.length > 0 && (
+            <CardAction>
+              <span className="rounded-full bg-bad/15 px-2 py-0.5 text-xs font-semibold text-bad">{items.length}</span>
+            </CardAction>
+          )
         )}
       </CardHeader>
       <CardContent>
@@ -146,7 +160,7 @@ export function AttentionCard({ items }: { items: readonly AttentionItem[] }) {
         ) : (
           <ul className="divide-border -my-2 grid divide-y">
             {shown.map((item) => (
-              <AttentionRow key={attentionKey(item)} item={item} />
+              <AttentionRow key={attentionKey(item)} item={item} scoped={scoped} />
             ))}
           </ul>
         )}
@@ -171,14 +185,19 @@ function attentionKey(item: AttentionItem): string {
       return `c:${item.environment.id}:${item.container.name}`;
     case "held":
       return `h:${item.stack.id}`;
+    case "neverDeployed":
+      return `n:${item.stack.id}`;
+    case "diskFull":
+      return `f:${item.environment.id}`;
   }
 }
 
-function AttentionRow({ item }: { item: AttentionItem }) {
+function AttentionRow({ item, scoped }: { item: AttentionItem; scoped: boolean }) {
   const { t, i18n } = useTranslation();
   const now = useNow();
   const env = item.environment.slug;
   const ago = (value: string) => formatAgo(value, now, i18n.resolvedLanguage);
+  const place = scoped ? undefined : item.environment.name;
 
   const [title, details, action] = (() => {
     switch (item.kind) {
@@ -199,21 +218,35 @@ function AttentionRow({ item }: { item: AttentionItem }) {
       case "deploymentFailed":
         return [
           t("home.attention.deploymentFailed", { stack: item.deployment.stackName, number: item.deployment.number }),
-          [item.environment.name, shortCommit(item.deployment.commit), item.deployment.error, ago(item.deployment.finishedAt ?? item.deployment.queuedAt)],
+          [place, shortCommit(item.deployment.commit), item.deployment.error, ago(item.deployment.finishedAt ?? item.deployment.queuedAt)],
           <Link {...deploymentLink(env, item.deployment.stackName, item.deployment.number)}>{t("home.attention.open")}</Link>,
         ] as const;
       case "containerCrashed":
       case "containerUnhealthy":
         return [
           t(`home.attention.${item.kind}`, { name: item.container.name }),
-          [item.environment.name, item.container.stackName, item.container.statusText],
+          [place, item.container.stackName, item.container.statusText],
           <Link {...containerLogsLink(env, item.container.name)}>{t("home.attention.logs")}</Link>,
         ] as const;
       case "held":
         return [
           t("home.attention.held", { stack: item.stack.name, commit: shortCommit(item.stack.heldCommit) }),
-          [item.environment.name, item.stack.heldSince && t("home.attention.heldSince", { when: ago(item.stack.heldSince) })],
+          [place, item.stack.heldSince && t("home.attention.heldSince", { when: ago(item.stack.heldSince) })],
           <Link {...stackLink(env, item.stack.name)}>{t("home.attention.open")}</Link>,
+        ] as const;
+      case "neverDeployed":
+        return [
+          t("home.attention.neverDeployed", { stack: item.stack.name }),
+          [place, item.stack.branch],
+          <Link {...stackLink(env, item.stack.name)}>{t("home.attention.deploy")}</Link>,
+        ] as const;
+      case "diskFull":
+        return [
+          t("home.attention.diskFull", { percent: Math.round(item.ratio * 100) }),
+          [place, t("home.attention.diskHint")],
+          <Link {...environmentLink(env)} hash="metrics">
+            {t("home.attention.metrics")}
+          </Link>,
         ] as const;
     }
   })();
@@ -222,7 +255,7 @@ function AttentionRow({ item }: { item: AttentionItem }) {
     <li className="flex items-center gap-3 py-2.5">
       <HealthDot health={item.health} className="mt-0.5 self-start" />
       <div className="grid min-w-0 flex-1 gap-0.5">
-        <span className="text-sm font-medium break-words">{title}</span>
+        <span className="text-sm font-semibold break-words">{title}</span>
         <span className="text-muted-foreground truncate text-xs">{details.filter(Boolean).join(" · ")}</span>
       </div>
       <Button asChild variant="outline" size="sm">

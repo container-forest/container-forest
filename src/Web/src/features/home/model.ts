@@ -1,6 +1,6 @@
 import type { components } from "@/api/schema.gen";
 import type { Container } from "@/features/containers/model";
-import { agentTargetVersion, type Environment, isAgentBehind } from "@/features/environments/model";
+import { DISK_FULL_RATIO, agentTargetVersion, type Environment, isAgentBehind } from "@/features/environments/model";
 import { type Stack, expectedStackContainers } from "@/features/stacks/model";
 import type { UnmanagedStack } from "@/features/unmanaged-stacks/model";
 
@@ -98,7 +98,9 @@ export type AttentionItem =
   | { kind: "agentBehind"; health: "warn"; environment: Environment; version: string }
   | { kind: "deploymentFailed"; health: "bad"; environment: Environment; deployment: PlacedDeployment }
   | { kind: "containerCrashed" | "containerUnhealthy"; health: Health; environment: Environment; container: Container }
-  | { kind: "held"; health: "warn"; environment: Environment; stack: Stack };
+  | { kind: "held"; health: "warn"; environment: Environment; stack: Stack }
+  | { kind: "neverDeployed"; health: "idle"; environment: Environment; stack: Stack }
+  | { kind: "diskFull"; health: "warn"; environment: Environment; ratio: number };
 
 const healthOrder: Record<Health, number> = { bad: 0, warn: 1, unknown: 2, idle: 3, ok: 4 };
 
@@ -142,6 +144,29 @@ export function attentionOf(
     }
   }
 
+  return items.sort((a, b) => healthOrder[a.health] - healthOrder[b.health]);
+}
+
+/**
+ * One environment's list on its own page: the home page's items, plus stacks never deployed and a filesystem
+ * fuller than `DISK_FULL_RATIO`.
+ */
+export function environmentAttentionOf(
+  data: EnvironmentData,
+  latest: readonly PlacedDeployment[] | undefined,
+  disk: number | null | undefined,
+  aggregatorVersion?: string,
+): AttentionItem[] {
+  const items = attentionOf([data], latest, aggregatorVersion);
+  const { environment } = data;
+  if (disk != null && disk >= DISK_FULL_RATIO) {
+    items.push({ kind: "diskFull", health: "warn", environment, ratio: disk });
+  }
+  for (const stack of data.stacks ?? []) {
+    if (stack.deployedCommit === null && !latest?.some((d) => d.stackId === stack.id)) {
+      items.push({ kind: "neverDeployed", health: "idle", environment, stack });
+    }
+  }
   return items.sort((a, b) => healthOrder[a.health] - healthOrder[b.health]);
 }
 

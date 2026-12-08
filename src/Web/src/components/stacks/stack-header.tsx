@@ -52,7 +52,7 @@ import {
   shortCommit,
   stackStatusOf,
 } from "@/features/stacks/model";
-import { formatAgo, formatDateTime } from "@/lib/format";
+import { formatAgo, formatDateTime, formatShortDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 /**
@@ -336,7 +336,7 @@ function HoldBanner({ stack, heldCommit }: { stack: Stack; heldCommit: string })
         <p className="font-semibold">
           {t("stack.hold.title", {
             commit: shortCommit(heldCommit),
-            date: stack.heldSince ? formatDateTime(stack.heldSince, i18n.resolvedLanguage) : "—",
+            date: stack.heldSince ? formatShortDateTime(stack.heldSince, i18n.resolvedLanguage) : "—",
           })}
         </p>
         <p className="text-muted-foreground text-xs">{t("stack.hold.description")}</p>

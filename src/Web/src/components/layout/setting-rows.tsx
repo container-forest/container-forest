@@ -6,11 +6,11 @@ export function SettingsGroup({ title, description, children }: { title: string;
   const id = useId();
   return (
     <section aria-labelledby={id} className="grid gap-2">
-      <h2 id={id} className="text-muted-foreground text-sm font-semibold">
+      <h2 id={id} className="text-muted-foreground ml-0.5 text-[13px] font-bold">
         {title}
       </h2>
       {description && <p className="text-muted-foreground -mt-1 max-w-3xl text-sm">{description}</p>}
-      <div className="bg-card divide-y rounded-xl border">{children}</div>
+      <div className="bg-card divide-y rounded-[14px] border">{children}</div>
     </section>
   );
 }
@@ -33,17 +33,17 @@ export function SettingRow({
   children?: ReactNode;
 }) {
   return (
-    <div className="flex flex-col gap-3 p-4">
-      <div className="flex items-start justify-between gap-x-6 gap-y-3 max-sm:flex-wrap">
-        <div className="grid min-w-0 gap-1">
+    <div className="flex flex-col gap-2.5 px-4 py-3.5">
+      <div className="flex items-center justify-between gap-x-4 gap-y-3 max-sm:flex-wrap">
+        <div className="grid min-w-0 gap-0.5">
           {htmlFor ? (
-            <label htmlFor={htmlFor} className="font-medium">
+            <label htmlFor={htmlFor} className="text-sm font-bold">
               {title}
             </label>
           ) : (
-            <p className="font-medium">{title}</p>
+            <p className="text-sm font-bold">{title}</p>
           )}
-          {description && <p className="text-muted-foreground text-sm [overflow-wrap:anywhere]">{description}</p>}
+          {description && <p className="text-muted-foreground text-[12.5px] leading-snug [overflow-wrap:anywhere]">{description}</p>}
         </div>
         {control && <div className="flex max-w-full shrink-0 flex-wrap items-center gap-2">{control}</div>}
       </div>

@@ -406,7 +406,7 @@ export function DeploymentDot({ status }: { status: Deployment["status"] }) {
   const { t } = useTranslation();
   const tone =
     status === "Succeeded" ? "bg-ok" : status === "Failed" ? "bg-bad" : status === "Cancelled" ? "bg-muted-foreground" : "bg-primary animate-pulse";
-  return <span role="img" aria-label={t(`deployments.status.${status}`)} className={cn("size-2 shrink-0 rounded-full", tone)} />;
+  return <span role="img" aria-label={t(`deployments.status.${status}`)} className={cn("inline-block size-2 shrink-0 rounded-full", tone)} />;
 }
 
 /** Removing the stack from the system; only one without containers, so a deployed stack is taken down first. */

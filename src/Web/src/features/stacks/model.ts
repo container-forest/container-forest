@@ -287,3 +287,53 @@ export function canApproveCommit(
     stack.requireSignedCommits
   );
 }
+
+/**
+ * The state the stack page's header shows. An unfinished deployment wins, then a rollback hold; a deployed stack is
+ * running when all its containers run. Containers are unknown while their list loads or the agent is offline.
+ */
+export type StackStatus =
+  | { kind: "deploying" }
+  | { kind: "held" }
+  | { kind: "notDeployed" }
+  | { kind: "unknown" }
+  | { kind: "running" | "partial" | "stopped"; running: number; total: number };
+
+export function stackStatusOf(
+  stack: Pick<Stack, "name" | "deployedCommit" | "heldCommit">,
+  deployments: readonly Deployment[] | undefined,
+  containers: readonly { stackName: string | null; state: string }[] | undefined,
+): StackStatus {
+  if (deployments !== undefined && hasUnfinished(deployments)) {
+    return { kind: "deploying" };
+  }
+  if (stack.heldCommit) {
+    return { kind: "held" };
+  }
+  if (stack.deployedCommit === null) {
+    return { kind: "notDeployed" };
+  }
+  if (containers === undefined) {
+    return { kind: "unknown" };
+  }
+
+  const own = containers.filter((c) => c.stackName === stack.name);
+  const running = own.filter((c) => c.state === "Running").length;
+  const kind = running === 0 ? "stopped" : running === own.length ? "running" : "partial";
+  return { kind, running, total: own.length };
+}
+
+/** The tabs of a managed stack's page; a system stack has only Overview, Deployments and Settings, as before. */
+export const stackTabs = ["overview", "deployments", "secrets", "automation", "policy", "settings"] as const;
+export type StackTab = (typeof stackTabs)[number];
+
+export function visibleStackTabs(
+  stack: Pick<Stack, "isSystem" | "canDeploy" | "canAdministerEnvironment" | "policyAllowances" | "policyUnrestricted">,
+): StackTab[] {
+  if (stack.isSystem) {
+    return ["overview", "deployments", "settings"];
+  }
+
+  const policy = stack.canDeploy || stack.canAdministerEnvironment || stack.policyAllowances.length > 0 || stack.policyUnrestricted;
+  return stackTabs.filter((tab) => tab !== "policy" || policy);
+}

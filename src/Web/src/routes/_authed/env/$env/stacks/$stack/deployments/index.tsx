@@ -5,7 +5,7 @@ import { z } from "zod";
 import { hasStatus } from "@/api/client";
 import { deploymentsQuery, stackQuery } from "@/api/queries";
 import { ErrorText } from "@/components/form-messages";
-import { ArrowLeftIcon, Loader2Icon, RefreshCwIcon } from "@/components/icons";
+import { Loader2Icon, RefreshCwIcon } from "@/components/icons";
 import { DeploymentStatusBadge } from "@/components/stacks/deployment-status-badge";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -20,7 +20,7 @@ import {
   shortCommit,
   splitDuration,
 } from "@/features/stacks/model";
-import { deploymentLink, stackLink } from "@/features/navigation/paths";
+import { deploymentLink } from "@/features/navigation/paths";
 import { formatDateTime } from "@/lib/format";
 import { rowClass, rowLinkClass } from "@/lib/row-link";
 import { useLiveStatus } from "@/components/live/hub-provider";
@@ -72,17 +72,6 @@ function DeploymentHistoryScreen() {
 
   return (
     <div className="grid gap-6">
-      <div className="grid gap-3">
-        <Link
-          {...stackLink(env, stack.name)}
-          className="text-muted-foreground hover:text-foreground flex w-fit items-center gap-1 text-sm"
-        >
-          <ArrowLeftIcon className="size-4" />
-          {stack.name}
-        </Link>
-        <h1 className="font-heading text-2xl font-semibold">{t("deployments.title", { name: stack.name })}</h1>
-      </div>
-
       <div className="flex flex-wrap items-end gap-3">
         <div className="grid gap-1.5">
           <Label htmlFor="deployment-status">{t("deployments.filter")}</Label>

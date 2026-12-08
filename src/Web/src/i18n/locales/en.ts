@@ -1323,6 +1323,27 @@ const en = {
   },
   stack: {
     back: "All stacks",
+    header: {
+      deployedAt: "deployed {{date}}",
+    },
+    status: {
+      deploying: "Deploying",
+      held: "Held",
+      notDeployed: "Not deployed",
+      unknown: "Deployed",
+      running: "Running · {{running}}/{{total}}",
+      partial: "Running · {{running}}/{{total}}",
+      stopped: "Stopped · {{running}}/{{total}}",
+    },
+    tabs: {
+      label: "Stack sections",
+      overview: "Overview",
+      deployments: "Deployments",
+      secrets: "Secrets",
+      automation: "Automation",
+      policy: "Policy",
+      settings: "Settings",
+    },
     containers: {
       title: "Containers",
       description: "The stack's containers right now: quick actions here, and a row opens the container and its log.",
@@ -1349,6 +1370,13 @@ const en = {
       systemHint: "A system stack is updated through a helper container, which does not exist yet.",
       deploy: "Deploy",
       deployWithPull: "Deploy and pull images",
+      deployOptions: "More ways to deploy",
+      more: "More actions",
+      resultTitle: {
+        restart: "Restart of {{name}}",
+        down: "Down of {{name}}",
+      },
+      resultDescription: "What compose printed.",
       restart: "Restart",
       down: "Down",
       confirmRestart: {

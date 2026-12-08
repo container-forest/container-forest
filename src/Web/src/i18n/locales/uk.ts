@@ -1321,6 +1321,27 @@ const uk: Translation = {
   },
   stack: {
     back: "Усі стеки",
+    header: {
+      deployedAt: "розгорнуто {{date}}",
+    },
+    status: {
+      deploying: "Розгортається",
+      held: "Утримується",
+      notDeployed: "Не розгорнуто",
+      unknown: "Розгорнуто",
+      running: "Працює · {{running}}/{{total}}",
+      partial: "Працює · {{running}}/{{total}}",
+      stopped: "Зупинено · {{running}}/{{total}}",
+    },
+    tabs: {
+      label: "Розділи стеку",
+      overview: "Огляд",
+      deployments: "Розгортання",
+      secrets: "Секрети",
+      automation: "Автоматизація",
+      policy: "Політика",
+      settings: "Налаштування",
+    },
     containers: {
       title: "Контейнери",
       description: "Контейнери стеку зараз: швидкі дії тут, а рядок відкриває контейнер і його логи.",
@@ -1347,6 +1368,13 @@ const uk: Translation = {
       systemHint: "Системний стек оновлюється через окремий helper-контейнер, якого ще немає.",
       deploy: "Деплой",
       deployWithPull: "Деплой з оновленням образів",
+      deployOptions: "Інші способи деплою",
+      more: "Інші дії",
+      resultTitle: {
+        restart: "Перезапуск {{name}}",
+        down: "Down для {{name}}",
+      },
+      resultDescription: "Що вивів compose.",
       restart: "Перезапустити",
       down: "Down",
       confirmRestart: {

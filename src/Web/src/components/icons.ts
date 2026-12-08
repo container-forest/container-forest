@@ -55,6 +55,7 @@ export { default as SettingsIcon } from "~icons/material-symbols/settings-outlin
 export { default as ShareIcon } from "~icons/material-symbols/ios-share-rounded";
 export { default as ShieldMinusIcon } from "~icons/material-symbols/remove-moderator-rounded";
 export { default as ShieldPlusIcon } from "~icons/material-symbols/add-moderator-rounded";
+export { default as ShieldIcon } from "~icons/material-symbols/verified-user-outline-rounded";
 export { default as SquareIcon } from "~icons/material-symbols/stop-rounded";
 export { default as TerminalIcon } from "~icons/material-symbols/terminal-rounded";
 export { default as TokenIcon } from "~icons/material-symbols/token-outline-rounded";

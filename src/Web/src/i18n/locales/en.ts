@@ -71,6 +71,10 @@ const en = {
   },
   users: {
     twoFactor: "2FA",
+    twoFactorOn: "On",
+    twoFactorOff: "Off",
+    twoFactorOffHint: "Signs in with a password alone",
+    lockedUntil: "Locked until {{when}}",
     title: "Users",
     description: "Accounts, the administrator flag and roles on environments and stacks.",
     new: "New user",
@@ -78,13 +82,15 @@ const en = {
     statusFilter: "Status",
     filters: {
       all: "All",
-      active: "Active",
+      admins: "Administrators",
+      noTwoFactor: "2FA off",
       locked: "Locked out",
       deactivated: "Deactivated",
     },
     columns: {
       userName: "Name",
       kind: "Type",
+      twoFactor: "2FA",
       status: "Status",
       createdAt: "Created",
     },

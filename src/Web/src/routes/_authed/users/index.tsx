@@ -6,17 +6,16 @@ import { hasStatus } from "@/api/client";
 import { usersQuery } from "@/api/queries";
 import { ErrorText } from "@/components/form-messages";
 import { SearchIcon } from "@/components/icons";
+import { FilterChips } from "@/components/layout/filter-chips";
 import { useRememberListSearch } from "@/components/navigation/use-remember-list-search";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { CreateUserDialog } from "@/components/users/create-user-dialog";
-import { UserKindBadge, UserStatusBadge, UserTwoFactorBadge } from "@/components/users/user-badges";
+import { UserAvatar, UserKindBadge, UserStatusBadge, UserTwoFactorBadge } from "@/components/users/user-badges";
 import { formatDate } from "@/lib/format";
 import { rowClass, rowLinkClass } from "@/lib/row-link";
 import { cn } from "@/lib/utils";
-import { type UserStatusFilter, filterUsers, userStatusFilters } from "@/lib/users";
+import { type UserStatusFilter, filterUsers, matchesUserFilter, userStatusFilters } from "@/lib/users";
 
 // Filters live in the URL, so a filtered list can be bookmarked, shared and restored with Back.
 const searchSchema = z.object({
@@ -41,6 +40,8 @@ function UsersScreen() {
   const { data: users } = useSuspenseQuery(usersQuery);
   const now = new Date();
   const shown = filterUsers(users, q, status, now);
+  const narrowed = filterUsers(users, q, "all", now);
+  const counts = Object.fromEntries(userStatusFilters.map((f) => [f, narrowed.filter((u) => matchesUserFilter(u, f, now)).length])) as Record<UserStatusFilter, number>;
 
   // Defaults are left out of the URL; replace keeps typing out of the history.
   const setFilters = (next: { q?: string; status?: UserStatusFilter }) =>
@@ -53,91 +54,98 @@ function UsersScreen() {
     });
 
   return (
-    <div className="grid gap-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="font-heading text-2xl font-semibold">{t("users.title")}</h1>
-          <p className="text-muted-foreground mt-1">{t("users.description")}</p>
+    <div className="grid gap-4">
+      <div className="mb-2 flex flex-wrap items-start justify-between gap-4">
+        <div className="grid gap-1">
+          <h1 className="font-heading text-[26px] font-bold tracking-tight">{t("users.title")}</h1>
+          <p className="text-muted-foreground text-[13px]">{t("users.description")}</p>
         </div>
         <CreateUserDialog />
       </div>
 
-      <div className="flex flex-wrap items-end gap-4">
-        <div className="grid gap-2">
-          <Label htmlFor="users-search">{t("users.search")}</Label>
-          <div className="relative">
-            <SearchIcon className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2" />
-            <Input
-              id="users-search"
-              type="search"
-              className="w-64 pl-8"
-              value={q}
-              onChange={(event) => setFilters({ q: event.target.value })}
-            />
-          </div>
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="relative w-full sm:w-72">
+          <SearchIcon className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2" />
+          <kbd className="text-muted-foreground pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 rounded border px-1.5 font-mono text-[11px]">
+            /
+          </kbd>
+          <Input
+            type="search"
+            className="pr-8 pl-8"
+            aria-label={t("users.search")}
+            placeholder={t("users.search")}
+            value={q}
+            onChange={(event) => setFilters({ q: event.target.value })}
+          />
         </div>
-        <div className="grid gap-2">
-          <Label htmlFor="users-status">{t("users.statusFilter")}</Label>
-          <Select value={status} onValueChange={(value) => setFilters({ status: value as UserStatusFilter })}>
-            <SelectTrigger id="users-status" className="w-44">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {userStatusFilters.map((filter) => (
-                <SelectItem key={filter} value={filter}>
-                  {t(`users.filters.${filter}`)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
+        <FilterChips
+          label={t("users.statusFilter")}
+          chips={userStatusFilters
+            .filter((f) => f === "all" || f === status || counts[f] > 0)
+            .map((f) => ({ key: f, label: t(`users.filters.${f}`), count: counts[f], tone: filterTones[f] }))}
+          value={status}
+          onChange={(f) => setFilters({ status: f as UserStatusFilter })}
+        />
       </div>
 
-
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>{t("users.columns.userName")}</TableHead>
-            <TableHead>{t("users.columns.kind")}</TableHead>
-            <TableHead>{t("users.columns.status")}</TableHead>
-            <TableHead className="hidden sm:table-cell">{t("users.columns.createdAt")}</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {shown.length === 0 ? (
+      <div className="bg-card rounded-[14px] border px-2 py-1">
+        <Table>
+          <TableHeader>
             <TableRow>
-              <TableCell colSpan={4} className="text-muted-foreground py-6 text-center">
-                {t("users.empty")}
-              </TableCell>
+              <TableHead>{t("users.columns.userName")}</TableHead>
+              <TableHead>{t("users.columns.kind")}</TableHead>
+              <TableHead className="hidden sm:table-cell">{t("users.columns.twoFactor")}</TableHead>
+              <TableHead>{t("users.columns.status")}</TableHead>
+              <TableHead className="hidden text-right sm:table-cell">{t("users.columns.createdAt")}</TableHead>
             </TableRow>
-          ) : (
-            shown.map((user) => (
-              <TableRow key={user.id} className={rowClass}>
-                <TableCell>
-                  <Link to="/users/$userId" params={{ userId: user.id }} className={cn("font-medium", rowLinkClass)}>
-                    {user.userName}
-                  </Link>
-                </TableCell>
-                <TableCell>
-                  <div className="flex flex-wrap gap-1">
-                    <UserKindBadge user={user} />
-                    <UserTwoFactorBadge user={user} />
-                  </div>
-                </TableCell>
-                <TableCell>
-                  <UserStatusBadge user={user} now={now} />
-                </TableCell>
-                <TableCell className="text-muted-foreground hidden sm:table-cell">
-                  {formatDate(user.createdAt, i18n.resolvedLanguage)}
+          </TableHeader>
+          <TableBody>
+            {shown.length === 0 ? (
+              <TableRow>
+                <TableCell colSpan={5} className="text-muted-foreground py-6 text-center">
+                  {t("users.empty")}
                 </TableCell>
               </TableRow>
-            ))
-          )}
-        </TableBody>
-      </Table>
+            ) : (
+              shown.map((user) => (
+                <TableRow key={user.id} className={rowClass}>
+                  <TableCell>
+                    <span className="flex items-center gap-2.5">
+                      <UserAvatar name={user.userName} />
+                      <Link to="/users/$userId" params={{ userId: user.id }} className={cn("font-semibold", rowLinkClass)}>
+                        {user.userName}
+                      </Link>
+                    </span>
+                  </TableCell>
+                  <TableCell>
+                    <UserKindBadge user={user} />
+                  </TableCell>
+                  <TableCell className="hidden sm:table-cell">
+                    <UserTwoFactorBadge user={user} />
+                  </TableCell>
+                  <TableCell>
+                    <UserStatusBadge user={user} now={now} />
+                  </TableCell>
+                  <TableCell className="text-muted-foreground hidden text-right text-xs sm:table-cell">
+                    {formatDate(user.createdAt, i18n.resolvedLanguage)}
+                  </TableCell>
+                </TableRow>
+              ))
+            )}
+          </TableBody>
+        </Table>
+      </div>
     </div>
   );
 }
+
+const filterTones: Record<UserStatusFilter, "warn" | "bad" | "idle" | undefined> = {
+  all: undefined,
+  admins: undefined,
+  noTwoFactor: "warn",
+  locked: "bad",
+  deactivated: "idle",
+};
 
 function UsersLoadError({ error }: ErrorComponentProps) {
   const { t } = useTranslation();

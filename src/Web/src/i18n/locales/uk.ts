@@ -69,6 +69,10 @@ const uk: Translation = {
   },
   users: {
     twoFactor: "2FA",
+    twoFactorOn: "Увімк.",
+    twoFactorOff: "Вимк.",
+    twoFactorOffHint: "Входить лише паролем",
+    lockedUntil: "Заблоковано до {{when}}",
     title: "Користувачі",
     description: "Облікові записи, права адміністратора й ролі на середовищах і стеках.",
     new: "Новий користувач",
@@ -76,13 +80,15 @@ const uk: Translation = {
     statusFilter: "Стан",
     filters: {
       all: "Усі",
-      active: "Активні",
+      admins: "Адміністратори",
+      noTwoFactor: "Без 2FA",
       locked: "Заблоковані",
       deactivated: "Деактивовані",
     },
     columns: {
       userName: "Ім'я",
       kind: "Тип",
+      twoFactor: "2FA",
       status: "Стан",
       createdAt: "Створено",
     },

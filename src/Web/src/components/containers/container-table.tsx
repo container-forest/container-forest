@@ -47,6 +47,9 @@ import { cn } from "@/lib/utils";
 import { Meter } from "@/components/layout/meter";
 
 /** The outcome of the last action. Kept as a key, not text, so it follows a language switch. */
+/** A list this short starts with every group open. */
+const SMALL_LIST = 12;
+
 export interface Notice {
   kind: "success" | "error";
   key: MessageKey;
@@ -91,7 +94,8 @@ export function ContainerTable({
   from?: string;
   /**
    * Groups the rows by compose project under a header that folds (the containers screen): this renders a group's
-   * name. Groups with problems start open, healthy ones folded, unless `openAll` (a text filter is on).
+   * name. Groups with problems start open, healthy ones folded (all open in a short list), unless `openAll` (a text
+   * filter is on).
    */
   groupTitle?: (group: ContainerGroup) => ReactNode;
   openAll?: boolean;
@@ -174,7 +178,7 @@ export function ContainerTable({
           {groupTitle
             ? groupContainers(containers).map((group) => {
                 const key = group.stackName ?? "";
-                const open = openAll || (toggled.get(key) ?? group.problems > 0);
+                const open = openAll || (toggled.get(key) ?? (group.problems > 0 || containers.length <= SMALL_LIST));
                 return (
                   <Fragment key={key}>
                     <TableRow className="bg-muted/40 hover:bg-muted/40">

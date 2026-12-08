@@ -5,7 +5,7 @@ export interface FilterChip {
   label: string;
   count?: number;
   /** A dot before the label for chips about problems. */
-  tone?: "bad" | "warn" | "idle";
+  tone?: "bad" | "warn" | "ok" | "idle";
 }
 
 /**
@@ -39,7 +39,7 @@ export function FilterChips({
             )}
           >
             {chip.tone && (
-              <span aria-hidden className={cn("size-[7px] rounded-full", chip.tone === "bad" ? "bg-bad" : chip.tone === "warn" ? "bg-warn" : "bg-muted-foreground")} />
+              <span aria-hidden className={cn("size-[7px] rounded-full", chip.tone === "bad" ? "bg-bad" : chip.tone === "warn" ? "bg-warn" : chip.tone === "ok" ? "bg-ok" : "bg-muted-foreground")} />
             )}
             {chip.label}
             {chip.count !== undefined && <span className="text-foreground font-bold tabular-nums">{chip.count}</span>}

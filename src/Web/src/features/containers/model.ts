@@ -25,6 +25,8 @@ export const containersSearchSchema = z.object({
   stack: z.string().optional().catch(undefined),
   state: z.enum(stateFilters).optional().catch(undefined),
   q: z.string().optional().catch(undefined),
+  /** One flat table instead of a group per compose project. */
+  group: z.enum(["none"]).optional().catch(undefined),
 });
 
 export type ContainersSearch = z.infer<typeof containersSearchSchema>;

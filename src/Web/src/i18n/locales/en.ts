@@ -265,8 +265,6 @@ const en = {
     },
   },
   account: {
-    title: "My account",
-    description: "You are signed in as {{name}}.",
     profile: "Profile",
     userName: "User name",
     role: "Role",
@@ -312,7 +310,6 @@ const en = {
   },
   containers: {
     title: "Containers",
-    description: "Containers of an environment as its agent sees them now. The list updates by itself as soon as a container changes state.",
     environment: "Environment",
     offlineMark: " (offline)",
     noEnvironments: "You cannot see any environments yet. Ask an administrator for access.",
@@ -334,8 +331,6 @@ const en = {
       searchPlaceholder: "Name, image or stack",
       reset: "Clear filters",
     },
-    refresh: "Refresh",
-    updatedAt: "updated at {{time}}",
     loading: "Loading containers…",
     empty: "The environment has no containers.",
     noMatches: "No container matches the filters.",
@@ -416,7 +411,6 @@ const en = {
     },
   },
   containerLogs: {
-    back: "Back to containers",
     stackOf: "stack {{name}}",
     filterPlaceholder: "Filter lines",
     stderrOnly: "stderr only",
@@ -521,7 +515,6 @@ const en = {
     },
   },
   openTerminals: {
-    title: "Open terminals",
     description: "Exec sessions and attached consoles open right now, on every environment. Closing one hangs up an exec's shell or detaches from a console; the container keeps running. Both go to the audit log.",
     empty: "No terminals are open.",
     columns: {
@@ -637,7 +630,6 @@ const en = {
   environments: {
     title: "Environments",
     new: "New environment",
-    updatedAt: "updated at {{time}}",
     loading: "Loading environments…",
     empty: "You do not see any environment yet. Ask an administrator for access.",
     emptyAdmin: "There are no environments yet. Create the first one and connect an agent to it.",
@@ -772,7 +764,6 @@ const en = {
       charts: "Host charts",
     },
     tabs: { label: "Environment sections", overview: "Overview", policy: "Compose policy", access: "Access", registries: "Registry logins", agent: "Agent" },
-    back: "Back to environments",
     description: "The environment's agent, its enrollment, registry logins and roles.",
     agent: "Agent",
     offlineHint: "The agent is enrolled but not connected right now. Containers on the server keep running; commands to it fail.",
@@ -1097,8 +1088,6 @@ const en = {
     description: "After the password, sign-in asks for a code of an authenticator app on your phone. A passkey signs in without it.",
     loading: "Loading…",
     loadFailed: "Could not load two-factor authentication.",
-    off: "Off: the password alone signs you in.",
-    on: "On. Recovery codes left: {{count}}.",
     setUp: "Set up an authenticator app",
     newCodes: "New codes",
     disable: "Turn off",
@@ -1319,9 +1308,6 @@ const en = {
     notFound:
       "Unmanaged stack not found: its directory was removed or moved out of the agent's roots, it became a managed stack, or you have no role on the whole environment.",
     agentOffline: "The environment's agent is offline: unmanaged stacks are visible only while it is connected.",
-    actionsDescription:
-      "Docker Compose on the host with the stack's files. Pull only downloads images; bring the stack up for its containers to use them.",
-    nothingToStop: "There are no containers, so there is nothing to restart or stop. The stack can be brought up from its compose file.",
     noContainers: "No containers: the stack was taken down (compose down) or has not been brought up yet.",
     files: {
       title: "Files",
@@ -1334,11 +1320,9 @@ const en = {
     },
     history: {
       title: "Recent actions",
-      description: "Who brought the stack up, restarted or stopped it through container-forest, and when. Changes made on the host by hand are not here.",
       loading: "Loading the log…",
       loadFailed: "Could not load the audit log.",
       empty: "Nothing has been done with this stack through container-forest yet.",
-      all: "The whole audit log",
       auditLink: "Audit log",
     },
   },
@@ -1573,7 +1557,6 @@ const en = {
   },
   stack: {
     groups: { deployments: "Deployments", imageHook: "Image hook" },
-    back: "All stacks",
     header: {
       ahead: "branch is ahead by {{n}}",
       deployedAt: "deployed {{date}}",
@@ -1631,7 +1614,6 @@ const en = {
     notFound: "Stack not found.",
     loadFailed: "Could not load the stack.",
     actions: {
-      title: "Actions",
       description: "Deploy takes the branch's latest commit; restart only restarts the processes; down removes containers and networks, volumes and files stay.",
       systemHint: "A system stack is updated through a helper container, which does not exist yet.",
       deploy: "Deploy",
@@ -1962,13 +1944,6 @@ const en = {
     noMatches: "No deployments in this state.",
     count: "Showing {{shown}} of {{total}}.",
     filter: "State",
-    filters: {
-      all: "All",
-      unfinished: "Unfinished",
-      Succeeded: "Succeeded",
-      Failed: "Failed",
-      Cancelled: "Cancelled",
-    },
     status: {
       Queued: "Queued",
       Running: "Running",
@@ -2025,7 +2000,6 @@ const en = {
     },
   },
   deployment: {
-    back: "Deployments of {{name}}",
     title: "Deployment {{date}}",
     queuedAt: "Queued",
     facts: { trigger: "Trigger", previous: "Previous" },
@@ -2385,7 +2359,6 @@ const en = {
   },
   myAccount: {
     title: "My account",
-    description: "Your sign-in and its security, the Discord link, API tokens and how the panel looks to you.",
     label: "My account sections",
     profile: "Profile and password",
     security: "Sign-in security",
@@ -2505,8 +2478,6 @@ const en = {
       sameDay: "Everything by {{name}} that day",
       copyLink: "Copy link",
     },
-    description:
-      "Who did what: sign-ins, changes to users and roles, tokens, environments, stacks, deployments, container actions and secret decryption. Denied and failed attempts are recorded too. Passwords, tokens and file contents never are.",
     loadFailed: "Could not load the log.",
     refresh: "Refresh",
     empty: "No entries yet.",
@@ -2516,16 +2487,10 @@ const en = {
     next: "Older",
     filters: {
       category: "Area",
-      allCategories: "All areas",
-      outcome: "Outcome",
-      allOutcomes: "All outcomes",
       user: "Who",
-      allUsers: "All users",
       environment: "Environment",
-      allEnvironments: "All environments",
       search: "Search by name",
       searchPlaceholder: "user, stack, file…",
-      apply: "Search",
       from: "From",
       to: "To",
       clear: "Clear filters",
@@ -2533,15 +2498,6 @@ const en = {
       all: "all",
       period: "Period",
     },
-    columns: {
-      occurred: "Time",
-      actor: "Who",
-      action: "Action",
-      target: "Object",
-      outcome: "Outcome",
-      details: "Details",
-    },
-    filterByUser: "Show only what {{name}} did",
     unknownActor: "unknown",
     categories: {
       Account: "Sign-in and account",

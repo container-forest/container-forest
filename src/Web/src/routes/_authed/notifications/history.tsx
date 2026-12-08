@@ -73,8 +73,7 @@ function HistoryScreen() {
   return (
     <div className="grid gap-6">
       <div>
-        <h1 className="font-heading text-2xl font-semibold">{t("notifications.history.title")}</h1>
-        <p className="text-muted-foreground mt-1 max-w-2xl">{t("notifications.history.description")}</p>
+        <p className="text-muted-foreground max-w-2xl text-sm">{t("notifications.history.description")}</p>
       </div>
 
       <div className="flex flex-wrap items-end gap-4">

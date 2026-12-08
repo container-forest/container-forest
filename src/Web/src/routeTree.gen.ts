@@ -40,6 +40,7 @@ import { Route as AuthedMeDiscordRouteImport } from './routes/_authed/me/discord
 import { Route as AuthedMeTokensRouteImport } from './routes/_authed/me/tokens'
 import { Route as AuthedNotificationsIndexRouteImport } from './routes/_authed/notifications/index'
 import { Route as AuthedNotificationsHistoryRouteImport } from './routes/_authed/notifications/history'
+import { Route as AuthedNotificationsRulesRouteImport } from './routes/_authed/notifications/rules'
 import { Route as AuthedRepositoriesIndexRouteImport } from './routes/_authed/repositories/index'
 import { Route as AuthedRepositoriesConnectionsRouteImport } from './routes/_authed/repositories/connections'
 import { Route as AuthedStacksIndexRouteImport } from './routes/_authed/stacks/index'
@@ -245,6 +246,12 @@ const AuthedNotificationsHistoryRoute =
   AuthedNotificationsHistoryRouteImport.update({
     id: '/history',
     path: '/history',
+    getParentRoute: () => AuthedNotificationsRouteRoute,
+  } as any)
+const AuthedNotificationsRulesRoute =
+  AuthedNotificationsRulesRouteImport.update({
+    id: '/rules',
+    path: '/rules',
     getParentRoute: () => AuthedNotificationsRouteRoute,
   } as any)
 const AuthedRepositoriesIndexRoute = AuthedRepositoriesIndexRouteImport.update({
@@ -540,6 +547,7 @@ export interface FileRoutesByFullPath {
   '/me/discord': typeof AuthedMeDiscordRoute
   '/me/tokens': typeof AuthedMeTokensRoute
   '/notifications/history': typeof AuthedNotificationsHistoryRoute
+  '/notifications/rules': typeof AuthedNotificationsRulesRoute
   '/repositories/connections': typeof AuthedRepositoriesConnectionsRoute
   '/audit/': typeof AuthedAuditIndexRoute
   '/environments/': typeof AuthedEnvironmentsIndexRoute
@@ -611,6 +619,7 @@ export interface FileRoutesByTo {
   '/me/discord': typeof AuthedMeDiscordRoute
   '/me/tokens': typeof AuthedMeTokensRoute
   '/notifications/history': typeof AuthedNotificationsHistoryRoute
+  '/notifications/rules': typeof AuthedNotificationsRulesRoute
   '/repositories/connections': typeof AuthedRepositoriesConnectionsRoute
   '/audit': typeof AuthedAuditIndexRoute
   '/environments': typeof AuthedEnvironmentsIndexRoute
@@ -687,6 +696,7 @@ export interface FileRoutesById {
   '/_authed/me/discord': typeof AuthedMeDiscordRoute
   '/_authed/me/tokens': typeof AuthedMeTokensRoute
   '/_authed/notifications/history': typeof AuthedNotificationsHistoryRoute
+  '/_authed/notifications/rules': typeof AuthedNotificationsRulesRoute
   '/_authed/repositories/connections': typeof AuthedRepositoriesConnectionsRoute
   '/_authed/audit/': typeof AuthedAuditIndexRoute
   '/_authed/environments/': typeof AuthedEnvironmentsIndexRoute
@@ -767,6 +777,7 @@ export interface FileRouteTypes {
     | '/me/discord'
     | '/me/tokens'
     | '/notifications/history'
+    | '/notifications/rules'
     | '/repositories/connections'
     | '/audit/'
     | '/environments/'
@@ -838,6 +849,7 @@ export interface FileRouteTypes {
     | '/me/discord'
     | '/me/tokens'
     | '/notifications/history'
+    | '/notifications/rules'
     | '/repositories/connections'
     | '/audit'
     | '/environments'
@@ -913,6 +925,7 @@ export interface FileRouteTypes {
     | '/_authed/me/discord'
     | '/_authed/me/tokens'
     | '/_authed/notifications/history'
+    | '/_authed/notifications/rules'
     | '/_authed/repositories/connections'
     | '/_authed/audit/'
     | '/_authed/environments/'
@@ -1186,6 +1199,13 @@ declare module '@tanstack/react-router' {
       path: '/history'
       fullPath: '/notifications/history'
       preLoaderRoute: typeof AuthedNotificationsHistoryRouteImport
+      parentRoute: typeof AuthedNotificationsRouteRoute
+    }
+    '/_authed/notifications/rules': {
+      id: '/_authed/notifications/rules'
+      path: '/rules'
+      fullPath: '/notifications/rules'
+      preLoaderRoute: typeof AuthedNotificationsRulesRouteImport
       parentRoute: typeof AuthedNotificationsRouteRoute
     }
     '/_authed/repositories/': {
@@ -1546,6 +1566,7 @@ const AuthedMeRouteRouteWithChildren = AuthedMeRouteRoute._addFileChildren(
 
 interface AuthedNotificationsRouteRouteChildren {
   AuthedNotificationsHistoryRoute: typeof AuthedNotificationsHistoryRoute
+  AuthedNotificationsRulesRoute: typeof AuthedNotificationsRulesRoute
   AuthedNotificationsIndexRoute: typeof AuthedNotificationsIndexRoute
   AuthedNotificationsChannelsChannelIdRoute: typeof AuthedNotificationsChannelsChannelIdRoute
   AuthedNotificationsChannelsIndexRoute: typeof AuthedNotificationsChannelsIndexRoute
@@ -1554,6 +1575,7 @@ interface AuthedNotificationsRouteRouteChildren {
 const AuthedNotificationsRouteRouteChildren: AuthedNotificationsRouteRouteChildren =
   {
     AuthedNotificationsHistoryRoute: AuthedNotificationsHistoryRoute,
+    AuthedNotificationsRulesRoute: AuthedNotificationsRulesRoute,
     AuthedNotificationsIndexRoute: AuthedNotificationsIndexRoute,
     AuthedNotificationsChannelsChannelIdRoute:
       AuthedNotificationsChannelsChannelIdRoute,

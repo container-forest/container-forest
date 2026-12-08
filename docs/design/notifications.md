@@ -46,6 +46,7 @@ Notifications reach Discord through the live bot, not a channel webhook: the bot
 - **A rule's events** are a list of individual kinds; in the domain they're `NotificationEventKinds` flags. An empty list is a 400.
 - **A rule's scope:** a stack rule may omit the environment, and a wrong one is a 400. The scope can't change (delete and add a new rule); only the events and the enabled flag can.
 - **Deleting a channel** removes its rules (cascade); the history stays with `channelName = null`.
+- **Screens** (`src/Web/src/routes/_authed/notifications/`): tabs *Rules*, *Channels* and *History* under one header. *Rules* is a grid, events down the side (grouped, `eventGroups` in `src/features/notifications/model.ts`) and channels across; a cell shows each rule of that channel sending the event as a pill with its scope (*everywhere*, an environment, or environment · stack; a disabled rule struck through) that opens the rule's events, and *+* in a channel's header adds a rule there. It reads every channel's rules (`notificationRulesQuery` per channel). A channel's own page keeps its header without the tabs.
 
 ## Agent offline
 

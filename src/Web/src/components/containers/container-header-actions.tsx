@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useNavigate, useSearch } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useContainerActionMutation } from "@/api/containers";
 import { type Notice, type PendingAction, StopDialog, actionIcons } from "@/components/containers/container-table";
@@ -15,6 +16,16 @@ export function ContainerHeaderActions({ environmentId, container }: { environme
   const action = useContainerActionMutation(environmentId);
   const [pending, setPending] = useState<PendingAction>();
   const [notice, setNotice] = useState<Notice>();
+
+  const { do: requested } = useSearch({ from: "/_authed/env/$env/containers/$container" });
+  const navigate = useNavigate();
+  useEffect(() => {
+    if (!requested) return;
+    if (isActionAvailable(requested, container)) {
+      setPending({ container, action: requested });
+    }
+    void navigate({ to: ".", search: (prev) => ({ ...prev, do: undefined }), replace: true, resetScroll: false });
+  }, [container, navigate, requested]);
 
   if (!container.canControl) {
     return null;
@@ -62,7 +73,7 @@ export function ContainerHeaderActions({ environmentId, container }: { environme
         pending={pending}
         onCancel={() => setPending(undefined)}
         onConfirm={(timeoutSeconds) => {
-          if (pending) {
+          if (pending && !action.isPending && isActionAvailable(pending.action, container)) {
             run(pending.action, timeoutSeconds);
           }
 

@@ -363,6 +363,8 @@ const en = {
     confirm: {
       stopTitle: "Stop {{name}}?",
       stopDescription: "The service is unavailable until the container is started again.",
+      startTitle: "Start {{name}}?",
+      startDescription: "The container will start.",
       restartTitle: "Restart {{name}}?",
       restartDescription: "The service is unavailable while the container restarts.",
       removeTitle: "Remove {{name}}?",
@@ -1309,6 +1311,7 @@ const en = {
       clear: "Clear",
       groups: {
         actions: "Actions",
+        suggested: "Suggested pages",
         recent: "Recent",
         stacks: "Stacks",
         containers: "Containers",

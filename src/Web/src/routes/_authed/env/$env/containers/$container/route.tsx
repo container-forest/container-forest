@@ -1,5 +1,6 @@
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { Link, Outlet, createFileRoute, useSearch } from "@tanstack/react-router";
+import { z } from "zod";
 import { useTranslation } from "react-i18next";
 import { containersQuery, environmentsQuery } from "@/api/queries";
 import { ContainerHeaderActions } from "@/components/containers/container-header-actions";
@@ -17,6 +18,7 @@ import { findContainer } from "@/features/terminal/model";
  * Metrics and Terminal tabs. The name, not the id, is the address: compose recreates containers with new ids.
  */
 export const Route = createFileRoute("/_authed/env/$env/containers/$container")({
+  validateSearch: z.object({ do: z.enum(["start", "stop", "restart"]).optional().catch(undefined) }),
   loader: ({ context }) => context.queryClient.ensureQueryData(environmentsQuery),
   component: ContainerLayout,
 });
@@ -64,7 +66,7 @@ function ContainerLayout() {
             {container && <span>{container.statusText}</span>}
           </>
         }
-        actions={container && <ContainerHeaderActions environmentId={environmentId} container={container} />}
+        actions={container && <ContainerHeaderActions key={container.id} environmentId={environmentId} container={container} />}
       />
       <ContainerTabs environmentId={environmentId} containerId={name} from={from} />
       <Outlet />

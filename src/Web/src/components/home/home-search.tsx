@@ -23,6 +23,7 @@ import {
   matchOf,
   recentPicksState,
   rememberPick,
+  searchPages,
   search,
 } from "@/features/search/model";
 import { cn } from "@/lib/utils";
@@ -202,6 +203,13 @@ export function HomeSearch({
     }
 
     if (trimmed === "") {
+      if (inline && recent.length === 0) {
+        const rows = searchPages.filter((page) => isAdmin || !page.admin).slice(0, 3).map((page) => ({
+          key: `p:${page.key}`, name: t(`layout.nav.${page.key}`), href: page.to,
+          icon: <FileSearchIcon className="text-muted-foreground size-4" />,
+        }));
+        return [{ key: "suggested", title: t("home.search.groups.suggested"), rows }];
+      }
       return inline && recent.length > 0
         ? [{ key: "recent", title: t("home.search.groups.recent"), rows: recent.map((r) => ({ ...r, match: undefined, icon: <HistoryIcon className="text-muted-foreground size-4" /> })) }]
         : [];

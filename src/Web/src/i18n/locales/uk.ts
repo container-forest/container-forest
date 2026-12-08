@@ -361,6 +361,8 @@ const uk: Translation = {
     confirm: {
       stopTitle: "Зупинити {{name}}?",
       stopDescription: "Сервіс буде недоступний, доки контейнер не запустять знову.",
+      startTitle: "Запустити {{name}}?",
+      startDescription: "Контейнер запуститься.",
       restartTitle: "Перезапустити {{name}}?",
       restartDescription: "Сервіс буде недоступний, поки контейнер перезапускається.",
       removeTitle: "Видалити {{name}}?",
@@ -1307,6 +1309,7 @@ const uk: Translation = {
       clear: "Очистити",
       groups: {
         actions: "Дії",
+        suggested: "Запропоновані сторінки",
         recent: "Нещодавні",
         stacks: "Стеки",
         containers: "Контейнери",

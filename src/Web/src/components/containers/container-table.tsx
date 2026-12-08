@@ -62,7 +62,7 @@ export interface ContainerUsage {
 
 export interface PendingAction {
   container: Container;
-  action: "stop" | "restart" | "remove";
+  action: ContainerAction;
 }
 
 /**
@@ -400,7 +400,7 @@ export function StopDialog({
             )}
             <AlertDialogFooter>
               <AlertDialogCancel type="button">{t("containers.confirm.cancel")}</AlertDialogCancel>
-              <Button type="submit" variant={pending.action === "restart" ? "default" : "destructive"} disabled={seconds === null}>
+              <Button type="submit" variant={pending.action === "restart" || pending.action === "start" ? "default" : "destructive"} disabled={seconds === null}>
                 {t(`containers.actions.${pending.action}`)}
               </Button>
             </AlertDialogFooter>

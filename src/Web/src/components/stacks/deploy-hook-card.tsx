@@ -6,14 +6,14 @@ import { CopyButton } from "@/components/copy-button";
 import { ErrorText } from "@/components/form-messages";
 import { Loader2Icon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { SettingRow } from "@/components/layout/setting-rows";
 import { type Stack, deployHookCommand, deployHookUrl, describeError } from "@/features/stacks/model";
 
 /**
  * The stack's deploy hook: CI calls it after pushing an image, and the stack is deployed with fresh images. The token
  * is shown once: only this component's state holds it, and leaving the screen drops it.
  */
-export function DeployHookCard({ stack }: { stack: Stack }) {
+export function DeployHookRow({ stack }: { stack: Stack }) {
   const { t } = useTranslation();
   const create = useCreateDeployHookMutation(stack.id);
   const remove = useRemoveDeployHookMutation(stack.id);
@@ -45,14 +45,51 @@ export function DeployHookCard({ stack }: { stack: Stack }) {
   const createIcon = create.isPending && <Loader2Icon data-icon="inline-start" className="animate-spin" />;
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{t("stack.hook.title")}</CardTitle>
-        <CardDescription>{t("stack.hook.description", { branch: stack.branch })}</CardDescription>
-      </CardHeader>
-      <CardContent className="grid gap-4">
-        <p className="text-sm">{stack.hasDeployHook ? t("stack.hook.on") : t("stack.hook.off")}</p>
-
+    <SettingRow
+      title={t("stack.hook.title")}
+      description={
+        <>
+          {t("stack.hook.description", { branch: stack.branch })}{" "}
+          <span className="text-foreground">{stack.hasDeployHook ? t("stack.hook.on") : t("stack.hook.off")}</span>
+        </>
+      }
+      control={
+        <>
+          {stack.hasDeployHook ? (
+            <ConfirmAction
+              variant="outline"
+              size="sm"
+              title={t("stack.hook.renewTitle", { name: stack.name })}
+              description={t("stack.hook.renewDescription")}
+              confirmLabel={createLabel}
+              disabled={create.isPending}
+              onConfirm={onCreate}
+            >
+              {createIcon}
+              {createLabel}
+            </ConfirmAction>
+          ) : (
+            <Button type="button" variant="outline" size="sm" disabled={create.isPending} onClick={onCreate}>
+              {createIcon}
+              {createLabel}
+            </Button>
+          )}
+          {stack.hasDeployHook && (
+            <ConfirmAction
+              variant="ghost"
+              size="sm"
+              title={t("stack.hook.removeTitle", { name: stack.name })}
+              description={t("stack.hook.removeDescription")}
+              confirmLabel={t("stack.hook.remove")}
+              disabled={remove.isPending}
+              onConfirm={onRemove}
+            >
+              {t("stack.hook.remove")}
+            </ConfirmAction>
+          )}
+        </>
+      }
+    >
         {token !== undefined && (
           <div className="grid gap-3 rounded-md border p-3" role="status">
             <p className="text-sm font-medium">{t("stack.hook.once")}</p>
@@ -81,38 +118,7 @@ export function DeployHookCard({ stack }: { stack: Stack }) {
           </div>
         )}
 
-        <div className="flex flex-wrap gap-2">
-          {stack.hasDeployHook ? (
-            <ConfirmAction
-              variant="default"
-              title={t("stack.hook.renewTitle", { name: stack.name })}
-              description={t("stack.hook.renewDescription")}
-              confirmLabel={createLabel}
-              disabled={create.isPending}
-              onConfirm={onCreate}
-            >
-              {createIcon}
-              {createLabel}
-            </ConfirmAction>
-          ) : (
-            <Button type="button" disabled={create.isPending} onClick={onCreate}>
-              {createIcon}
-              {createLabel}
-            </Button>
-          )}
-          {stack.hasDeployHook && (
-            <ConfirmAction
-              title={t("stack.hook.removeTitle", { name: stack.name })}
-              description={t("stack.hook.removeDescription")}
-              confirmLabel={t("stack.hook.remove")}
-              disabled={remove.isPending}
-              onConfirm={onRemove}
-            >
-              {t("stack.hook.remove")}
-            </ConfirmAction>
-          )}
-        </div>
-        <div aria-live="polite">
+        <div aria-live="polite" className="empty:-mt-3">
           {createError && (
             <ErrorText>
               {t("stack.hook.createFailed")} {t(createError.key)} {createError.detail}
@@ -124,7 +130,6 @@ export function DeployHookCard({ stack }: { stack: Stack }) {
             </ErrorText>
           )}
         </div>
-      </CardContent>
-    </Card>
+    </SettingRow>
   );
 }

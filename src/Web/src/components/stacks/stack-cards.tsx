@@ -24,6 +24,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
+import { SettingRow } from "@/components/layout/setting-rows";
 import { originParam } from "@/features/navigation/back";
 import { deploymentLink, stackDeploymentsLink, stacksLink } from "@/features/navigation/paths";
 import { useEnvironmentSlug } from "@/components/navigation/use-environment-slug";
@@ -204,7 +205,7 @@ export function SourceCard({ stack }: { stack: Stack }) {
 }
 
 /** Deploying on push: the stack's switch; the repository's webhook is the administrator's (repositories screen). */
-export function DeployOnPushCard({ stack }: { stack: Stack }) {
+export function DeployOnPushRow({ stack }: { stack: Stack }) {
   const { t } = useTranslation();
   const repositories = useQuery(repositoriesQuery);
   const change = useSetDeployOnPushMutation(stack.id);
@@ -212,123 +213,116 @@ export function DeployOnPushCard({ stack }: { stack: Stack }) {
   const changeError = change.error ? describeError(change.error) : undefined;
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{t("stack.push.title")}</CardTitle>
-        <CardDescription>{t("stack.push.description", { branch: stack.branch })}</CardDescription>
-      </CardHeader>
-      <CardContent className="grid gap-3">
-        <div className="flex items-center gap-3">
-          <Switch
-            id="deploy-on-push"
-            checked={change.isPending ? change.variables : stack.deployOnPush}
-            disabled={change.isPending}
-            onCheckedChange={(enabled) => change.mutate(enabled)}
-          />
-          <Label htmlFor="deploy-on-push">{t("stack.push.label")}</Label>
-        </div>
-        <div aria-live="polite">
-          {stack.deployOnPush && repository !== undefined && !receivesPushes(repository) && (
-            <p className="text-muted-foreground text-sm">{t("stack.push.noWebhook")}</p>
-          )}
-          {changeError && (
-            <ErrorText>
-              {t("stack.push.failed")} {t(changeError.key)} {changeError.detail}
-            </ErrorText>
-          )}
-        </div>
-      </CardContent>
-    </Card>
+    <SettingRow
+      htmlFor="deploy-on-push"
+      title={t("stack.push.title")}
+      description={t("stack.push.description", { branch: stack.branch })}
+      control={
+        <Switch
+          id="deploy-on-push"
+          checked={change.isPending ? change.variables : stack.deployOnPush}
+          disabled={change.isPending}
+          onCheckedChange={(enabled) => change.mutate(enabled)}
+        />
+      }
+    >
+      <div aria-live="polite" className="empty:-mt-3">
+        {stack.deployOnPush && repository !== undefined && !receivesPushes(repository) && (
+          <p className="text-muted-foreground text-sm">{t("stack.push.noWebhook")}</p>
+        )}
+        {changeError && (
+          <ErrorText>
+            {t("stack.push.failed")} {t(changeError.key)} {changeError.detail}
+          </ErrorText>
+        )}
+      </div>
+    </SettingRow>
   );
 }
 
 /** Whose content the stack deploys (ADR-0011): only signed or approved commits, and only images pinned by digest. */
-export function EndorsementCard({ stack }: { stack: Stack }) {
+export function EndorsementRows({ stack }: { stack: Stack }) {
   const { t } = useTranslation();
   const signed = useSetRequireSignedCommitsMutation(stack.id);
   const digests = useSetRequireImageDigestsMutation(stack.id);
-  const error = signed.error ?? digests.error;
-  const changeError = error ? describeError(error) : undefined;
+  const failure = (error: unknown) => {
+    const { key, detail } = describeError(error);
+    return (
+      <ErrorText>
+        {t("stack.endorsement.failed")} {t(key)} {detail}
+      </ErrorText>
+    );
+  };
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{t("stack.endorsement.title")}</CardTitle>
-        <CardDescription>{t("stack.endorsement.description")}</CardDescription>
-      </CardHeader>
-      <CardContent className="grid gap-4">
-        <div className="grid gap-1">
-          <div className="flex items-center gap-3">
-            <Switch
-              id="require-signed-commits"
-              checked={signed.isPending ? signed.variables : stack.requireSignedCommits}
-              disabled={signed.isPending}
-              onCheckedChange={(enabled) => {
-                digests.reset();
-                signed.mutate(enabled);
-              }}
-            />
-            <Label htmlFor="require-signed-commits">{t("stack.endorsement.signedLabel")}</Label>
-          </div>
-          <p className="text-muted-foreground text-sm">{t("stack.endorsement.signedHint")}</p>
-        </div>
-        <div className="grid gap-1">
-          <div className="flex items-center gap-3">
-            <Switch
-              id="require-image-digests"
-              checked={digests.isPending ? digests.variables : stack.requireImageDigests}
-              disabled={digests.isPending}
-              onCheckedChange={(enabled) => {
-                signed.reset();
-                digests.mutate(enabled);
-              }}
-            />
-            <Label htmlFor="require-image-digests">{t("stack.endorsement.digestsLabel")}</Label>
-          </div>
-          <p className="text-muted-foreground text-sm">{t("stack.endorsement.digestsHint")}</p>
-        </div>
-        <div aria-live="polite">
-          {changeError && (
-            <ErrorText>
-              {t("stack.endorsement.failed")} {t(changeError.key)} {changeError.detail}
-            </ErrorText>
-          )}
-        </div>
-      </CardContent>
-    </Card>
+    <>
+      <SettingRow
+        htmlFor="require-signed-commits"
+        title={t("stack.endorsement.signedLabel")}
+        description={t("stack.endorsement.signedHint")}
+        control={
+          <Switch
+            id="require-signed-commits"
+            checked={signed.isPending ? signed.variables : stack.requireSignedCommits}
+            disabled={signed.isPending}
+            onCheckedChange={(enabled) => {
+              digests.reset();
+              signed.mutate(enabled);
+            }}
+          />
+        }
+      >
+        <div aria-live="polite" className="empty:-mt-3">{signed.error && failure(signed.error)}</div>
+      </SettingRow>
+      <SettingRow
+        htmlFor="require-image-digests"
+        title={t("stack.endorsement.digestsLabel")}
+        description={t("stack.endorsement.digestsHint")}
+        control={
+          <Switch
+            id="require-image-digests"
+            checked={digests.isPending ? digests.variables : stack.requireImageDigests}
+            disabled={digests.isPending}
+            onCheckedChange={(enabled) => {
+              signed.reset();
+              digests.mutate(enabled);
+            }}
+          />
+        }
+      >
+        <div aria-live="polite" className="empty:-mt-3">{digests.error && failure(digests.error)}</div>
+      </SettingRow>
+    </>
   );
 }
 
-export function RestartOnFileChangeCard({ stack }: { stack: Stack }) {
+export function RestartOnFileChangeRow({ stack }: { stack: Stack }) {
   const { t } = useTranslation();
   const change = useSetRestartOnFileChangeMutation(stack.id);
   const changeError = change.error ? describeError(change.error) : undefined;
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{t("stack.restartOnFileChange.title")}</CardTitle>
-        <CardDescription>{t("stack.restartOnFileChange.description")}</CardDescription>
-      </CardHeader>
-      <CardContent className="grid gap-3">
-        <div className="flex items-center gap-3">
-          <Switch
-            id="restart-on-file-change"
-            checked={change.isPending ? change.variables : stack.restartOnFileChange}
-            disabled={change.isPending}
-            onCheckedChange={(enabled) => change.mutate(enabled)}
-          />
-          <Label htmlFor="restart-on-file-change">{t("stack.restartOnFileChange.label")}</Label>
-        </div>
-        <div aria-live="polite">
-          {changeError && (
-            <ErrorText>
-              {t("stack.restartOnFileChange.failed")} {t(changeError.key)} {changeError.detail}
-            </ErrorText>
-          )}
-        </div>
-      </CardContent>
-    </Card>
+    <SettingRow
+      htmlFor="restart-on-file-change"
+      title={t("stack.restartOnFileChange.title")}
+      description={t("stack.restartOnFileChange.description")}
+      control={
+        <Switch
+          id="restart-on-file-change"
+          checked={change.isPending ? change.variables : stack.restartOnFileChange}
+          disabled={change.isPending}
+          onCheckedChange={(enabled) => change.mutate(enabled)}
+        />
+      }
+    >
+      <div aria-live="polite" className="empty:-mt-3">
+        {changeError && (
+          <ErrorText>
+            {t("stack.restartOnFileChange.failed")} {t(changeError.key)} {changeError.detail}
+          </ErrorText>
+        )}
+      </div>
+    </SettingRow>
   );
 }
 

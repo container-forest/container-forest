@@ -1441,6 +1441,7 @@ const en = {
     },
   },
   stack: {
+    groups: { deployments: "Deployments", imageHook: "Image hook" },
     back: "All stacks",
     header: {
       deployedAt: "deployed {{date}}",
@@ -1526,7 +1527,6 @@ const en = {
     push: {
       title: "Deploy on push",
       description: "Every push to {{branch}} deploys the stack, when the repository has a webhook.",
-      label: "Deploy on push",
       noWebhook: "Neither the repository nor its connection has a webhook: pushes deploy nothing until one is set up.",
       failed: "Could not change the setting.",
     },
@@ -1553,9 +1553,9 @@ const en = {
       failed: "Could not change the stack's policy.",
     },
     endorsement: {
-      title: "Content endorsement",
       description:
         "Whoever can push to the branch also changes what runs on the host. With signatures the stack deploys only commits signed by someone who may deploy it, or a commit approved here by its SHA.",
+      title: "Content endorsement",
       signedLabel: "Deploy only signed commits",
       signedHint: "Checked before secrets are decrypted. An automatic deployment (webhook, CI hook) also never rolls the stack back to a commit that does not descend from the deployed one.",
       digestsLabel: "Only images pinned by digest",
@@ -1566,7 +1566,6 @@ const en = {
       title: "Restart after file changes",
       description:
         "Containers read mounted files (configuration, secrets) only when they start, and a deployment recreates a container only when the compose file changed. With this on, the agent restarts the stack after a deployment that changed any other file of the stack.",
-      label: "Restart after file changes",
       failed: "Could not change the setting.",
     },
     hook: {

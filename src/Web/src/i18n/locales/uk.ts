@@ -1969,6 +1969,7 @@ const uk: Translation = {
     endorsement: {
       label: "Засвідчення",
       key: "Ключ",
+      signer: "Хто підписав",
       problem: "Причина",
       status: {
         NotChecked: "Не перевірялося",

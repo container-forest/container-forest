@@ -1972,6 +1972,7 @@ const en = {
     endorsement: {
       label: "Endorsement",
       key: "Key",
+      signer: "Signer",
       problem: "Reason",
       status: {
         NotChecked: "Not checked",

@@ -1,15 +1,25 @@
 import { useTranslation } from "react-i18next";
 import { Loader2Icon } from "@/components/icons";
-import { Badge } from "@/components/ui/badge";
-import { type DeploymentStatus, isFinished, statusVariant } from "@/features/stacks/model";
+import { type PillTone, StatePill } from "@/components/layout/state-pill";
+import { type DeploymentStatus, isFinished } from "@/features/stacks/model";
 
+const tone: Record<DeploymentStatus, PillTone> = {
+  Queued: "primary",
+  Running: "primary",
+  Succeeded: "ok",
+  Failed: "bad",
+  Cancelled: "idle",
+};
+
+/** A deployment's state as a soft pill: a dot when it finished, a spinner while it runs. */
 export function DeploymentStatusBadge({ status }: { status: DeploymentStatus }) {
   const { t } = useTranslation();
+  const finished = isFinished(status);
 
   return (
-    <Badge variant={statusVariant(status)}>
-      {!isFinished(status) && <Loader2Icon data-icon="inline-start" className="animate-spin" />}
+    <StatePill tone={tone[status]} dot={finished}>
+      {!finished && <Loader2Icon aria-hidden className="size-3.5 animate-spin" />}
       {t(`deployments.status.${status}`)}
-    </Badge>
+    </StatePill>
   );
 }

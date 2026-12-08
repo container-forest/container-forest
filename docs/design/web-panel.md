@@ -19,6 +19,7 @@ ADR-0026. Everything about one environment lives under `/env/<slug>/`, with name
 
 | Page | Path |
 |---|---|
+| Home, across environments | `/` |
 | Environment, its tabs | `/env/<slug>`, `…/policy` (`access`, `registries`, `agent`) |
 | Stacks | `/env/<slug>/stacks` |
 | Stack, its history, a deployment | `/env/<slug>/stacks/<name>`, `…/deployments`, `…/deployments/<number>` |
@@ -29,8 +30,19 @@ ADR-0026. Everything about one environment lives under `/env/<slug>/`, with name
 - The layout route `routes/_authed/env/$env/route.tsx` resolves the slug against `environmentsQuery` once and puts `environmentId` into the route context; a former slug (`formerSlugs`) redirects to the same path under the current one, and an unknown one shows "no such environment". A miss in the cached list is asked again once, so a link to an environment created or re-slugged a moment ago works. `env/$env/stacks/$stack/route.tsx` does the same for a stack name (`stackId` in the context) with `stacksQuery`. A deployment's number becomes its id through `deploymentIdByNumberQuery`; the deployment itself is still `deploymentQuery`, which live updates refresh.
 - Components shown only under `/env/$env` take the slug from `useEnvironmentSlug()`; pages elsewhere (the audit log, open terminals) look it up with `slugOf`, and an object of an environment the user can't see gets no link.
 - **Old URLs** (`/stacks?environment=<id>`, `/stacks/<id>`, `/stacks/<id>/deployments`, `/deployments/<id>`, `/stacks/unmanaged/<id>/<name>`, `/containers?environment=<id>`, `/containers/<id>/<name>/…`, `/keys`, `/environments/<id>`) are redirect-only routes (`src/features/navigation/legacy.ts`) that keep the filters. No code links to them.
-- `/` opens the stacks of the remembered environment, or of the first; a user who sees none gets a sentence instead.
+- `/` is the home page ([Home](#home)); a user who sees no environment gets a sentence there instead.
 - Editing an environment's slug (*Edit environment*) moves the open page to the new slug (`withEnvironmentSlug`).
+
+## Home
+
+`/` (`src/routes/_authed/index.tsx`) covers every environment the user sees. `useHomeData` (`src/components/home/use-home-data.ts`) loads each environment's stacks, and, from online agents, its containers (polled every 15 s, every minute while live: older agents send no container events) and unmanaged stacks, plus `GET /api/deployments/overview` (`deploymentOverviewQuery`: the newest deployments across the visible stacks and the latest of each; deployment and stack events make it stale). The rules are plain functions in `src/features/home/model.ts`:
+
+- **Health** of a stack (`stackHealth`): red when its latest deployment failed or a container crashed (dead, restarting, or exited with a non-zero code; exit 0 is a finished job), amber when held at an older commit, partly running or unhealthy (Docker's `(unhealthy)` in the status text), grey when not deployed or without containers.
+- **Environment cards:** a square per stack, worst first, and a line with the counts of failing and amber ones, or why there are none (agent offline, not enrolled).
+- **Needs attention** (`attentionOf`): agents that were online before and are offline now, stacks whose latest deployment failed, crashed and unhealthy containers, held stacks; red ones first, each with the link that helps (the deployment, the log, the stack).
+- **Pinned** stacks (the same pins as the sidebar), **Recent deployments**, and for administrators **Activity**, the audit log's five newest entries.
+- **Search** (`HomeSearch`, rules in `src/features/search/model.ts`): typing anywhere on the page (or `/`) starts it, unless a field, dialog or menu has the keys. Stacks (managed and unmanaged), containers (by name or image), environments (by name or slug) and the panel's pages, grouped, at most 6 per group, names that start with the query first; only what has loaded is searched. The arrows and Enter pick one; Esc clears. It is an ARIA combobox: focus stays in the field.
+- **Sidebar counts:** *Home* shows the number of things needing attention, *Stacks* the environment's stacks, *Containers* its crashed and unhealthy ones. The sidebar asks nothing of the agents itself (`fetchAgents: false`): containers come from the cache the open page filled.
 
 ## Navigation, appearance, PWA
 

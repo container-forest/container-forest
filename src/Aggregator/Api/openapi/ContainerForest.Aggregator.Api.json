@@ -10056,6 +10056,70 @@
         }
       }
     },
+    "/api/deployments/overview": {
+      "get": {
+        "tags": [
+          "Stacks"
+        ],
+        "operationId": "GetDeploymentOverview",
+        "parameters": [
+          {
+            "name": "recent",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeploymentOverviewResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/stacks/{id}/deployments/{number}": {
       "get": {
         "tags": [
@@ -14728,6 +14792,27 @@
           }
         }
       },
+      "DeploymentOverviewResponse": {
+        "required": [
+          "recent",
+          "latest"
+        ],
+        "type": "object",
+        "properties": {
+          "recent": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlacedDeploymentResponse"
+            }
+          },
+          "latest": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlacedDeploymentResponse"
+            }
+          }
+        }
+      },
       "DeploymentResponse": {
         "required": [
           "id",
@@ -16612,6 +16697,80 @@
         "properties": {
           "tag": {
             "type": "string"
+          }
+        }
+      },
+      "PlacedDeploymentResponse": {
+        "required": [
+          "id",
+          "number",
+          "stackId",
+          "stackName",
+          "environmentId",
+          "status",
+          "trigger",
+          "commit",
+          "queuedAt",
+          "finishedAt",
+          "error",
+          "unchanged"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "number": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "stackId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "stackName": {
+            "type": "string"
+          },
+          "environmentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "$ref": "#/components/schemas/DeploymentStatus"
+          },
+          "trigger": {
+            "$ref": "#/components/schemas/DeploymentTrigger"
+          },
+          "commit": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "queuedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "finishedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "error": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "unchanged": {
+            "type": "boolean"
           }
         }
       },

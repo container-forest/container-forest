@@ -1766,6 +1766,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/deployments/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetDeploymentOverview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/stacks/{id}/deployments/{number}": {
         parameters: {
             query?: never;
@@ -2696,6 +2712,10 @@ export interface components {
             status: components["schemas"]["DeploymentStatus"];
             commit: null | string;
         };
+        DeploymentOverviewResponse: {
+            recent: components["schemas"]["PlacedDeploymentResponse"][];
+            latest: components["schemas"]["PlacedDeploymentResponse"][];
+        };
         DeploymentResponse: {
             /** Format: uuid */
             id: string;
@@ -3141,6 +3161,26 @@ export interface components {
         };
         PinImageRequest: {
             tag: string;
+        };
+        PlacedDeploymentResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: int32 */
+            number: number | string;
+            /** Format: uuid */
+            stackId: string;
+            stackName: string;
+            /** Format: uuid */
+            environmentId: string;
+            status: components["schemas"]["DeploymentStatus"];
+            trigger: components["schemas"]["DeploymentTrigger"];
+            commit: null | string;
+            /** Format: date-time */
+            queuedAt: string;
+            /** Format: date-time */
+            finishedAt: null | string;
+            error: null | string;
+            unchanged: boolean;
         };
         PolicyUnrestrictedRequest: {
             enabled: boolean;
@@ -11806,6 +11846,55 @@ export interface operations {
             };
             /** @description Service Unavailable */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetDeploymentOverview: {
+        parameters: {
+            query?: {
+                recent?: number | string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeploymentOverviewResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

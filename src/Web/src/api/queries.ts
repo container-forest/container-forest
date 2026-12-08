@@ -292,6 +292,15 @@ export const unmanagedStacksQuery = (environmentId: string) =>
       unwrap(await api.GET("/api/environments/{id}/unmanaged-stacks", { params: { path: { id: environmentId } }, signal })),
   });
 
+/**
+ * Deployments across every stack the user sees, for the home page: the newest ones and the latest of each stack.
+ * Deployment events make it stale.
+ */
+export const deploymentOverviewQuery = queryOptions({
+  queryKey: ["deployments", "overview"],
+  queryFn: async ({ signal }) => unwrap(await api.GET("/api/deployments/overview", { params: { query: { recent: 8 } }, signal })),
+});
+
 /** One stack with what the user may do with it. */
 export const stackQuery = (id: string) =>
   queryOptions({

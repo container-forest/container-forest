@@ -247,6 +247,26 @@ internal sealed class InMemoryDeployments : InMemoryRepository<Deployment, Deplo
             .Select(d => new DeploymentSummary(
                 d.Id, d.Status, d.Trigger, d.PullPolicy, d.Commit, d.QueuedAt, d.StartedAt, d.FinishedAt, d.Error))
             .ToList());
+
+    public Task<IReadOnlyList<StackDeploymentSummary>> ListRecentAsync(
+        IReadOnlyCollection<StackId> stackIds, int limit, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<StackDeploymentSummary>>(Items
+            .Where(d => stackIds.Contains(d.StackId))
+            .OrderByDescending(d => d.QueuedAt)
+            .Take(limit)
+            .Select(Summary)
+            .ToList());
+
+    public Task<IReadOnlyList<StackDeploymentSummary>> ListLatestAsync(
+        IReadOnlyCollection<StackId> stackIds, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<StackDeploymentSummary>>(Items
+            .Where(d => stackIds.Contains(d.StackId))
+            .GroupBy(d => d.StackId)
+            .Select(g => Summary(g.MaxBy(d => d.Number)!))
+            .ToList());
+
+    private static StackDeploymentSummary Summary(Deployment d) => new(d.StackId, new DeploymentSummary(
+        d.Id, d.Status, d.Trigger, d.PullPolicy, d.Commit, d.QueuedAt, d.StartedAt, d.FinishedAt, d.Error, Number: d.Number));
 }
 
 internal sealed class FakeDeploymentQueue : IDeploymentQueue

@@ -12,3 +12,23 @@ export function formatDate(value: string, language: string | undefined): string 
 export function formatTimestamp(value: string, language: string | undefined): string {
   return new Intl.DateTimeFormat(language, { dateStyle: "medium", timeStyle: "medium" }).format(new Date(value));
 }
+
+/** How long ago, in the panel's language: "5 minutes ago", "yesterday"; over a week ago, the date. */
+export function formatAgo(value: string, now: Date, language: string | undefined): string {
+  const seconds = Math.round((new Date(value).getTime() - now.getTime()) / 1000);
+  const format = new Intl.RelativeTimeFormat(language, { numeric: "auto" });
+  const abs = Math.abs(seconds);
+  if (abs < 60) {
+    return format.format(0, "second");
+  }
+  if (abs < 3600) {
+    return format.format(Math.round(seconds / 60), "minute");
+  }
+  if (abs < 86_400) {
+    return format.format(Math.round(seconds / 3600), "hour");
+  }
+  if (abs < 7 * 86_400) {
+    return format.format(Math.round(seconds / 86_400), "day");
+  }
+  return formatDate(value, language);
+}

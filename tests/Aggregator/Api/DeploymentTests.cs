@@ -204,6 +204,39 @@ public class DeploymentTests
     }
 
     [Fact]
+    public async Task Overview_lists_recent_deployments_and_the_latest_of_each_stack()
+    {
+        await using var app = new AggregatorApp();
+        await using var agent = await app.EnrollAndConnectAsync();
+        app.Git.Snapshot = Snapshot(("compose.yaml", "services:\n  web:\n    image: nginx:1.27\n"));
+        var stack = await CreateStackAsync(app, agent, "compose.yaml");
+
+        var first = await QueueAsync(app, stack.Id);
+        var command = await agent.ReceiveAsync();
+        await agent.SendAsync(new AgentMessage { Result = new CommandResult { RequestId = command.RequestId } });
+        await WaitUntilFinishedAsync(app, first.Id);
+        var second = await QueueAsync(app, stack.Id);
+        command = await agent.ReceiveAsync();
+        await agent.SendAsync(new AgentMessage
+        {
+            Result = new CommandResult
+            {
+                RequestId = command.RequestId,
+                Error = new CommandError { Code = ErrorCode.CommandFailed, Message = "port is already allocated" },
+            },
+        });
+        await WaitUntilFinishedAsync(app, second.Id);
+
+        var overview = await app.CreateClient().GetFromJsonAsync<OverviewView>("/api/deployments/overview?recent=5", AggregatorApp.Json, Ct);
+
+        Assert.Equal([2, 1], overview!.Recent.Select(d => d.Number));
+        var latest = Assert.Single(overview.Latest);
+        Assert.Equal((stack.Id, "web", 2, "Failed"), (latest.StackId, latest.StackName, latest.Number, latest.Status));
+        Assert.Equal(agent.EnvironmentId, latest.EnvironmentId);
+        Assert.Equal("port is already allocated", latest.Error);
+    }
+
+    [Fact]
     public async Task Second_deployment_of_a_running_stack_is_a_conflict()
     {
         await using var app = new AggregatorApp();
@@ -421,6 +454,10 @@ public class DeploymentTests
     }
 
     private sealed record IdView(Guid Id);
+
+    private sealed record OverviewView(PlacedView[] Recent, PlacedView[] Latest);
+
+    private sealed record PlacedView(Guid StackId, string StackName, Guid EnvironmentId, int Number, string Status, string? Error);
 
     private sealed record StackView(Guid Id, string Name, string? DeployedCommit, string? HeldCommit = null, DateTimeOffset? HeldSince = null);
 

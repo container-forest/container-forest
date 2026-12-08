@@ -205,6 +205,26 @@ internal sealed class DeploymentRepository(AggregatorDbContext db)
                 d.Id, d.Status, d.Trigger, d.PullPolicy, d.Commit, d.QueuedAt, d.StartedAt, d.FinishedAt, d.Error, d.Endorsement, d.SignerName,
                 d.Unchanged, d.Number))
             .ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<StackDeploymentSummary>> ListRecentAsync(
+        IReadOnlyCollection<StackId> stackIds, int limit, CancellationToken cancellationToken) =>
+        await Set.Where(d => stackIds.Contains(d.StackId))
+            .OrderByDescending(d => d.QueuedAt)
+            .Take(limit)
+            .Select(d => new StackDeploymentSummary(d.StackId, new DeploymentSummary(
+                d.Id, d.Status, d.Trigger, d.PullPolicy, d.Commit, d.QueuedAt, d.StartedAt, d.FinishedAt, d.Error, d.Endorsement, d.SignerName,
+                d.Unchanged, d.Number)))
+            .ToListAsync(cancellationToken);
+
+    // Numbers grow within a stack (the unique index on StackId, Number), so the latest is the one with the highest.
+    public async Task<IReadOnlyList<StackDeploymentSummary>> ListLatestAsync(
+        IReadOnlyCollection<StackId> stackIds, CancellationToken cancellationToken) =>
+        await Set.Where(d => stackIds.Contains(d.StackId)
+                && d.Number == Set.Where(o => o.StackId == d.StackId).Max(o => o.Number))
+            .Select(d => new StackDeploymentSummary(d.StackId, new DeploymentSummary(
+                d.Id, d.Status, d.Trigger, d.PullPolicy, d.Commit, d.QueuedAt, d.StartedAt, d.FinishedAt, d.Error, d.Endorsement, d.SignerName,
+                d.Unchanged, d.Number)))
+            .ToListAsync(cancellationToken);
 }
 
 internal sealed class NotificationChannelRepository(AggregatorDbContext db)

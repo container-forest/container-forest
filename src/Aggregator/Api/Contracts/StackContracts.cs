@@ -219,6 +219,26 @@ public sealed record DeploymentResponse(
     bool Unchanged = false,
     int Number = 0);
 
+/// <summary>A deployment with its stack and environment, for lists across stacks.</summary>
+public sealed record PlacedDeploymentResponse(
+    Guid Id,
+    int Number,
+    Guid StackId,
+    string StackName,
+    Guid EnvironmentId,
+    DeploymentStatus Status,
+    DeploymentTrigger Trigger,
+    string? Commit,
+    DateTimeOffset QueuedAt,
+    DateTimeOffset? FinishedAt,
+    string? Error,
+    bool Unchanged);
+
+/// <param name="Recent">The newest deployments across the stacks the user sees, newest first.</param>
+/// <param name="Latest">The latest deployment of each such stack, newest first.</param>
+public sealed record DeploymentOverviewResponse(
+    IReadOnlyList<PlacedDeploymentResponse> Recent, IReadOnlyList<PlacedDeploymentResponse> Latest);
+
 public sealed record DeploymentDetailsResponse(
     Guid Id,
     Guid StackId,

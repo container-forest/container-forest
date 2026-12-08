@@ -204,6 +204,14 @@ internal static class StackEndpoints
                     .ToList())
             .WithName("ListDeployments");
 
+        api.MapGet("/deployments/overview", async (int? recent, DeploymentService service, CancellationToken ct) =>
+            {
+                var overview = await service.OverviewAsync(recent ?? 10, ct);
+                return new DeploymentOverviewResponse(
+                    overview.Recent.Select(ToPlaced).ToList(), overview.Latest.Select(ToPlaced).ToList());
+            })
+            .WithName("GetDeploymentOverview");
+
         api.MapGet(
                 "/stacks/{id:guid}/deployments/{number:int}",
                 async (Guid id, int number, DeploymentService service, CancellationToken ct) =>
@@ -309,6 +317,20 @@ internal static class StackEndpoints
         s.HeldCommit?.Value,
         s.HeldSince,
         s.RepositoryUrl);
+
+    private static PlacedDeploymentResponse ToPlaced(PlacedDeployment p) => new(
+        p.Deployment.Id.Value,
+        p.Deployment.Number,
+        p.StackId.Value,
+        p.StackName.Value,
+        p.EnvironmentId.Value,
+        p.Deployment.Status,
+        p.Deployment.Trigger,
+        p.Deployment.Commit?.Value,
+        p.Deployment.QueuedAt,
+        p.Deployment.FinishedAt,
+        p.Deployment.Error,
+        p.Deployment.Unchanged);
 
     private static DeploymentDetailsResponse ToDetails(Deployment d) => new(
         d.Id.Value,

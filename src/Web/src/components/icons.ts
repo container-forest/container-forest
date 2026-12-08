@@ -23,6 +23,7 @@ export { default as CopyIcon } from "~icons/material-symbols/content-copy-rounde
 export { default as DarkModeIcon } from "~icons/material-symbols/dark-mode-rounded";
 export { default as DownloadIcon } from "~icons/material-symbols/download-rounded";
 export { default as FileSearchIcon } from "~icons/material-symbols/manage-search-rounded";
+export { default as HomeIcon } from "~icons/material-symbols/home-rounded";
 export { default as FilterXIcon } from "~icons/material-symbols/filter-alt-off-rounded";
 export { default as FolderGitIcon } from "~icons/material-symbols/folder-code-rounded";
 export { default as InstallDesktopIcon } from "~icons/material-symbols/install-desktop-rounded";

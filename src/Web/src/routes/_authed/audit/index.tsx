@@ -1,8 +1,9 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { type ErrorComponentProps, Link, createFileRoute } from "@tanstack/react-router";
+import { type ErrorComponentProps, createFileRoute } from "@tanstack/react-router";
 import { type FormEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { auditQuery, environmentsQuery, usersQuery } from "@/api/queries";
+import { AuditTarget } from "@/components/audit/audit-target";
 import { ErrorText } from "@/components/form-messages";
 import { ChevronLeftIcon, ChevronRightIcon, FilterXIcon, Loader2Icon, RefreshCwIcon, SearchIcon } from "@/components/icons";
 import { useRememberListSearch } from "@/components/navigation/use-remember-list-search";
@@ -25,10 +26,8 @@ import {
   isKnownChannel,
   outcomeVariant,
   pageRange,
-  targetLink,
 } from "@/features/audit/model";
 import { describeError } from "@/features/stacks/model";
-import { slugOf } from "@/features/navigation/paths";
 import { formatTimestamp } from "@/lib/format";
 
 /** Radix Select cannot hold an empty value; "all" stands for "no filter", which the URL leaves out. */
@@ -322,25 +321,6 @@ function AuditTable({ entries, onActor }: { entries: readonly AuditEntry[]; onAc
         ))}
       </TableBody>
     </Table>
-  );
-}
-
-/** The target's name, linked to its page when it has one. */
-function AuditTarget({ entry }: { entry: AuditEntry }) {
-  const { data: environments } = useQuery(environmentsQuery);
-  const link = targetLink(entry, (id) => slugOf(environments, id));
-  const name = entry.targetName ?? entry.targetId;
-  if (!name) {
-    return null;
-  }
-
-  const kind = entry.targetKind === "File" ? "font-mono break-all" : "break-words";
-  return link ? (
-    <Link {...link} className={`${kind} font-medium hover:underline`}>
-      {name}
-    </Link>
-  ) : (
-    <span className={kind}>{name}</span>
   );
 }
 

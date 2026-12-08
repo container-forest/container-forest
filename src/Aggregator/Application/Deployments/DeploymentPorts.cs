@@ -122,7 +122,18 @@ public interface IDeploymentRepository : IRepository<Deployment, DeploymentId>
 
     /// <summary>Newest first, without logs.</summary>
     Task<IReadOnlyList<DeploymentSummary>> ListByStackAsync(StackId stackId, int limit, CancellationToken cancellationToken);
+
+    /// <summary>The newest deployments of these stacks together, newest first, without logs.</summary>
+    Task<IReadOnlyList<StackDeploymentSummary>> ListRecentAsync(
+        IReadOnlyCollection<StackId> stackIds, int limit, CancellationToken cancellationToken);
+
+    /// <summary>The latest deployment (highest <see cref="Deployment.Number"/>) of each of these stacks that has one.</summary>
+    Task<IReadOnlyList<StackDeploymentSummary>> ListLatestAsync(
+        IReadOnlyCollection<StackId> stackIds, CancellationToken cancellationToken);
 }
+
+/// <summary>A deployment with the stack it belongs to.</summary>
+public sealed record StackDeploymentSummary(StackId StackId, DeploymentSummary Deployment);
 
 public sealed record DeploymentSummary(
     DeploymentId Id,

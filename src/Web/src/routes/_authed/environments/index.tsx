@@ -1,12 +1,15 @@
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { Link, createFileRoute } from "@tanstack/react-router";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { aggregatorInfoQuery, currentMetricsQuery, environmentsQuery } from "@/api/queries";
 import { CreateEnvironmentDialog, EditEnvironmentDialog } from "@/components/environments/environment-dialogs";
 import { ErrorText } from "@/components/form-messages";
 import { HealthDot, StackSquares, SummaryText } from "@/components/home/home-cards";
 import { useHomeData } from "@/components/home/use-home-data";
-import { LockIcon, Loader2Icon, SearchIcon } from "@/components/icons";
+import { LockIcon, Loader2Icon, MoreHorizontalIcon, PencilIcon, SearchIcon, ServerIcon, UsersIcon } from "@/components/icons";
+import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { FilterChips } from "@/components/layout/filter-chips";
 import { Meter } from "@/components/layout/meter";
 import { useRememberListSearch } from "@/components/navigation/use-remember-list-search";
@@ -85,10 +88,10 @@ function EnvironmentsScreen() {
 
   return (
     <div className="grid grid-cols-1 gap-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
+      <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="font-heading text-2xl font-semibold">{t("environments.title")}</h1>
-          <p className="text-muted-foreground mt-1 flex flex-wrap gap-x-3 gap-y-1 text-sm">
+          <h1 className="font-heading text-[26px] font-bold tracking-tight">{t("environments.title")}</h1>
+          <p className="text-muted-foreground mt-1 flex flex-wrap gap-x-3.5 gap-y-1 text-[13px]">
             <span>{t("environments.summary.online", { online, total: all.length })}</span>
             <span>{t("home.counts.stacks", { count: stackCount })}</span>
             {info ? (
@@ -146,7 +149,7 @@ function EnvironmentsScreen() {
         <p className="text-muted-foreground">{me.isAdmin ? t("environments.emptyAdmin") : t("environments.empty")}</p>
       ) : (
         <>
-          <div className="bg-card overflow-x-auto rounded-xl border">
+          <div className="bg-card overflow-x-auto rounded-[14px] border px-2 py-1">
             <Table>
               <TableHeader>
                 <TableRow>
@@ -175,17 +178,11 @@ function EnvironmentsScreen() {
               </TableBody>
             </Table>
           </div>
-          <p className="text-muted-foreground text-sm">
-            {shown.length === 0 ? t("environments.noMatches") : t("environments.count", { shown: shown.length, total: all.length })}
-            {environments.dataUpdatedAt > 0 && (
-              <>
-                {" · "}
-                {t("environments.updatedAt", {
-                  time: new Intl.DateTimeFormat(i18n.resolvedLanguage, { timeStyle: "medium" }).format(environments.dataUpdatedAt),
-                })}
-              </>
-            )}
-          </p>
+          {shown.length < all.length && (
+            <p className="text-muted-foreground text-sm">
+              {shown.length === 0 ? t("environments.noMatches") : t("environments.count", { shown: shown.length, total: all.length })}
+            </p>
+          )}
         </>
       )}
     </div>
@@ -194,13 +191,49 @@ function EnvironmentsScreen() {
 
 const percent = (ratio: number) => `${Math.round(ratio * 100)}%`;
 
+/** Editing, the agent and access, in a ⋯ menu of the row. */
+function EnvironmentMenu({ environment }: { environment: Environment }) {
+  const { t } = useTranslation();
+  const [editing, setEditing] = useState(false);
+  return (
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button variant="outline" size="icon-sm" aria-label={`${t("environments.columns.actions")}: ${environment.name}`}>
+            <MoreHorizontalIcon />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuItem onSelect={() => setEditing(true)}>
+            <PencilIcon />
+            {t("environments.edit.title")}
+          </DropdownMenuItem>
+          <DropdownMenuItem asChild>
+            <Link to="/env/$env/access" params={{ env: environment.slug }}>
+              <UsersIcon />
+              {t("environment.tabs.access")}
+            </Link>
+          </DropdownMenuItem>
+          <DropdownMenuItem asChild>
+            <Link to="/env/$env/agent" params={{ env: environment.slug }}>
+              <ServerIcon />
+              {t("environment.tabs.agent")}
+            </Link>
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <EditEnvironmentDialog environment={environment} open={editing} onOpenChange={setEditing} />
+    </>
+  );
+}
+
 function UsageCell({ ratio, warnAt, className }: { ratio: number | null | undefined; warnAt?: number; className?: string }) {
   return (
     <TableCell className={className}>
       {ratio === null || ratio === undefined ? (
         <span className="text-muted-foreground">—</span>
       ) : (
-        <Meter text={percent(ratio)} ratio={ratio} warnAt={warnAt} />
+        <Meter text={percent(ratio)} ratio={ratio} warnAt={warnAt} className="w-28 [&>span:first-child]:text-[13px] [&>span:first-child]:font-bold" />
       )}
     </TableCell>
   );
@@ -234,7 +267,7 @@ function EnvironmentRow({
       <TableCell className="whitespace-normal">
         <span className="flex items-center gap-2">
           <HealthDot health={status === "online" ? "ok" : status === "offline" ? "bad" : "idle"} />
-          <Link {...environmentLink(environment.slug)} className={cn("font-medium", rowLinkClass)}>
+          <Link {...environmentLink(environment.slug)} className={cn("font-semibold", rowLinkClass)}>
             {environment.name}
           </Link>
           {environment.isPrivate && (
@@ -244,7 +277,7 @@ function EnvironmentRow({
             </span>
           )}
         </span>
-        <span className="text-muted-foreground block pl-4 font-mono text-xs break-all">{environment.agentHostname ?? "—"}</span>
+        <span className="text-muted-foreground block pl-4 text-xs break-all">{environment.agentHostname ?? "—"}</span>
       </TableCell>
       <UsageCell ratio={usage?.cpu} className="hidden md:table-cell" />
       <UsageCell ratio={usage?.memory} className="hidden md:table-cell" />
@@ -256,7 +289,7 @@ function EnvironmentRow({
         </div>
       </TableCell>
       <TableCell className="whitespace-normal">
-        <span className="flex flex-wrap items-center gap-1.5 text-sm">
+        <span className={cn("flex flex-wrap items-center gap-1.5 text-sm font-bold", behind && "text-warn")}>
           {environment.agentVersion ?? "—"}
           {behind && <Badge variant="outline" className="border-warn/50 text-warn">{t("environments.behind")}</Badge>}
         </span>
@@ -276,7 +309,7 @@ function EnvironmentRow({
       </TableCell>
       {isAdmin && (
         <TableCell className={cn("text-right", rowActionsClass)}>
-          <EditEnvironmentDialog environment={environment} />
+          <EnvironmentMenu environment={environment} />
         </TableCell>
       )}
     </TableRow>

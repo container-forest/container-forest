@@ -128,9 +128,24 @@ export function CreateEnvironmentDialog() {
 }
 
 /** Renaming and privacy of one environment; administrators only. */
-export function EditEnvironmentDialog({ environment, labelled = false }: { environment: Environment; /** A button with a label (the page header), not an icon (a row). */ labelled?: boolean }) {
+export function EditEnvironmentDialog({
+  environment,
+  labelled = false,
+  open: controlledOpen,
+  onOpenChange: setControlledOpen,
+}: {
+  environment: Environment;
+  /** A button with a label (the page header), not an icon (a row). */
+  labelled?: boolean;
+  /** Controlled from outside (a menu item): then the dialog has no button of its own. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+}) {
   const { t } = useTranslation();
-  const [open, setOpen] = useState(false);
+  const [ownOpen, setOwnOpen] = useState(false);
+  const controlled = controlledOpen !== undefined;
+  const open = controlled ? controlledOpen : ownOpen;
+  const setOpen = (next: boolean) => (controlled ? setControlledOpen?.(next) : setOwnOpen(next));
   const update = useUpdateEnvironmentMutation(environment.id);
   const navigate = useNavigate();
   const location = useLocation();
@@ -165,6 +180,7 @@ export function EditEnvironmentDialog({ environment, labelled = false }: { envir
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
+      {!controlled && (
       <DialogTrigger asChild>
         {labelled ? (
           <Button variant="outline">
@@ -177,6 +193,7 @@ export function EditEnvironmentDialog({ environment, labelled = false }: { envir
           </Button>
         )}
       </DialogTrigger>
+      )}
       <DialogContent>
         <form className="grid gap-4" noValidate onSubmit={onSubmit}>
           <DialogHeader>

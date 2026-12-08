@@ -4,19 +4,21 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
 import { hasStatus } from "@/api/client";
-import { deploymentIdByNumberQuery, deploymentQuery, stackQuery } from "@/api/queries";
+import { deploymentIdByNumberQuery, deploymentQuery, environmentsQuery, stackQuery } from "@/api/queries";
 import { useApproveCommitMutation, useRollbackStackMutation } from "@/api/stacks";
 import { ConfirmAction } from "@/components/confirm-action";
 import { ErrorText } from "@/components/form-messages";
 import { Loader2Icon, PlayIcon, UndoIcon } from "@/components/icons";
 import { PageHeader } from "@/components/layout/page-header";
-import { BackLink, useBack } from "@/components/navigation/back-link";
+import { useOriginBack } from "@/components/navigation/back-link";
+import { Breadcrumbs } from "@/components/layout/breadcrumbs";
+import { StatePill } from "@/components/layout/state-pill";
+import { Switch } from "@/components/ui/switch";
 import { DeploymentStatusBadge } from "@/components/stacks/deployment-status-badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { fromSearchSchema } from "@/features/navigation/back";
-import { deploymentLink, stackDeploymentsLink } from "@/features/navigation/paths";
+import { deploymentLink, environmentLink, stackDeploymentsLink, stackLink } from "@/features/navigation/paths";
 import { useEnvironmentSlug } from "@/components/navigation/use-environment-slug";
 import {
   DEPLOYMENT_POLL_MS,
@@ -31,7 +33,7 @@ import {
   shortCommit,
   splitDuration,
 } from "@/features/stacks/model";
-import { formatDateTime } from "@/lib/format";
+import { formatDateTime, formatShortDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { useLiveStatus } from "@/components/live/hub-provider";
 import { pollingInterval } from "@/features/live/model";
@@ -67,10 +69,8 @@ function DeploymentScreen() {
   });
   const stack = useQuery(stackQuery(deployment.stackId));
   const { from } = Route.useSearch();
-  const back = useBack(from, { env, stack: stackName }, {
-    link: stackDeploymentsLink(env, stackName),
-    label: t("deployment.back", { name: stackName }),
-  });
+  const back = useOriginBack(from, { env, stack: stackName });
+  const environment = useQuery(environmentsQuery).data?.find((e) => e.slug === env);
   const language = i18n.resolvedLanguage;
   const seconds = durationSeconds(deployment, new Date());
 
@@ -84,7 +84,17 @@ function DeploymentScreen() {
   return (
     <div className="grid grid-cols-1 gap-6">
       <PageHeader
-        back={<BackLink {...back} />}
+        back={
+          <Breadcrumbs
+            back={back}
+            items={[
+              { label: environment?.name ?? env, link: environmentLink(env) },
+              { label: stackName, link: stackLink(env, stackName) },
+              { label: t("stack.tabs.deployments"), link: stackDeploymentsLink(env, stackName) },
+              { label: formatShortDateTime(deployment.queuedAt, language) },
+            ]}
+          />
+        }
         title={deployment.commitSubject ?? t("deployment.title", { date: formatDateTime(deployment.queuedAt, language) })}
         badges={<DeploymentStatusBadge status={deployment.status} />}
         meta={
@@ -92,10 +102,11 @@ function DeploymentScreen() {
             <span className="font-mono" title={deployment.commit ?? undefined}>
               {shortCommit(deployment.commit) ?? "—"}
             </span>
+            {stack.data && <span>{stack.data.branch}</span>}
+            <span>
+              {[t(`stack.header.by.${deployment.trigger}`), seconds !== null && t("deployments.duration", splitDuration(seconds))].filter(Boolean).join(" · ")}
+            </span>
             <span>#{deployment.number}</span>
-            {deployment.commitSubject && <span>{formatDateTime(deployment.queuedAt, language)}</span>}
-            <span>{t(`deployments.trigger.${deployment.trigger}`)}</span>
-            {seconds !== null && <span>{t("deployments.duration", splitDuration(seconds))}</span>}
           </>
         }
         actions={actions}
@@ -107,10 +118,10 @@ function DeploymentScreen() {
         </p>
       )}
 
-      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[18rem_minmax(0,1fr)]">
-        <Card size="sm">
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[17.5rem_minmax(0,1fr)]">
+        <Card>
           <CardContent>
-            <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2.5 text-sm">
+            <dl className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-6 gap-y-2.5 text-[13px] [&>dd]:font-semibold">
               <dt className="text-muted-foreground">{t("deployment.facts.trigger")}</dt>
               <dd>
                 {t(`deployments.trigger.${deployment.trigger}`)}
@@ -122,11 +133,11 @@ function DeploymentScreen() {
                 {shortCommit(deployment.commit) ?? "—"}
               </dd>
               <dt className="text-muted-foreground">{t("deployment.queuedAt")}</dt>
-              <dd>{formatDateTime(deployment.queuedAt, language)}</dd>
+              <dd title={formatDateTime(deployment.queuedAt, language)}>{formatShortDateTime(deployment.queuedAt, language)}</dd>
               <dt className="text-muted-foreground">{t("deployment.startedAt")}</dt>
-              <dd>{deployment.startedAt ? formatDateTime(deployment.startedAt, language) : "—"}</dd>
+              <dd>{deployment.startedAt ? formatShortDateTime(deployment.startedAt, language) : "—"}</dd>
               <dt className="text-muted-foreground">{t("deployment.finishedAt")}</dt>
-              <dd>{deployment.finishedAt ? formatDateTime(deployment.finishedAt, language) : "—"}</dd>
+              <dd>{deployment.finishedAt ? formatShortDateTime(deployment.finishedAt, language) : "—"}</dd>
               <dt className="text-muted-foreground">{t("deployments.columns.duration")}</dt>
               <dd>{seconds === null ? "—" : t("deployments.duration", splitDuration(seconds))}</dd>
               {deployment.endorsement.status !== "NotChecked" && <EndorsementRows deployment={deployment} />}
@@ -158,7 +169,17 @@ function EndorsementRows({ deployment }: { deployment: DeploymentDetails }) {
   return (
     <>
       <dt className="text-muted-foreground">{t("deployment.endorsement.label")}</dt>
-      <dd>{t(`deployment.endorsement.status.${status}`, { name: signedBy ?? "—" })}</dd>
+      <dd>
+        <StatePill tone={status === "Rejected" ? "bad" : status === "ApprovedUnsigned" ? "warn" : status === "AlreadyDeployed" ? "idle" : "ok"}>
+          {t(`deployments.endorsementShort.${status}`)}
+        </StatePill>
+      </dd>
+      {signedBy && (
+        <>
+          <dt className="text-muted-foreground">{t("deployment.endorsement.signer")}</dt>
+          <dd>{signedBy}</dd>
+        </>
+      )}
       {keyFingerprint && (
         <>
           <dt className="text-muted-foreground">{t("deployment.endorsement.key")}</dt>
@@ -280,7 +301,7 @@ function ApproveCommit({ deployment, stack }: { deployment: DeploymentDetails; s
 
 const levelClasses: Record<DeploymentLogLine["level"], string> = {
   Info: "",
-  Warning: "text-amber-600 dark:text-amber-400",
+  Warning: "text-warn",
   Error: "text-destructive",
 };
 
@@ -301,26 +322,30 @@ function LogCard({ deployment }: { deployment: DeploymentDetails }) {
 
   return (
     <Card>
-      <CardHeader className="flex flex-wrap items-center justify-between gap-3">
+      <CardHeader className="flex flex-wrap items-center justify-between gap-3 border-b pb-3">
         <CardTitle>{t("deployment.log.title")}</CardTitle>
         <div className="flex flex-wrap gap-4">
           <div className="flex items-center gap-2">
-            <Checkbox id="log-problems" checked={problemsOnly} onCheckedChange={(checked) => setProblemsOnly(checked === true)} />
-            <Label htmlFor="log-problems">{t("deployment.log.problemsOnly")}</Label>
+            <Switch id="log-problems" size="sm" checked={problemsOnly} onCheckedChange={setProblemsOnly} />
+            <Label htmlFor="log-problems" className="text-muted-foreground text-[13px] font-medium">
+              {t("deployment.log.problemsOnly")}
+            </Label>
           </div>
           {!isFinished(deployment.status) && (
             <div className="flex items-center gap-2">
-              <Checkbox id="log-follow" checked={follow} onCheckedChange={(checked) => setFollow(checked === true)} />
-              <Label htmlFor="log-follow">{t("deployment.log.follow")}</Label>
+              <Switch id="log-follow" size="sm" checked={follow} onCheckedChange={setFollow} />
+              <Label htmlFor="log-follow" className="text-muted-foreground text-[13px] font-medium">
+                {t("deployment.log.follow")}
+              </Label>
             </div>
           )}
         </div>
       </CardHeader>
-      <CardContent>
+      <CardContent className="px-0">
         {lines.length === 0 ? (
-          <p className="text-muted-foreground text-sm">{deployment.log.length === 0 ? t("deployment.log.empty") : t("deployment.log.noProblems")}</p>
+          <p className="text-muted-foreground px-4 text-sm">{deployment.log.length === 0 ? t("deployment.log.empty") : t("deployment.log.noProblems")}</p>
         ) : (
-          <div className="bg-muted max-h-[32rem] overflow-auto lg:max-h-[calc(100vh-16rem)] rounded-md p-3 font-mono text-xs" lang="en">
+          <div className="max-h-[32rem] overflow-auto px-4 py-1 font-mono text-xs leading-relaxed lg:max-h-[calc(100vh-16rem)]" lang="en">
             {lines.map((line, index) => (
               <div key={index} className={cn("grid grid-cols-[auto_1fr] gap-3", levelClasses[line.level])}>
                 <span className="text-muted-foreground">{timeFormat.format(new Date(line.at))}</span>

@@ -8,7 +8,7 @@ import { ConfirmAction } from "@/components/confirm-action";
 import { CopyButton } from "@/components/copy-button";
 import { ErrorText } from "@/components/form-messages";
 import { LayersIcon, Loader2Icon, PlusIcon, Trash2Icon } from "@/components/icons";
-import { Badge } from "@/components/ui/badge";
+import { StatePill } from "@/components/layout/state-pill";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -117,7 +117,7 @@ function EnvironmentKeys({ environment }: { environment: Environment }) {
         {keys.data.length === 0 ? (
           <p className="text-muted-foreground">{t("keys.empty")}</p>
         ) : (
-          <div className="bg-card overflow-x-auto rounded-xl border">
+          <div className="bg-card overflow-x-auto rounded-[14px] border px-2 py-1">
             <Table>
               <TableHeader>
                 <TableRow>
@@ -151,7 +151,7 @@ function EnvironmentKeys({ environment }: { environment: Environment }) {
                         </code>
                       </TableCell>
                       <TableCell>
-                        {currentOne ? <Badge>{t("keys.current")}</Badge> : <Badge variant="outline">{t("keys.previous")}</Badge>}
+                        {currentOne ? <StatePill tone="ok">{t("keys.current")}</StatePill> : <StatePill tone="idle">{t("keys.previous")}</StatePill>}
                       </TableCell>
                       <TableCell className="hidden text-sm sm:table-cell">
                         <UsedBy
@@ -166,10 +166,10 @@ function EnvironmentKeys({ environment }: { environment: Environment }) {
                       </TableCell>
                       <TableCell>
                         <div className="flex justify-end gap-1">
-                          <CopyButton text={key.recipient} label={t("keys.copy")} />
+                          <CopyButton text={key.recipient} label={t("keys.copy")} size="icon-sm" />
                           {environment.canAdminister && (
                             <ConfirmAction
-                              variant="ghost"
+                              variant="outline"
                               size="icon-sm"
                               title={t("keys.deleteTitle")}
                               description={t("keys.deleteDescription", { recipient: key.recipient })}
@@ -249,7 +249,7 @@ function UsedBy({
   return (
     <span
       className={cn(
-        usage.files === 0 ? "text-muted-foreground" : previous && "text-amber-700 dark:text-amber-300",
+        usage.files === 0 ? "text-muted-foreground" : previous && "text-warn",
       )}
       title={usage.partial && !loading ? t("keys.usagePartial") : undefined}
     >
@@ -313,7 +313,7 @@ function HowTo({ environment }: { environment: Environment }) {
   const command = ruleAddCommand(environment);
 
   return (
-    <aside aria-labelledby="keys-howto" className="bg-card grid min-w-0 gap-3 rounded-xl border p-4">
+    <aside aria-labelledby="keys-howto" className="bg-card grid min-w-0 gap-3 rounded-[14px] border p-4">
       <h2 id="keys-howto" className="font-heading font-semibold">{t("keys.howTo.title")}</h2>
       <p className="text-muted-foreground text-sm">{t("keys.howTo.description", { directory: environment.slug })}</p>
       <pre className="bg-muted rounded-md p-3 font-mono text-xs whitespace-pre-wrap break-words"><code>{command}</code></pre>

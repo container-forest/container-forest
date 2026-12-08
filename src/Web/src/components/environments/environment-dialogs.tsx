@@ -128,9 +128,24 @@ export function CreateEnvironmentDialog() {
 }
 
 /** Renaming and privacy of one environment; administrators only. */
-export function EditEnvironmentDialog({ environment }: { environment: Environment }) {
+export function EditEnvironmentDialog({
+  environment,
+  labelled = false,
+  open: controlledOpen,
+  onOpenChange: setControlledOpen,
+}: {
+  environment: Environment;
+  /** A button with a label (the page header), not an icon (a row). */
+  labelled?: boolean;
+  /** Controlled from outside (a menu item): then the dialog has no button of its own. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+}) {
   const { t } = useTranslation();
-  const [open, setOpen] = useState(false);
+  const [ownOpen, setOwnOpen] = useState(false);
+  const controlled = controlledOpen !== undefined;
+  const open = controlled ? controlledOpen : ownOpen;
+  const setOpen = (next: boolean) => (controlled ? setControlledOpen?.(next) : setOwnOpen(next));
   const update = useUpdateEnvironmentMutation(environment.id);
   const navigate = useNavigate();
   const location = useLocation();
@@ -165,11 +180,20 @@ export function EditEnvironmentDialog({ environment }: { environment: Environmen
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
+      {!controlled && (
       <DialogTrigger asChild>
-        <Button variant="ghost" size="icon" title={t("environments.edit.title")} aria-label={`${t("environments.edit.title")}: ${environment.name}`}>
-          <PencilIcon />
-        </Button>
+        {labelled ? (
+          <Button variant="outline">
+            <PencilIcon />
+            {t("environment.header.edit")}
+          </Button>
+        ) : (
+          <Button variant="ghost" size="icon" title={t("environments.edit.title")} aria-label={`${t("environments.edit.title")}: ${environment.name}`}>
+            <PencilIcon />
+          </Button>
+        )}
       </DialogTrigger>
+      )}
       <DialogContent>
         <form className="grid gap-4" noValidate onSubmit={onSubmit}>
           <DialogHeader>

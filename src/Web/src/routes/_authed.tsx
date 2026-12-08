@@ -1,8 +1,9 @@
-import { Link, Outlet, createFileRoute, redirect } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { Link, Outlet, createFileRoute, redirect, useParams } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { isUnauthorized } from "@/api/client";
-import { meQuery } from "@/api/queries";
+import { environmentsQuery, meQuery } from "@/api/queries";
 import { MenuIcon } from "@/components/icons";
 import { SidebarContent } from "@/components/layout/app-sidebar";
 import { HubProvider } from "@/components/live/hub-provider";
@@ -13,6 +14,7 @@ import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from 
 import { Brand } from "@/components/layout/brand";
 import { ConnectionError } from "@/components/layout/connection-error";
 import { sidebarRailState, useStoredState } from "@/features/navigation/sidebar";
+import { environmentLink } from "@/features/navigation/paths";
 import { cn } from "@/lib/utils";
 
 /**
@@ -33,8 +35,8 @@ export const Route = createFileRoute("/_authed")({
     }
 
     // An administrator who must set up two-factor first (ADR-0019): the aggregator refuses everything else anyway.
-    if (me.twoFactorSetupRequired && location.pathname !== "/me") {
-      throw redirect({ to: "/me" });
+    if (me.twoFactorSetupRequired && location.pathname !== "/me/security") {
+      throw redirect({ to: "/me/security" });
     }
 
     return { me };
@@ -91,7 +93,8 @@ function AuthedLayout() {
             <Link to="/" className="text-base">
               <Brand />
             </Link>
-            <span className="ml-auto pr-2">
+            <span className="ml-auto flex items-center gap-2 pr-2">
+              <EnvironmentChip />
               <LiveIndicator />
             </span>
           </header>
@@ -103,5 +106,21 @@ function AuthedLayout() {
         </div>
       </div>
     </HubProvider>
+  );
+}
+
+/** The phone bar's reminder of which environment the page is in, linked to its overview; nothing outside one. */
+function EnvironmentChip() {
+  const env = useParams({ strict: false }).env;
+  const environment = useQuery({ ...environmentsQuery, enabled: env !== undefined }).data?.find((e) => e.slug === env);
+  if (env === undefined) {
+    return null;
+  }
+
+  return (
+    <Link {...environmentLink(env)} className="hover:bg-muted inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold">
+      <span aria-hidden className={cn("size-1.5 rounded-full", environment?.isOnline ? "bg-ok" : "bg-muted-foreground")} />
+      {environment?.name ?? env}
+    </Link>
   );
 }

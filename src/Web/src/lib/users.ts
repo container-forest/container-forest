@@ -4,7 +4,8 @@ export const userStatuses = ["active", "locked", "deactivated"] as const;
 
 export type UserStatus = (typeof userStatuses)[number];
 
-export const userStatusFilters = ["all", ...userStatuses] as const;
+/** The chips of the users list: everyone, administrators, two-factor off, locked out, deactivated. */
+export const userStatusFilters = ["all", "admins", "noTwoFactor", "locked", "deactivated"] as const;
 
 export type UserStatusFilter = (typeof userStatusFilters)[number];
 
@@ -17,13 +18,25 @@ export function userStatus(user: User, now: Date): UserStatus {
   return user.lockedOutUntil !== null && new Date(user.lockedOutUntil) > now ? "locked" : "active";
 }
 
-/** Users whose name contains the query (any case) and whose status matches the filter. */
+export function matchesUserFilter(user: User, filter: UserStatusFilter, now: Date): boolean {
+  switch (filter) {
+    case "all":
+      return true;
+    case "admins":
+      return user.isAdmin;
+    case "noTwoFactor":
+      return user.isActive && !user.twoFactorEnabled;
+    case "locked":
+    case "deactivated":
+      return userStatus(user, now) === filter;
+  }
+}
+
+/** Users whose name contains the query (any case) and who match the filter. */
 export function filterUsers(users: readonly User[], query: string, status: UserStatusFilter, now: Date): User[] {
   const needle = query.trim().toLocaleLowerCase();
   return users.filter(
-    (user) =>
-      (needle === "" || user.userName.toLocaleLowerCase().includes(needle)) &&
-      (status === "all" || userStatus(user, now) === status),
+    (user) => (needle === "" || user.userName.toLocaleLowerCase().includes(needle)) && matchesUserFilter(user, status, now),
   );
 }
 

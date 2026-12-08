@@ -5,9 +5,17 @@ import { type CSSProperties, useEffect, useLayoutEffect, useRef, useState } from
 import { useTranslation } from "react-i18next";
 import { hasStatus } from "@/api/client";
 import { containerLogsQuery, environmentsQuery } from "@/api/queries";
-import { CopyIcon, DownloadIcon, FilterXIcon, Loader2Icon, RefreshCwIcon, SearchIcon } from "@/components/icons";
+import { CopyIcon, DownloadIcon, FilterXIcon, Loader2Icon, MoreHorizontalIcon, RefreshCwIcon, SearchIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
+import { Switch } from "@/components/ui/switch";
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -19,14 +27,12 @@ import {
   appendLines,
   type ContainerLogsSearch,
   type LogLine,
-  type StreamFilter,
   containerLogsSearchSchema,
   describeLogsError,
   filterLines,
   formatForCopy,
   logFileName,
   nextSince,
-  streamFilters,
   tailOptions,
   timeOf,
   viewOf,
@@ -189,17 +195,81 @@ function ContainerLog({
     fractionalSecondDigits: 3,
   });
 
+  // The log under the toolbar, in the same card.
+  const logBody = (
+    <>
+      {logs.isPending ? (
+        <p className="text-muted-foreground flex items-center gap-2 p-3 text-sm">
+          <Loader2Icon className="animate-spin" />
+          {t("containerLogs.loading")}
+        </p>
+      ) : logs.isError && lines.length === 0 ? (
+        <p role="alert" className="text-destructive p-3 text-sm">
+          {t("containerLogs.errors.loadFailed")} {errorText(logs.error)}
+        </p>
+      ) : lines.length === 0 ? (
+        <p className="text-muted-foreground p-3 text-sm">{t("containerLogs.empty")}</p>
+      ) : (
+        <>
+          <div
+            ref={scroller}
+            role="log"
+            aria-label={t("containerLogs.logLabel")}
+            tabIndex={0}
+            // Relative: the sr-only stderr labels are absolutely positioned and would otherwise stretch the page below the log.
+            className="bg-background/50 relative max-h-[65vh] overflow-auto py-2 font-mono text-xs"
+            onScroll={(event) => {
+              const element = event.currentTarget;
+              stickToEnd.current = element.scrollHeight - element.scrollTop - element.clientHeight < STICK_THRESHOLD_PX;
+            }}
+          >
+            {shown.length === 0 ? (
+              <p className="text-muted-foreground px-3 font-sans text-sm">{t("containerLogs.noMatches")}</p>
+            ) : (
+              shown.map((line, index) => (
+                // Lines have no id; the list only grows at the end, so the position is stable.
+                <LogRow key={index} line={line} wrap={view.wrap} color={view.color} time={view.time ? formatTime(line, timeFormat) : undefined} />
+              ))
+            )}
+          </div>
+          <p className="text-muted-foreground border-t px-3 py-2 text-xs">
+            {t("containerLogs.count", { shown: shown.length, total: lines.length })}
+            {logs.dataUpdatedAt > 0 && (
+              <>
+                {" · "}
+                {t("containerLogs.updatedAt", {
+                  time: new Intl.DateTimeFormat(i18n.resolvedLanguage, { timeStyle: "medium" }).format(logs.dataUpdatedAt),
+                })}
+              </>
+            )}
+          </p>
+        </>
+      )}
+    </>
+  );
+
   return (
-    <div className="grid gap-4">
-      <div className="flex flex-wrap items-end gap-3">
-        <div className="grid gap-1.5">
-          <Label htmlFor="log-tail">{t("containerLogs.tail")}</Label>
+    <div className="grid gap-3">
+      <div className="bg-card overflow-hidden rounded-[14px] border">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b px-3 py-2.5">
+          <div className="relative w-full sm:w-56">
+            <SearchIcon className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2" />
+            <Input
+              id="log-search"
+              type="search"
+              aria-label={t("containerLogs.search")}
+              placeholder={t("containerLogs.filterPlaceholder")}
+              className="h-8 pl-8"
+              value={view.q}
+              onChange={(event) => setSearch({ q: event.target.value === "" ? undefined : event.target.value })}
+            />
+          </div>
           <Select
             value={String(view.tail)}
             // Radix Select also reports its current value, or "" while it matches no item; neither is a choice.
             onValueChange={(value) => value !== "" && setSearch({ tail: Number(value) })}
           >
-            <SelectTrigger id="log-tail" className="min-w-28">
+            <SelectTrigger size="sm" aria-label={t("containerLogs.tail")} className="w-auto font-semibold">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -210,89 +280,50 @@ function ContainerLog({
               ))}
             </SelectContent>
           </Select>
-        </div>
-
-        <div className="grid gap-1.5">
-          <Label htmlFor="log-stream">{t("containerLogs.stream")}</Label>
-          <Select
-            value={view.stream}
-            onValueChange={(value) =>
-              value !== "" && setSearch({ stream: value === "all" ? undefined : (value as StreamFilter) })
-            }
-          >
-            <SelectTrigger id="log-stream" className="min-w-32">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {streamFilters.map((stream) => (
-                <SelectItem key={stream} value={stream}>
-                  {t(`containerLogs.streams.${stream}`)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-
-        <div className="grid min-w-56 flex-1 gap-1.5">
-          <Label htmlFor="log-search">{t("containerLogs.search")}</Label>
-          <div className="relative">
-            <SearchIcon className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2" />
-            <Input
-              id="log-search"
-              type="search"
-              className="pl-8"
-              value={view.q}
-              onChange={(event) => setSearch({ q: event.target.value === "" ? undefined : event.target.value })}
-            />
+          <Toggle
+            id="log-problems"
+            label={t("containerLogs.stderrOnly")}
+            checked={view.stream === "stderr"}
+            onChange={(checked) => setSearch({ stream: checked ? "stderr" : undefined })}
+          />
+          <Toggle id="log-auto" label={t("containerLogs.follow")} checked={view.auto} onChange={(checked) => setSearch({ auto: checked ? true : undefined })} />
+          <Toggle id="log-wrap" label={t("containerLogs.wrap")} checked={view.wrap} onChange={(checked) => setSearch({ wrap: checked ? undefined : false })} />
+          <div className="ml-auto flex items-center gap-1.5">
+            <Button variant="outline" size="sm" disabled={shown.length === 0} onClick={download}>
+              <DownloadIcon data-icon="inline-start" />
+              {t("containerLogs.download")}
+            </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" size="icon-sm" aria-label={t("containerLogs.more")}>
+                  {logs.isFetching ? <Loader2Icon className="animate-spin" /> : <MoreHorizontalIcon />}
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="min-w-52">
+                <DropdownMenuItem disabled={logs.isFetching} onSelect={() => void logs.refetch()}>
+                  <RefreshCwIcon />
+                  {t("containerLogs.refresh")}
+                </DropdownMenuItem>
+                <DropdownMenuItem disabled={shown.length === 0} onSelect={() => void copy()}>
+                  <CopyIcon />
+                  {t("containerLogs.copy")}
+                </DropdownMenuItem>
+                <DropdownMenuItem disabled={!filtered} onSelect={() => setSearch({ stream: undefined, q: undefined })}>
+                  <FilterXIcon />
+                  {t("containerLogs.reset")}
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuCheckboxItem checked={view.time} onCheckedChange={(checked) => setSearch({ time: checked ? undefined : false })}>
+                  {t("containerLogs.showTime")}
+                </DropdownMenuCheckboxItem>
+                <DropdownMenuCheckboxItem checked={view.color} onCheckedChange={(checked) => setSearch({ color: checked ? undefined : false })}>
+                  {t("containerLogs.showColors")}
+                </DropdownMenuCheckboxItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         </div>
-
-        <Button variant="ghost" disabled={!filtered} onClick={() => setSearch({ stream: undefined, q: undefined })}>
-          <FilterXIcon data-icon="inline-start" />
-          {t("containerLogs.reset")}
-        </Button>
-
-        <Button variant="outline" disabled={logs.isFetching} onClick={() => void logs.refetch()}>
-          {logs.isFetching ? <Loader2Icon data-icon="inline-start" className="animate-spin" /> : <RefreshCwIcon data-icon="inline-start" />}
-          {t("containerLogs.refresh")}
-        </Button>
-
-        <Button variant="outline" disabled={shown.length === 0} onClick={() => void copy()}>
-          <CopyIcon data-icon="inline-start" />
-          {t("containerLogs.copy")}
-        </Button>
-
-        <Button variant="outline" disabled={shown.length === 0} onClick={download}>
-          <DownloadIcon data-icon="inline-start" />
-          {t("containerLogs.download")}
-        </Button>
-      </div>
-
-      <div className="flex flex-wrap gap-x-6 gap-y-2">
-        <Option
-          id="log-auto"
-          label={t("containerLogs.live")}
-          checked={view.auto}
-          onChange={(checked) => setSearch({ auto: checked ? true : undefined })}
-        />
-        <Option
-          id="log-wrap"
-          label={t("containerLogs.wrap")}
-          checked={view.wrap}
-          onChange={(checked) => setSearch({ wrap: checked ? undefined : false })}
-        />
-        <Option
-          id="log-time"
-          label={t("containerLogs.showTime")}
-          checked={view.time}
-          onChange={(checked) => setSearch({ time: checked ? undefined : false })}
-        />
-        <Option
-          id="log-color"
-          label={t("containerLogs.showColors")}
-          checked={view.color}
-          onChange={(checked) => setSearch({ color: checked ? undefined : false })}
-        />
+        {logBody}
       </div>
 
       <div aria-live="polite">
@@ -318,53 +349,6 @@ function ContainerLog({
         )}
       </div>
 
-      {logs.isPending ? (
-        <p className="text-muted-foreground flex items-center gap-2">
-          <Loader2Icon className="animate-spin" />
-          {t("containerLogs.loading")}
-        </p>
-      ) : logs.isError && lines.length === 0 ? (
-        <p role="alert" className="text-destructive">
-          {t("containerLogs.errors.loadFailed")} {errorText(logs.error)}
-        </p>
-      ) : lines.length === 0 ? (
-        <p className="text-muted-foreground">{t("containerLogs.empty")}</p>
-      ) : (
-        <>
-          <div
-            ref={scroller}
-            role="log"
-            aria-label={t("containerLogs.logLabel")}
-            tabIndex={0}
-            // Relative: the sr-only stderr labels are absolutely positioned and would otherwise stretch the page below the log.
-            className="bg-muted/40 relative max-h-[65vh] overflow-auto rounded-lg border py-2 font-mono text-xs"
-            onScroll={(event) => {
-              const element = event.currentTarget;
-              stickToEnd.current = element.scrollHeight - element.scrollTop - element.clientHeight < STICK_THRESHOLD_PX;
-            }}
-          >
-            {shown.length === 0 ? (
-              <p className="text-muted-foreground px-3 font-sans text-sm">{t("containerLogs.noMatches")}</p>
-            ) : (
-              shown.map((line, index) => (
-                // Lines have no id; the list only grows at the end, so the position is stable.
-                <LogRow key={index} line={line} wrap={view.wrap} color={view.color} time={view.time ? formatTime(line, timeFormat) : undefined} />
-              ))
-            )}
-          </div>
-          <p className="text-muted-foreground text-sm">
-            {t("containerLogs.count", { shown: shown.length, total: lines.length })}
-            {logs.dataUpdatedAt > 0 && (
-              <>
-                {" · "}
-                {t("containerLogs.updatedAt", {
-                  time: new Intl.DateTimeFormat(i18n.resolvedLanguage, { timeStyle: "medium" }).format(logs.dataUpdatedAt),
-                })}
-              </>
-            )}
-          </p>
-        </>
-      )}
     </div>
   );
 }
@@ -520,21 +504,12 @@ function cssOf(style: AnsiStyle): CSSProperties {
   };
 }
 
-function Option({
-  id,
-  label,
-  checked,
-  onChange,
-}: {
-  id: string;
-  label: string;
-  checked: boolean;
-  onChange: (checked: boolean) => void;
-}) {
+/** A switch with its label, in the log toolbar. */
+function Toggle({ id, label, checked, onChange }: { id: string; label: string; checked: boolean; onChange: (checked: boolean) => void }) {
   return (
     <div className="flex items-center gap-2">
-      <Checkbox id={id} checked={checked} onCheckedChange={(state) => onChange(state === true)} />
-      <Label htmlFor={id} className="font-normal">
+      <Switch id={id} size="sm" checked={checked} onCheckedChange={onChange} />
+      <Label htmlFor={id} className="text-muted-foreground text-[13px] font-medium">
         {label}
       </Label>
     </div>

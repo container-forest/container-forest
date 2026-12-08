@@ -16,10 +16,10 @@ import {
 } from "@/api/stacks";
 import { ConfirmAction } from "@/components/confirm-action";
 import { ErrorText, FieldError } from "@/components/form-messages";
-import { ArrowRightIcon, Loader2Icon, Trash2Icon } from "@/components/icons";
-import { DeploymentStatusBadge } from "@/components/stacks/deployment-status-badge";
+import { ChevronRightIcon, Loader2Icon, Trash2Icon } from "@/components/icons";
+import { useNow } from "@/components/home/home-cards";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -30,6 +30,7 @@ import { deploymentLink, stackDeploymentsLink, stacksLink } from "@/features/nav
 import { useEnvironmentSlug } from "@/components/navigation/use-environment-slug";
 import {
   DEPLOYMENT_POLL_MS,
+  type Deployment,
   type Stack,
   type StackAction,
   type StackCommandResult,
@@ -40,7 +41,7 @@ import {
   shortCommit,
   stackSourceSchema,
 } from "@/features/stacks/model";
-import { formatDateTime } from "@/lib/format";
+import { formatAgo, formatDateTime } from "@/lib/format";
 import { rowClass, rowLinkClass } from "@/lib/row-link";
 import { cn } from "@/lib/utils";
 import { useLiveStatus } from "@/components/live/hub-provider";
@@ -330,6 +331,7 @@ export function RecentDeploymentsCard({ stack }: { stack: Stack }) {
   const env = useEnvironmentSlug();
   const { t, i18n } = useTranslation();
   const live = useLiveStatus();
+  const now = useNow();
   const deployments = useQuery({
     ...deploymentsQuery(stack.id),
     // A queued or running deployment changes on its own; live updates follow it, polling only without them.
@@ -342,8 +344,14 @@ export function RecentDeploymentsCard({ stack }: { stack: Stack }) {
     <Card>
       <CardHeader>
         <CardTitle>{t("stack.recent.title")}</CardTitle>
+        <CardAction>
+          <Link {...stackDeploymentsLink(env, stack.name)} className="text-primary flex items-center gap-0.5 text-[13px] font-semibold">
+            {t("stack.recent.all")}
+            <ChevronRightIcon className="size-4" />
+          </Link>
+        </CardAction>
       </CardHeader>
-      <CardContent className="grid gap-3">
+      <CardContent>
         {deployments.isPending ? (
           <p className="text-muted-foreground flex items-center gap-2 text-sm">
             <Loader2Icon className="animate-spin" />
@@ -354,37 +362,51 @@ export function RecentDeploymentsCard({ stack }: { stack: Stack }) {
         ) : recent.length === 0 ? (
           <p className="text-muted-foreground text-sm">{t("deployments.empty")}</p>
         ) : (
-          <ul className="-mx-2 grid gap-0.5">
+          <ul className="grid">
             {recent.map((deployment) => (
-              <li key={deployment.id} className={cn("flex flex-wrap items-center gap-3 rounded-md px-2 py-1.5 text-sm", rowClass)}>
-                <DeploymentStatusBadge status={deployment.status} />
+              <li
+                key={deployment.id}
+                className={cn(
+                  "border-border/60 -mx-2 grid grid-cols-[auto_1fr_auto] items-center gap-x-2.5 gap-y-0.5 rounded-md border-b px-2 py-2 last:border-b-0",
+                  rowClass,
+                )}
+              >
+                <DeploymentDot status={deployment.status} />
                 <Link
                   {...deploymentLink(env, stack.name, deployment.number)}
                   search={{ from: originParam({ kind: "stack", stackName: stack.name }) }}
-                  className={rowLinkClass}
+                  className={cn("min-w-0 truncate", rowLinkClass)}
+                  title={deployment.commitSubject ?? undefined}
                 >
-                  {formatDateTime(deployment.queuedAt, i18n.resolvedLanguage)}
+                  {deployment.commitSubject ?? t("deployment.title", { date: formatDateTime(deployment.queuedAt, i18n.resolvedLanguage) })}
                 </Link>
-                {deployment.commit && <span className="text-muted-foreground font-mono">{shortCommit(deployment.commit)}</span>}
-                {deployment.commitSubject && (
-                  <span className="text-muted-foreground min-w-0 flex-1 basis-40 truncate" title={deployment.commitSubject}>
-                    {deployment.commitSubject}
-                  </span>
-                )}
+                <time
+                  dateTime={deployment.queuedAt}
+                  title={formatDateTime(deployment.queuedAt, i18n.resolvedLanguage)}
+                  className="text-muted-foreground row-span-2 text-xs whitespace-nowrap"
+                >
+                  {formatAgo(deployment.queuedAt, now, i18n.resolvedLanguage)}
+                </time>
+                <small className="text-muted-foreground col-start-2 truncate font-mono text-xs">
+                  {[deployment.commit && shortCommit(deployment.commit), t(`stack.header.by.${deployment.trigger}`), deployment.status === "Failed" && t("stack.recent.failed")]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </small>
               </li>
             ))}
           </ul>
         )}
-        <Link
-          {...stackDeploymentsLink(env, stack.name)}
-          className="text-muted-foreground hover:text-foreground flex w-fit items-center gap-1 text-sm"
-        >
-          {t("stack.recent.all")}
-          <ArrowRightIcon className="size-4" />
-        </Link>
       </CardContent>
     </Card>
   );
+}
+
+/** The coloured dot of a deployment's outcome in short lists. */
+export function DeploymentDot({ status }: { status: Deployment["status"] }) {
+  const { t } = useTranslation();
+  const tone =
+    status === "Succeeded" ? "bg-ok" : status === "Failed" ? "bg-bad" : status === "Cancelled" ? "bg-muted-foreground" : "bg-primary animate-pulse";
+  return <span role="img" aria-label={t(`deployments.status.${status}`)} className={cn("inline-block size-2 shrink-0 rounded-full", tone)} />;
 }
 
 /** Removing the stack from the system; only one without containers, so a deployed stack is taken down first. */

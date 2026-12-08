@@ -2,7 +2,7 @@ import { type LinkProps, useNavigate, useRouter } from "@tanstack/react-router";
 import { type KeyboardEvent, type MouseEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { HealthDot } from "@/components/home/home-cards";
-import { BoxIcon, FileSearchIcon, HistoryIcon, LayersIcon, PlayIcon, SearchIcon, ServerIcon, XIcon } from "@/components/icons";
+import { BoxIcon, FileSearchIcon, HistoryIcon, LayersIcon, PlayIcon, SearchIcon, ServerIcon } from "@/components/icons";
 import type { EnvironmentData, PlacedDeployment } from "@/features/home/model";
 import {
   containerLogsLink,
@@ -301,7 +301,7 @@ export function HomeSearch({
     }
   };
 
-  const hint = inline ? t("home.search.hintInline") : t("home.search.hint");
+  const hint = t("home.search.hint");
 
   return (
     <div
@@ -312,7 +312,14 @@ export function HomeSearch({
         }
       }}
     >
-      <div className="bg-card focus-within:border-ring focus-within:ring-ring/30 flex items-center gap-3 rounded-xl border px-4 shadow-xs focus-within:ring-3">
+      <div
+        className={cn(
+          "flex items-center gap-3 px-4",
+          inline
+            ? "border-b"
+            : "bg-card focus-within:border-ring focus-within:ring-ring/30 rounded-xl border shadow-xs focus-within:ring-3",
+        )}
+      >
         <SearchIcon className="text-muted-foreground size-5 shrink-0" aria-hidden />
         {scope && (
           <span className="bg-muted shrink-0 rounded px-1.5 py-0.5 text-xs font-medium">
@@ -328,7 +335,7 @@ export function HomeSearch({
           aria-controls={listId}
           aria-autocomplete="list"
           aria-activedescendant={showResults && current ? `${listId}-${current.key}` : undefined}
-          placeholder={t("home.search.placeholder")}
+          placeholder={inline ? t("home.search.jumpPlaceholder") : t("home.search.placeholder")}
           className="placeholder:text-muted-foreground h-12 min-w-0 flex-1 bg-transparent text-base outline-none [&::-webkit-search-cancel-button]:hidden"
           value={query}
           autoComplete="off"
@@ -342,26 +349,34 @@ export function HomeSearch({
           onKeyDown={onKeyDown}
         />
         {query === "" && !scope ? (
-          <span className="text-muted-foreground hidden text-xs md:block">{hint}</span>
+          inline ? (
+            <kbd className="text-muted-foreground rounded border px-1.5 font-mono text-[11px]">Esc</kbd>
+          ) : (
+            <span className="text-muted-foreground hidden items-center gap-2 text-xs md:flex">
+              {hint}
+              <kbd className="rounded border px-1.5 font-mono text-[11px]">Ctrl K</kbd>
+            </span>
+          )
         ) : (
           <>
             <span className="text-muted-foreground hidden text-xs md:block">{t("home.search.results", { count: rows.length })}</span>
             <button
               type="button"
-              className="text-muted-foreground hover:text-foreground rounded-md p-1"
+              className="text-muted-foreground hover:text-foreground rounded border px-1.5 font-mono text-[11px]"
               aria-label={t("home.search.clear")}
+              title={t("home.search.clear")}
               onClick={() => {
                 leaveScope();
                 input.current?.focus();
               }}
             >
-              <XIcon className="size-4" />
+              Esc
             </button>
           </>
         )}
       </div>
 
-      {inline && !listing && <p className="text-muted-foreground mt-3 px-1 text-sm">{t("jump.empty")}</p>}
+      {inline && !listing && <p className="text-muted-foreground px-4 py-3 text-sm">{t("jump.empty")}</p>}
       {showResults && (
         <div
           id={listId}
@@ -370,7 +385,7 @@ export function HomeSearch({
           className={cn(
             "max-h-[min(32rem,70vh)] overflow-y-auto",
             inline
-              ? "mt-3 max-h-[min(28rem,60vh)]"
+              ? "max-h-[min(28rem,60vh)] p-2"
               : "bg-popover text-popover-foreground absolute inset-x-0 top-full z-30 mt-2 rounded-xl border p-2 shadow-lg",
           )}
         >
@@ -397,6 +412,7 @@ export function HomeSearch({
                 </div>
               ))
           )}
+          {rows.length > 0 && <KeyHints canAct={current?.result !== undefined || scope !== undefined} />}
         </div>
       )}
     </div>
@@ -416,6 +432,7 @@ function ResultRow({
   onHover: () => void;
   onGo: (newTab: boolean) => void;
 }) {
+  const { t } = useTranslation();
   const onClick = (event: MouseEvent<HTMLAnchorElement>) => {
     // A middle click or Shift-click is the browser's; a plain click navigates inside the panel.
     if (event.button !== 0 || event.shiftKey || event.altKey) {
@@ -434,17 +451,52 @@ function ResultRow({
       tabIndex={-1}
       onMouseMove={onHover}
       onClick={onClick}
-      className={cn("flex items-center gap-3 rounded-lg px-3 py-2 text-sm", active && "bg-accent text-accent-foreground")}
+      className={cn(
+        "flex items-center gap-3 rounded-lg px-3 py-2 text-sm",
+        active && "bg-primary/15 text-foreground shadow-[inset_2px_0_0_var(--color-primary)]",
+      )}
     >
       <span className="flex size-4 shrink-0 items-center justify-center" aria-hidden>
         {row.icon}
       </span>
-      <span className="truncate font-medium">
+      <span className="truncate font-semibold">
         <Highlighted text={row.name} match={row.match} />
       </span>
       {row.details && <span className="text-muted-foreground min-w-0 truncate text-xs">{row.details}</span>}
-      {row.chip && <span className="text-muted-foreground ml-auto shrink-0 rounded border px-1.5 text-xs">{row.chip}</span>}
+      <span className="ml-auto flex shrink-0 items-center gap-2">
+        {active && <span className="text-muted-foreground hidden text-xs sm:inline">↵ {t("home.search.open")}</span>}
+        {row.chip && <span className="text-muted-foreground rounded border px-1.5 text-xs font-semibold">{row.chip}</span>}
+      </span>
     </a>
+  );
+}
+
+/** The keys of the list, under it. */
+function KeyHints({ canAct }: { canAct: boolean }) {
+  const { t } = useTranslation();
+  const key = (label: string) => <kbd className="rounded border px-1 font-mono text-[11px]">{label}</kbd>;
+  return (
+    <div className="text-muted-foreground mt-2 hidden items-center gap-4 border-t px-3 pt-2 pb-1 text-xs md:flex" aria-hidden>
+      <span className="flex items-center gap-1.5">
+        {key("↑")}
+        {key("↓")} {t("home.search.keys.choose")}
+      </span>
+      <span className="flex items-center gap-1.5">
+        {key("↵")} {t("home.search.keys.open")}
+      </span>
+      <span className="flex items-center gap-1.5">
+        {key("Ctrl")}
+        {key("↵")} {t("home.search.keys.newTab")}
+      </span>
+      {canAct && (
+        <span className="flex items-center gap-1.5">
+          {key("Tab")} {t("home.search.keys.actions")}
+        </span>
+      )}
+      <span className="ml-auto flex items-center gap-1.5">
+        {key("Esc")} {t("home.search.keys.close")}
+      </span>
+    </div>
   );
 }
 

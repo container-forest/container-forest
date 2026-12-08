@@ -25,6 +25,8 @@ export const containersSearchSchema = z.object({
   stack: z.string().optional().catch(undefined),
   state: z.enum(stateFilters).optional().catch(undefined),
   q: z.string().optional().catch(undefined),
+  /** One flat table instead of a group per compose project. */
+  group: z.enum(["none"]).optional().catch(undefined),
 });
 
 export type ContainersSearch = z.infer<typeof containersSearchSchema>;
@@ -195,3 +197,46 @@ export function groupContainers(containers: readonly Container[]): ContainerGrou
     );
 }
 
+
+/** What the state pill of a container row says, and its colour: health counts for a running container. */
+export type ContainerStateLabel = "healthy" | "unhealthy" | "starting" | "Completed" | ContainerState;
+export type StateTone = "ok" | "warn" | "bad" | "idle";
+
+export function containerStateLabel(container: Pick<Container, "state" | "statusText" | "completed">): {
+  label: ContainerStateLabel;
+  tone: StateTone;
+} {
+  if (container.completed) {
+    return { label: "Completed", tone: "idle" };
+  }
+
+  if (container.state === "Running") {
+    if (/\(unhealthy\)/i.test(container.statusText)) {
+      return { label: "unhealthy", tone: "bad" };
+    }
+    if (/\(health: starting\)/i.test(container.statusText)) {
+      return { label: "starting", tone: "warn" };
+    }
+    return /\(healthy\)/i.test(container.statusText) ? { label: "healthy", tone: "ok" } : { label: "Running", tone: "ok" };
+  }
+
+  switch (container.state) {
+    case "Restarting":
+      return { label: "Restarting", tone: "warn" };
+    case "Dead":
+      return { label: "Dead", tone: "bad" };
+    case "Exited":
+      return { label: "Exited", tone: /^Exited \((?!0\))/.test(container.statusText) ? "bad" : "idle" };
+    default:
+      return { label: container.state, tone: "idle" };
+  }
+}
+
+/** How long a running container has been up, from docker's status ("Up 2 days (healthy)" → "2 days"); null otherwise. */
+export function uptimeOf(container: Pick<Container, "state" | "statusText">): string | null {
+  if (container.state !== "Running") {
+    return null;
+  }
+  const match = /^Up (.+?)(?: \(.*\))?$/.exec(container.statusText);
+  return match?.[1] ?? null;
+}

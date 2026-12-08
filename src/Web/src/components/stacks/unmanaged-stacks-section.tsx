@@ -94,9 +94,9 @@ export function UnmanagedStacksSection({
 
   // A group under the managed stacks, open by default: folding it is for this visit only.
   return (
-    <details open className="bg-card group/unmanaged rounded-xl border">
+    <details open className="bg-card group/unmanaged rounded-[14px] border">
       <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-3 [&::-webkit-details-marker]:hidden">
-        <span className="font-heading flex items-center gap-2 font-semibold">
+        <span className="font-heading flex items-center gap-2 text-[15px] font-bold">
           <ChevronRightIcon className="size-4 transition-transform group-open/unmanaged:rotate-90" aria-hidden />
           {t("unmanagedStacks.groupTitle", { environment: environment.name })}
           {stacks.isSuccess && <span className="text-muted-foreground font-normal">· {stacks.data.length}</span>}
@@ -140,7 +140,7 @@ export function UnmanagedStacksSection({
                               <ExpandButton open={expanded} name={stack.name} onToggle={() => toggle(stack.name)} />
                               <Link
                                 {...unmanagedStackLink(environment.slug, stack.name)}
-                                className={cn("font-medium whitespace-nowrap", rowLinkClass)}
+                                className={cn("font-semibold whitespace-nowrap", rowLinkClass)}
                               >
                                 {stack.name}
                               </Link>

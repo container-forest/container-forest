@@ -7,12 +7,8 @@ import { useChangePasswordMutation } from "@/api/auth";
 import { hasStatus } from "@/api/client";
 import { ErrorText, FieldError, PasswordReasons } from "@/components/form-messages";
 import { Loader2Icon } from "@/components/icons";
-import { PasskeysCard } from "@/components/passkeys/passkeys-card";
-import { InstallCard } from "@/components/pwa/install-card";
-import { SigningKeysCard } from "@/components/signing-keys/signing-keys-card";
-import { TwoFactorCard } from "@/components/two-factor/two-factor-card";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { SettingRow, SettingsGroup } from "@/components/layout/setting-rows";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { MessageKey } from "@/i18n";
@@ -38,8 +34,7 @@ type ChangePasswordForm = z.infer<typeof changePasswordSchema>;
 const emptyForm: ChangePasswordForm = { currentPassword: "", newPassword: "", confirmPassword: "" };
 
 /**
- * The signed-in user's own account: changing the password, two-factor authentication, passkeys, installing the panel
- * as an app. An administrator who must set up two-factor first (ADR-0019) is sent here and sees it at the top.
+ * The signed-in user's profile and password; sign-in security, signing keys and the rest are the other sections.
  */
 function AccountScreen() {
   const { t } = useTranslation();
@@ -65,18 +60,18 @@ function AccountScreen() {
   });
 
   return (
-    <div className="mx-auto grid w-full max-w-2xl gap-6">
-      <div>
-        <h2 className="font-heading text-xl font-semibold">{t("account.title")}</h2>
-        <p className="text-muted-foreground mt-1">{t("account.description", { name: me.userName })}</p>
-      </div>
+    <>
+      <SettingsGroup title={t("account.profile")}>
+        <SettingRow title={t("account.userName")} control={<span className="font-mono text-sm">{me.userName}</span>} />
+        <SettingRow
+          title={t("account.role")}
+          description={t("account.roleHint")}
+          control={<span className="text-sm">{me.isAdmin ? t("myAccount.administrator") : t("myAccount.user")}</span>}
+        />
+      </SettingsGroup>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>{t("account.password.title")}</CardTitle>
-          <CardDescription>{t("account.password.description")}</CardDescription>
-        </CardHeader>
-        <CardContent>
+      <SettingsGroup title={t("account.password.title")} description={t("account.password.description")}>
+        <div className="px-4 py-3.5">
           <form className="grid max-w-sm gap-4" noValidate onSubmit={onSubmit}>
             {/* Lets password managers tie the new password to this account. */}
             <input type="text" name="username" autoComplete="username" value={me.userName} readOnly hidden />
@@ -118,16 +113,8 @@ function AccountScreen() {
               </Button>
             </div>
           </form>
-        </CardContent>
-      </Card>
-
-      <TwoFactorCard />
-
-      <PasskeysCard />
-
-      <SigningKeysCard />
-
-      <InstallCard />
-    </div>
+        </div>
+      </SettingsGroup>
+    </>
   );
 }

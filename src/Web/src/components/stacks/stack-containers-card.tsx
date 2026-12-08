@@ -1,11 +1,14 @@
 import { useQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
-import { containersQuery, environmentsQuery } from "@/api/queries";
-import { ContainerTable } from "@/components/containers/container-table";
+import { containersQuery, currentMetricsQuery, environmentsQuery } from "@/api/queries";
+import { type ContainerUsage, ContainerTable } from "@/components/containers/container-table";
 import { ErrorText } from "@/components/form-messages";
-import { Loader2Icon } from "@/components/icons";
+import { ChevronRightIcon, Loader2Icon } from "@/components/icons";
+import { useEnvironmentSlug } from "@/components/navigation/use-environment-slug";
 import { useLiveStatus } from "@/components/live/hub-provider";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { containersLink } from "@/features/navigation/paths";
 import { pollingInterval } from "@/features/live/model";
 
 /** How often the containers are reloaded without live updates, and with them (agents too old to send events). */
@@ -40,12 +43,29 @@ export function StackContainersCard({
     refetchInterval: pollingInterval(live, CONTAINERS_REFRESH_MS, CONTAINERS_REFRESH_WHILE_LIVE_MS),
   });
   const own = (containers.data ?? []).filter((c) => c.stackName === stackName);
+  const env = useEnvironmentSlug();
+  // CPU and memory per container: the aggregator's latest sample.
+  const current = useQuery({ ...currentMetricsQuery(environmentId), enabled: online });
+  const metrics = current.data;
+  const usage: ContainerUsage | undefined =
+    metrics && metrics.at !== null
+      ? {
+          byName: new Map(metrics.containers.map((c) => [c.name, c])),
+          cpuCount: Number(metrics.host?.cpuCount ?? 0),
+          memoryBytes: Number(metrics.host?.memoryTotalBytes ?? 0),
+        }
+      : undefined;
 
   return (
     <Card>
       <CardHeader>
         <CardTitle>{t("stack.containers.title")}</CardTitle>
-        <CardDescription>{t("stack.containers.description")}</CardDescription>
+        <CardAction>
+          <Link {...containersLink(env)} search={{ stack: stackName }} className="text-primary flex items-center gap-0.5 text-[13px] font-semibold">
+            {t("stack.containers.all")}
+            <ChevronRightIcon className="size-4" />
+          </Link>
+        </CardAction>
       </CardHeader>
       <CardContent>
         {!online ? (
@@ -62,7 +82,7 @@ export function StackContainersCard({
         ) : own.length === 0 ? (
           <p className="text-muted-foreground text-sm">{emptyText}</p>
         ) : (
-          <ContainerTable environmentId={environmentId} containers={own} showStack={false} from={from} />
+          <ContainerTable environmentId={environmentId} containers={own} showStack={false} from={from} usage={usage} variant="compact" />
         )}
       </CardContent>
     </Card>

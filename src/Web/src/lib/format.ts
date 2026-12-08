@@ -3,6 +3,11 @@ export function formatDateTime(value: string, language: string | undefined): str
   return new Intl.DateTimeFormat(language, { dateStyle: "long", timeStyle: "short" }).format(new Date(value));
 }
 
+/** A short date and time without the year, e.g. "6 Dec, 21:14": banners, titles, short lists. */
+export function formatShortDateTime(value: string, language: string | undefined): string {
+  return new Intl.DateTimeFormat(language, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(value));
+}
+
 /** A date in the panel's language, for columns. */
 export function formatDate(value: string, language: string | undefined): string {
   return new Intl.DateTimeFormat(language, { dateStyle: "medium" }).format(new Date(value));

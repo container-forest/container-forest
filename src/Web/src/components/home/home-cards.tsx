@@ -1,12 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { auditQuery, environmentsQuery } from "@/api/queries";
 import { AuditTarget } from "@/components/audit/audit-target";
 import { ErrorText } from "@/components/form-messages";
-import { ArrowRightIcon } from "@/components/icons";
-import { DeploymentStatusBadge } from "@/components/stacks/deployment-status-badge";
+import { ChevronRightIcon } from "@/components/icons";
+import { DeploymentDot } from "@/components/stacks/stack-cards";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { isKnownAction } from "@/features/audit/model";
@@ -16,6 +16,7 @@ import {
   type EnvironmentSummary,
   type Health,
   type PlacedDeployment,
+  containerHealth,
   environmentSummary,
   stackHealths,
 } from "@/features/home/model";
@@ -35,9 +36,9 @@ import { rowClass, rowLinkClass } from "@/lib/row-link";
 import { cn } from "@/lib/utils";
 
 export const healthColor: Record<Health, string> = {
-  ok: "bg-emerald-500",
-  warn: "bg-amber-500",
-  bad: "bg-red-500",
+  ok: "bg-ok",
+  warn: "bg-warn",
+  bad: "bg-bad",
   idle: "bg-muted-foreground/40",
   unknown: "bg-muted-foreground/20",
 };
@@ -63,12 +64,12 @@ export function EnvironmentCards({ data, latest }: { data: readonly EnvironmentD
   const { t } = useTranslation();
 
   return (
-    <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5">
+    <ul className="grid grid-cols-[repeat(auto-fit,minmax(10.5rem,1fr))] gap-3">
       {data.map((d) => {
         const stacks = stackHealths(d, latest);
         const summary = environmentSummary(stacks?.map((s) => s.health), d.environment);
         return (
-          <li key={d.environment.id} className={cn("bg-card grid gap-2 rounded-xl border p-3.5", rowClass)}>
+          <li key={d.environment.id} className={cn("bg-card grid content-start gap-2 rounded-[14px] border p-3.5", rowClass)}>
             <div className="flex items-center gap-2">
               <HealthDot health={d.environment.isOnline ? "ok" : d.environment.isEnrolled ? "bad" : "idle"} />
               <Link {...stacksLink(d.environment.slug)} className={cn("truncate font-semibold", rowLinkClass)}>
@@ -91,9 +92,9 @@ export function EnvironmentCards({ data, latest }: { data: readonly EnvironmentD
 export function StackSquares({ stacks }: { stacks: ReturnType<typeof stackHealths> }) {
   const { t } = useTranslation();
   return (
-    <div className="flex min-h-3 flex-wrap gap-1" aria-hidden>
+    <div className="flex min-h-3.5 flex-wrap gap-[3px]" aria-hidden>
       {stacks?.map(({ stack, health }) => (
-        <span key={stack.id} title={`${stack.name}: ${t(`home.health.${health}`)}`} className={cn("size-3 rounded-[3px]", healthColor[health])} />
+        <span key={stack.id} title={`${stack.name}: ${t(`home.health.${health}`)}`} className={cn("h-3.5 w-2.5 rounded-[2px]", healthColor[health])} />
       ))}
     </div>
   );
@@ -107,9 +108,9 @@ export function SummaryText({ summary }: { summary: EnvironmentSummary }) {
       className={cn(
         "text-xs",
         summary.kind === "offline" || (summary.kind === "problems" && summary.failing > 0)
-          ? "text-red-600 dark:text-red-400"
+          ? "text-bad"
           : summary.kind === "problems"
-            ? "text-amber-700 dark:text-amber-300"
+            ? "text-warn"
             : "text-muted-foreground",
       )}
     >
@@ -126,7 +127,17 @@ export function SummaryText({ summary }: { summary: EnvironmentSummary }) {
 }
 
 /** The things to look at, worst first; each with the one link that helps. */
-export function AttentionCard({ items }: { items: readonly AttentionItem[] }) {
+export function AttentionCard({
+  items,
+  action,
+  scoped = false,
+}: {
+  items: readonly AttentionItem[];
+  /** Replaces the count in the header, e.g. a link to the whole list. */
+  action?: ReactNode;
+  /** On one environment's page: the rows leave out its name. */
+  scoped?: boolean;
+}) {
   const { t } = useTranslation();
   const shown = items.slice(0, 8);
 
@@ -134,10 +145,14 @@ export function AttentionCard({ items }: { items: readonly AttentionItem[] }) {
     <Card>
       <CardHeader>
         <CardTitle>{t("home.attention.title")}</CardTitle>
-        {items.length > 0 && (
-          <CardAction>
-            <span className="rounded-full bg-red-500/15 px-2 py-0.5 text-xs font-semibold text-red-700 dark:text-red-300">{items.length}</span>
-          </CardAction>
+        {action ? (
+          <CardAction>{action}</CardAction>
+        ) : (
+          items.length > 0 && (
+            <CardAction>
+              <span className="rounded-full bg-bad/15 px-2 py-0.5 text-xs font-semibold text-bad">{items.length}</span>
+            </CardAction>
+          )
         )}
       </CardHeader>
       <CardContent>
@@ -146,7 +161,7 @@ export function AttentionCard({ items }: { items: readonly AttentionItem[] }) {
         ) : (
           <ul className="divide-border -my-2 grid divide-y">
             {shown.map((item) => (
-              <AttentionRow key={attentionKey(item)} item={item} />
+              <AttentionRow key={attentionKey(item)} item={item} scoped={scoped} />
             ))}
           </ul>
         )}
@@ -171,14 +186,19 @@ function attentionKey(item: AttentionItem): string {
       return `c:${item.environment.id}:${item.container.name}`;
     case "held":
       return `h:${item.stack.id}`;
+    case "neverDeployed":
+      return `n:${item.stack.id}`;
+    case "diskFull":
+      return `f:${item.environment.id}`;
   }
 }
 
-function AttentionRow({ item }: { item: AttentionItem }) {
+function AttentionRow({ item, scoped }: { item: AttentionItem; scoped: boolean }) {
   const { t, i18n } = useTranslation();
   const now = useNow();
   const env = item.environment.slug;
   const ago = (value: string) => formatAgo(value, now, i18n.resolvedLanguage);
+  const place = scoped ? undefined : item.environment.name;
 
   const [title, details, action] = (() => {
     switch (item.kind) {
@@ -199,21 +219,35 @@ function AttentionRow({ item }: { item: AttentionItem }) {
       case "deploymentFailed":
         return [
           t("home.attention.deploymentFailed", { stack: item.deployment.stackName, number: item.deployment.number }),
-          [item.environment.name, shortCommit(item.deployment.commit), item.deployment.error, ago(item.deployment.finishedAt ?? item.deployment.queuedAt)],
+          [place, shortCommit(item.deployment.commit), item.deployment.error, ago(item.deployment.finishedAt ?? item.deployment.queuedAt)],
           <Link {...deploymentLink(env, item.deployment.stackName, item.deployment.number)}>{t("home.attention.open")}</Link>,
         ] as const;
       case "containerCrashed":
       case "containerUnhealthy":
         return [
           t(`home.attention.${item.kind}`, { name: item.container.name }),
-          [item.environment.name, item.container.stackName, item.container.statusText],
+          [place, item.container.stackName, item.container.statusText],
           <Link {...containerLogsLink(env, item.container.name)}>{t("home.attention.logs")}</Link>,
         ] as const;
       case "held":
         return [
           t("home.attention.held", { stack: item.stack.name, commit: shortCommit(item.stack.heldCommit) }),
-          [item.environment.name, item.stack.heldSince && t("home.attention.heldSince", { when: ago(item.stack.heldSince) })],
+          [place, item.stack.heldSince && t("home.attention.heldSince", { when: ago(item.stack.heldSince) })],
           <Link {...stackLink(env, item.stack.name)}>{t("home.attention.open")}</Link>,
+        ] as const;
+      case "neverDeployed":
+        return [
+          t("home.attention.neverDeployed", { stack: item.stack.name }),
+          [place, item.stack.branch],
+          <Link {...stackLink(env, item.stack.name)}>{t("home.attention.deploy")}</Link>,
+        ] as const;
+      case "diskFull":
+        return [
+          t("home.attention.diskFull", { percent: Math.round(item.ratio * 100) }),
+          [place, t("home.attention.diskHint")],
+          <Link {...environmentLink(env)} hash="metrics">
+            {t("home.attention.metrics")}
+          </Link>,
         ] as const;
     }
   })();
@@ -222,7 +256,7 @@ function AttentionRow({ item }: { item: AttentionItem }) {
     <li className="flex items-center gap-3 py-2.5">
       <HealthDot health={item.health} className="mt-0.5 self-start" />
       <div className="grid min-w-0 flex-1 gap-0.5">
-        <span className="text-sm font-medium break-words">{title}</span>
+        <span className="text-sm font-semibold break-words">{title}</span>
         <span className="text-muted-foreground truncate text-xs">{details.filter(Boolean).join(" · ")}</span>
       </div>
       <Button asChild variant="outline" size="sm">
@@ -251,23 +285,33 @@ export function PinnedCard({ data, latest }: { data: readonly EnvironmentData[];
         {rows.length === 0 ? (
           <p className="text-muted-foreground text-sm">{t("home.pinned.empty")}</p>
         ) : (
-          <ul className="-mx-2 grid gap-0.5">
+          <ul className="divide-border/60 -my-2.5 grid divide-y">
             {rows.map(({ d, stack, health }) => {
               const own = d.containers && expectedStackContainers(d.containers.filter((c) => c.stackName === stack.name));
               const running = own?.filter((c) => c.state === "Running").length;
               return (
-                <li key={stack.id} className={cn("flex items-center gap-3 rounded-md px-2 py-1.5", rowClass)}>
+                <li key={stack.id} className={cn("flex items-center gap-3 py-2.5", rowClass)}>
                   <HealthDot health={health} />
-                  <div className="grid min-w-0 gap-0.5">
-                    <Link {...stackLink(d.environment.slug, stack.name)} className={cn("truncate text-sm font-medium", rowLinkClass)}>
+                  <div className="grid min-w-0 flex-1 gap-0.5">
+                    <Link {...stackLink(d.environment.slug, stack.name)} className={cn("truncate text-sm font-semibold", rowLinkClass)}>
                       {stack.name}
                     </Link>
                     <span className="text-muted-foreground truncate text-xs">
-                      {[d.environment.name, own && own.length > 0 && t("home.pinned.running", { running, total: own.length })]
+                      {[
+                        d.environment.name,
+                        stack.heldCommit ? t("home.pinned.held") : own && own.length > 0 && t("home.pinned.running", { running, total: own.length }),
+                      ]
                         .filter(Boolean)
                         .join(" · ")}
                     </span>
                   </div>
+                  {own && own.length > 0 && (
+                    <span className="flex shrink-0 gap-[3px]" aria-hidden>
+                      {own.map((c) => (
+                        <span key={c.id} title={c.name} className={cn("h-3.5 w-2.5 rounded-[2px]", healthColor[containerHealth(c)])} />
+                      ))}
+                    </span>
+                  )}
                 </li>
               );
             })}
@@ -295,33 +339,33 @@ export function RecentDeploymentsCard({ recent, error }: { recent: readonly Plac
         ) : recent === undefined ? null : recent.length === 0 ? (
           <p className="text-muted-foreground text-sm">{t("home.recent.empty")}</p>
         ) : (
-          <ul className="-mx-2 grid gap-0.5">
+          <ul className="-my-1 grid">
             {recent.map((deployment) => {
               const env = slugOf(environments, deployment.environmentId);
               const environment = environments?.find((e) => e.id === deployment.environmentId);
               return (
-                <li key={deployment.id} className={cn("flex items-center gap-3 rounded-md px-2 py-1.5", rowClass)}>
+                <li key={deployment.id} className={cn("flex items-center gap-3 py-2", rowClass)}>
+                  <DeploymentDot status={deployment.status} />
                   <div className="grid min-w-0 flex-1 gap-0.5">
                     {env === undefined ? (
-                      <span className="truncate text-sm font-medium">{deployment.stackName}</span>
+                      <span className="truncate text-sm">{deployment.stackName}</span>
                     ) : (
-                      <Link
-                        {...deploymentLink(env, deployment.stackName, deployment.number)}
-                        className={cn("truncate text-sm font-medium", rowLinkClass)}
-                      >
-                        {deployment.stackName} <span className="text-muted-foreground font-normal">#{deployment.number}</span>
+                      <Link {...deploymentLink(env, deployment.stackName, deployment.number)} className={cn("truncate text-sm", rowLinkClass)}>
+                        <span className="font-semibold">{deployment.stackName}</span>
+                        {deployment.commitSubject && <span className="text-muted-foreground"> · {deployment.commitSubject}</span>}
                       </Link>
                     )}
-                    {deployment.commitSubject && (
-                      <span className="truncate text-xs" title={deployment.commitSubject}>
-                        {deployment.commitSubject}
-                      </span>
-                    )}
                     <span className="text-muted-foreground truncate font-mono text-xs">
-                      {[environment?.name, shortCommit(deployment.commit), t(`deployments.trigger.${deployment.trigger}`)].filter(Boolean).join(" · ")}
+                      {[
+                        environment?.name,
+                        shortCommit(deployment.commit),
+                        t(`deployments.trigger.${deployment.trigger}`).toLowerCase(),
+                        deployment.status !== "Succeeded" && t(`deployments.status.${deployment.status}`).toLowerCase(),
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
                     </span>
                   </div>
-                  <DeploymentStatusBadge status={deployment.status} />
                   <span className="text-muted-foreground hidden w-24 shrink-0 text-right text-xs sm:block">
                     {formatAgo(deployment.queuedAt, now, i18n.resolvedLanguage)}
                   </span>
@@ -346,9 +390,9 @@ export function ActivityCard() {
       <CardHeader>
         <CardTitle>{t("home.activity.title")}</CardTitle>
         <CardAction>
-          <Link to="/audit" className="text-muted-foreground hover:text-foreground flex items-center gap-1 text-sm">
+          <Link to="/audit" className="text-primary inline-flex items-center text-[13px] font-semibold hover:underline">
             {t("home.activity.all")}
-            <ArrowRightIcon className="size-4" />
+            <ChevronRightIcon className="size-4" />
           </Link>
         </CardAction>
       </CardHeader>

@@ -8,14 +8,18 @@ import { ErrorText } from "@/components/form-messages";
 import { LockIcon, LockOpenIcon, SearchIcon, WebhookIcon } from "@/components/icons";
 import { AddRepositoryDialog } from "@/components/stacks/add-repository-dialog";
 import { EditRepositoryDialog } from "@/components/stacks/edit-repository-dialog";
-import { Badge } from "@/components/ui/badge";
+import { FilterChips } from "@/components/layout/filter-chips";
+import { StatePill } from "@/components/layout/state-pill";
+import type { components } from "@/api/schema.gen";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { formatDate } from "@/lib/format";
+
+const repositoryFilters = ["all", "noWebhook", "unused"] as const;
+type RepositoryFilter = (typeof repositoryFilters)[number];
 
 const searchSchema = z.object({
   q: z.string().optional().catch(undefined),
+  show: z.enum(repositoryFilters).optional().catch(undefined),
 });
 
 export const Route = createFileRoute("/_authed/repositories/")({
@@ -25,99 +29,130 @@ export const Route = createFileRoute("/_authed/repositories/")({
   errorComponent: RepositoriesLoadError,
 });
 
+type Repository = components["schemas"]["RepositoryResponse"];
+
+function matchesFilter(repository: Repository, filter: RepositoryFilter): boolean {
+  switch (filter) {
+    case "all":
+      return true;
+    case "noWebhook":
+      return !repository.hasWebhook && !repository.connectionHasWebhook;
+    case "unused":
+      return repository.stackCount !== null && Number(repository.stackCount) === 0;
+  }
+}
+
 /**
  * Git repositories stacks are deployed from: all of them for administrators, those their environments may deploy
  * from for editors, who add and change them too (ADR-0006).
  */
 function RepositoriesScreen() {
-  const { t, i18n } = useTranslation();
-  const { q = "" } = Route.useSearch();
+  const { t } = useTranslation();
+  const { q = "", show = "all" } = Route.useSearch();
   const navigate = Route.useNavigate();
   const { data: repositories } = useSuspenseQuery(repositoriesQuery);
   const text = q.trim().toLowerCase();
-  const shown = repositories.filter((r) => text === "" || r.name.toLowerCase().includes(text) || r.url.toLowerCase().includes(text));
+  const narrowed = repositories.filter((r) => text === "" || r.name.toLowerCase().includes(text) || r.url.toLowerCase().includes(text));
+  const shown = narrowed.filter((r) => matchesFilter(r, show));
+  const setSearch = (patch: { q?: string; show?: RepositoryFilter }) =>
+    void navigate({ search: (previous) => ({ ...previous, ...patch }), replace: true });
 
   return (
-    <div className="grid gap-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <p className="text-muted-foreground">{t("repositories.description")}</p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <AddRepositoryDialog />
-        </div>
-      </div>
-
-      <div className="grid max-w-sm gap-1.5">
-        <Label htmlFor="repository-search">{t("repositories.search")}</Label>
-        <div className="relative">
+    <div className="grid gap-4">
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="relative w-full sm:w-72">
           <SearchIcon className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2" />
           <Input
-            id="repository-search"
             type="search"
             className="pl-8"
+            aria-label={t("repositories.search")}
+            placeholder={t("repositories.searchPlaceholder")}
             value={q}
-            onChange={(event) => void navigate({ search: { q: event.target.value || undefined }, replace: true })}
+            onChange={(event) => setSearch({ q: event.target.value || undefined })}
           />
+        </div>
+        <FilterChips
+          label={t("repositories.filters.label")}
+          chips={repositoryFilters
+            .filter((f) => f === "all" || f === show || narrowed.some((r) => matchesFilter(r, f)))
+            .map((f) => ({
+              key: f,
+              label: t(`repositories.filters.${f}`),
+              count: narrowed.filter((r) => matchesFilter(r, f)).length,
+              tone: f === "noWebhook" ? ("warn" as const) : f === "unused" ? ("idle" as const) : undefined,
+            }))}
+          value={show}
+          onChange={(f) => setSearch({ show: f === "all" ? undefined : (f as RepositoryFilter) })}
+        />
+        <div className="sm:ml-auto">
+          <AddRepositoryDialog />
         </div>
       </div>
 
       {shown.length === 0 ? (
         <p className="text-muted-foreground">{repositories.length === 0 ? t("repositories.empty") : t("repositories.noMatches")}</p>
       ) : (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>{t("repositories.columns.name")}</TableHead>
-              <TableHead className="hidden md:table-cell">{t("repositories.columns.url")}</TableHead>
-              <TableHead className="hidden sm:table-cell">{t("repositories.columns.access")}</TableHead>
-              <TableHead className="hidden lg:table-cell">{t("repositories.columns.createdAt")}</TableHead>
-              <TableHead className="sr-only">{t("repositories.columns.actions")}</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {shown.map((repository) => (
-              <TableRow key={repository.id}>
-                <TableCell className="font-medium whitespace-normal">
-                  {repository.name}
-                  <div className="text-muted-foreground font-mono text-xs font-normal break-all md:hidden">{repository.url}</div>
-                </TableCell>
-                <TableCell className="hidden font-mono text-sm break-all whitespace-normal md:table-cell">{repository.url}</TableCell>
-                <TableCell className="hidden sm:table-cell">
-                  <div className="flex flex-wrap gap-1">
-                    {repository.connectionName ? (
-                      <Badge variant="secondary" title={t("repositories.access.connectionHint")}>
-                        <LockIcon data-icon="inline-start" />
-                        {repository.connectionName}
-                      </Badge>
-                    ) : (
-                      <Badge variant="outline">
-                        <LockOpenIcon data-icon="inline-start" />
-                        {t("repositories.access.public")}
-                      </Badge>
-                    )}
-                    {repository.hasWebhook && (
-                      <Badge variant="secondary">
-                        <WebhookIcon data-icon="inline-start" />
-                        {t("repositories.access.webhook")}
-                      </Badge>
-                    )}
-                    {!repository.hasWebhook && repository.connectionHasWebhook && (
-                      <Badge variant="secondary">
-                        <WebhookIcon data-icon="inline-start" />
-                        {t("repositories.access.connectionWebhook")}
-                      </Badge>
-                    )}
-                  </div>
-                </TableCell>
-                <TableCell className="hidden text-sm lg:table-cell">{formatDate(repository.createdAt, i18n.resolvedLanguage)}</TableCell>
-                <TableCell className="text-right">
-                  {repository.canManage && <EditRepositoryDialog repository={repository} />}
-                </TableCell>
+        <div className="bg-card rounded-[14px] border px-2 py-1">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>{t("repositories.columns.repository")}</TableHead>
+                <TableHead className="hidden sm:table-cell">{t("repositories.columns.connection")}</TableHead>
+                <TableHead className="hidden md:table-cell">{t("repositories.columns.webhook")}</TableHead>
+                <TableHead className="hidden lg:table-cell">{t("repositories.columns.usedBy")}</TableHead>
+                <TableHead className="sr-only">{t("repositories.columns.actions")}</TableHead>
               </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+            </TableHeader>
+            <TableBody>
+              {shown.map((repository) => (
+                <TableRow key={repository.id}>
+                  <TableCell className="whitespace-normal">
+                    <div className="font-semibold">{repository.name}</div>
+                    <div className="text-muted-foreground font-mono text-xs break-all">{repository.url}</div>
+                  </TableCell>
+                  <TableCell className="hidden text-sm sm:table-cell">
+                    {repository.connectionName ? (
+                      <span className="inline-flex items-center gap-1.5" title={t("repositories.access.connectionHint")}>
+                        <LockIcon className="text-muted-foreground size-3.5" aria-hidden />
+                        {repository.connectionName}
+                      </span>
+                    ) : (
+                      <span className="text-muted-foreground inline-flex items-center gap-1.5">
+                        <LockOpenIcon className="size-3.5" aria-hidden />
+                        {t("repositories.access.public")}
+                      </span>
+                    )}
+                  </TableCell>
+                  <TableCell className="hidden md:table-cell">
+                    {repository.hasWebhook ? (
+                      <StatePill tone="ok">
+                        <WebhookIcon className="size-3.5" aria-hidden />
+                        {t("repositories.access.webhook")}
+                      </StatePill>
+                    ) : repository.connectionHasWebhook ? (
+                      <StatePill tone="ok">
+                        <WebhookIcon className="size-3.5" aria-hidden />
+                        {t("repositories.access.connectionWebhook")}
+                      </StatePill>
+                    ) : (
+                      <StatePill tone="warn">{t("repositories.access.noWebhook")}</StatePill>
+                    )}
+                  </TableCell>
+                  <TableCell className="text-muted-foreground hidden text-xs lg:table-cell">
+                    {repository.stackCount === null
+                      ? "—"
+                      : Number(repository.stackCount) === 0
+                        ? t("repositories.noStacks")
+                        : t("repositories.stackCount", { count: Number(repository.stackCount) })}
+                  </TableCell>
+                  <TableCell className="text-right">
+                    {repository.canManage && <EditRepositoryDialog repository={repository} />}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
       )}
     </div>
   );

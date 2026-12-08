@@ -3,9 +3,10 @@ import { Link, createFileRoute } from "@tanstack/react-router";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { containersQuery, currentMetricsQuery, environmentsQuery, stacksQuery, unmanagedStacksQuery } from "@/api/queries";
-import { FilterXIcon, Loader2Icon, RefreshCwIcon, SearchIcon, XIcon } from "@/components/icons";
+import { FilterXIcon, Loader2Icon, SearchIcon, XIcon } from "@/components/icons";
 import { FilterChips } from "@/components/layout/filter-chips";
-import { Badge } from "@/components/ui/badge";
+import { StatePill } from "@/components/layout/state-pill";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { stackLink, unmanagedStackLink } from "@/features/navigation/paths";
 import { useRememberListSearch } from "@/components/navigation/use-remember-list-search";
 import { Button } from "@/components/ui/button";
@@ -60,15 +61,26 @@ function ContainersScreen() {
   };
 
   return (
-    <div className="grid gap-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="font-heading flex flex-wrap items-baseline gap-x-3 text-2xl font-semibold">
+    <div className="grid gap-4">
+      <div className="mb-2 flex flex-wrap items-start justify-between gap-4">
+        <div className="grid gap-1">
+          <h1 className="font-heading flex flex-wrap items-center gap-x-3 text-[26px] font-bold tracking-tight">
             {t("containers.title")}
-            {environment && <span className="text-muted-foreground text-lg font-medium">{environment.name}</span>}
+            {environment && (
+              <span className="bg-muted text-muted-foreground rounded-md px-2 py-0.5 text-[13px] font-semibold tracking-normal">{environment.name}</span>
+            )}
           </h1>
-          <p className="text-muted-foreground mt-1">{t("containers.description")}</p>
+          {environment?.isOnline && <ContainersSummary environment={environment} />}
         </div>
+        <Select value={search.group ?? "stack"} onValueChange={(value) => value && setSearch({ group: value === "stack" ? undefined : "none" })}>
+          <SelectTrigger aria-label={t("containers.grouping.label")}>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent align="end">
+            <SelectItem value="stack">{t("containers.grouping.stack")}</SelectItem>
+            <SelectItem value="none">{t("containers.grouping.none")}</SelectItem>
+          </SelectContent>
+        </Select>
       </div>
 
       {environment === undefined ? (
@@ -81,6 +93,23 @@ function ContainersScreen() {
   );
 }
 
+/** "N containers in N stacks · N unmanaged projects", from the lists the table loads anyway. */
+function ContainersSummary({ environment }: { environment: Environment }) {
+  const { t } = useTranslation();
+  const containers = useQuery({ ...containersQuery(environment.id), enabled: environment.isOnline }).data;
+  const unmanaged = useQuery({ ...unmanagedStacksQuery(environment.id), enabled: environment.isOnline }).data;
+  if (containers === undefined) {
+    return null;
+  }
+  const stacks = new Set(containers.filter((c) => c.stackName !== null).map((c) => c.stackName)).size;
+  return (
+    <p className="text-muted-foreground flex flex-wrap gap-x-3.5 text-[13px]">
+      <span>{t("containers.summary", { containers: containers.length, stacks })}</span>
+      {unmanaged && unmanaged.length > 0 && <span>{t("containers.unmanagedProjects", { count: unmanaged.length })}</span>}
+    </p>
+  );
+}
+
 function EnvironmentContainers({
   environment,
   search,
@@ -90,7 +119,7 @@ function EnvironmentContainers({
   search: ContainersSearch;
   setSearch: (patch: Partial<ContainersSearch>) => void;
 }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const live = useLiveStatus();
   const containers = useQuery({
     ...containersQuery(environment.id),
@@ -122,7 +151,6 @@ function EnvironmentContainers({
   const narrowed = filterContainers(all, { ...search, state: undefined });
   const state = search.state ?? "all";
   const filtered = (search.stack ?? ALL_STACKS) !== ALL_STACKS || state !== "all" || !!search.q;
-  const stackCount = new Set(all.filter((c) => c.stackName !== null).map((c) => c.stackName)).size;
   const metrics = current.data;
   const usage: ContainerUsage | undefined =
     metrics && metrics.at !== null
@@ -137,11 +165,15 @@ function EnvironmentContainers({
     if (group.stackName === null) {
       return t("containers.outsideStacks");
     }
-    if (managed.data?.some((stack) => stack.name === group.stackName)) {
+    const stack = managed.data?.find((s) => s.name === group.stackName);
+    if (stack) {
       return (
-        <Link {...stackLink(environment.slug, group.stackName)} className="hover:underline">
-          {group.stackName}
-        </Link>
+        <span className="flex items-center gap-2">
+          <Link {...stackLink(environment.slug, stack.name)} className="hover:underline">
+            {stack.name}
+          </Link>
+          {stack.heldCommit && <StatePill tone="warn">{t("stack.status.held").toLowerCase()}</StatePill>}
+        </span>
       );
     }
     if (unmanaged.data?.some((stack) => stack.name === group.stackName)) {
@@ -150,7 +182,7 @@ function EnvironmentContainers({
           <Link {...unmanagedStackLink(environment.slug, group.stackName)} className="hover:underline">
             {group.stackName}
           </Link>
-          <Badge variant="outline">{t("containers.unmanaged")}</Badge>
+          <StatePill tone="idle">{t("containers.unmanaged")}</StatePill>
         </span>
       );
     }
@@ -160,17 +192,17 @@ function EnvironmentContainers({
   return (
     // One column that may shrink: a wide table scrolls inside its card instead of widening the page.
     <div className="grid grid-cols-1 gap-4">
-      {all.length > 0 && (
-        <p className="text-muted-foreground -mt-4 text-sm">{t("containers.summary", { containers: all.length, stacks: stackCount })}</p>
-      )}
       <div className="flex flex-wrap items-center gap-3">
         <div className="relative w-full sm:w-72">
           <SearchIcon className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2" />
+          <kbd className="text-muted-foreground pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 rounded border px-1.5 font-mono text-[11px]">
+            /
+          </kbd>
           <Input
             type="search"
-            className="pl-8"
+            className="pr-8 pl-8"
             aria-label={t("containers.filters.search")}
-            placeholder={t("containers.filters.search")}
+            placeholder={t("containers.filters.searchPlaceholder")}
             value={search.q ?? ""}
             onChange={(event) => setSearch({ q: event.target.value === "" ? undefined : event.target.value })}
           />
@@ -183,7 +215,7 @@ function EnvironmentContainers({
               key: f,
               label: t(`containers.filters.states.${f}`),
               count: narrowed.filter((c) => matchesStateFilter(c, f)).length,
-              tone: f === "problems" ? ("bad" as const) : undefined,
+              tone: f === "problems" ? ("bad" as const) : f === "stopped" ? ("idle" as const) : f === "running" ? ("ok" as const) : undefined,
             }))}
           value={state}
           onChange={(f) => setSearch({ state: f === "all" ? undefined : (f as StateFilter) })}
@@ -200,14 +232,6 @@ function EnvironmentContainers({
             {t("containers.filters.reset")}
           </Button>
         )}
-        <Button variant="outline" className="sm:ml-auto" disabled={containers.isFetching} onClick={() => void containers.refetch()}>
-          {containers.isFetching ? (
-            <Loader2Icon data-icon="inline-start" className="animate-spin" />
-          ) : (
-            <RefreshCwIcon data-icon="inline-start" />
-          )}
-          {t("containers.refresh")}
-        </Button>
       </div>
 
       {containers.isPending ? (
@@ -224,29 +248,21 @@ function EnvironmentContainers({
       ) : (
         <>
           {shown.length > 0 && (
-            <div className="bg-card rounded-xl border px-2 py-1">
+            <div className="bg-card rounded-[14px] border px-2 py-1">
               <ContainerTable
                 environmentId={environment.id}
                 containers={shown}
-                groupTitle={groupTitle}
+                groupTitle={search.group === "none" ? undefined : groupTitle}
                 openAll={!!search.q?.trim() || state !== "all" || search.stack !== undefined}
                 usage={usage}
               />
             </div>
           )}
-          <p className="text-muted-foreground text-sm">
-            {shown.length === 0
-              ? t("containers.noMatches")
-              : t("containers.count", { shown: shown.length, total: all.length })}
-            {containers.dataUpdatedAt > 0 && (
-              <>
-                {" · "}
-                {t("containers.updatedAt", {
-                  time: new Intl.DateTimeFormat(i18n.resolvedLanguage, { timeStyle: "medium" }).format(containers.dataUpdatedAt),
-                })}
-              </>
-            )}
-          </p>
+          {(filtered || shown.length === 0) && (
+            <p className="text-muted-foreground text-sm">
+              {shown.length === 0 ? t("containers.noMatches") : t("containers.count", { shown: shown.length, total: all.length })}
+            </p>
+          )}
         </>
       )}
     </div>

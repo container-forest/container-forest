@@ -5,11 +5,13 @@ import { z } from "zod";
 import { userQuery } from "@/api/queries";
 import { PageHeader } from "@/components/layout/page-header";
 import { type RouteTab, RouteTabs } from "@/components/layout/route-tabs";
-import { BackLink, useBack } from "@/components/navigation/back-link";
+import { Breadcrumbs, type Crumb } from "@/components/layout/breadcrumbs";
+import { useOriginBack } from "@/components/navigation/back-link";
 import { UserLoadError } from "@/components/users/user-cards";
-import { UserKindBadge, UserStatusBadge, UserTwoFactorBadge } from "@/components/users/user-badges";
+import { UserAvatar, UserKindBadge, UserStatusBadge } from "@/components/users/user-badges";
+import { userStatus } from "@/lib/users";
 import { fromSearchSchema, rememberedListSearch } from "@/features/navigation/back";
-import { formatDateTime } from "@/lib/format";
+import { formatDate } from "@/lib/format";
 
 export const Route = createFileRoute("/_authed/users/$userId")({
   validateSearch: z.object({ from: fromSearchSchema }),
@@ -32,27 +34,45 @@ function UserLayout() {
   const { data } = useSuspenseQuery(userQuery(userId));
   const { user } = data;
   const now = new Date();
-  const back = useBack(Route.useSearch().from, {}, { link: { to: "/users", search: rememberedListSearch("users") ?? {} }, label: t("user.back") });
+  const back = useOriginBack(Route.useSearch().from, {});
   const routeTabs: RouteTab[] = tabs.map((tab) => ({
     key: tab.key,
     label: t(`user.tabs.${tab.key}`),
     link: { to: tab.to, params: { userId } },
     exact: "exact" in tab,
+    count: tab.key === "roles" ? data.roleAssignments.length : undefined,
   }));
+  const crumbs: Crumb[] = [
+    { label: t("layout.nav.users"), link: { to: "/users", search: rememberedListSearch("users") ?? {} } },
+    { label: user.userName },
+  ];
 
   return (
     <div className="mx-auto grid w-full max-w-4xl gap-6">
       <PageHeader
-        back={<BackLink {...back} />}
-        title={user.userName}
+        back={<Breadcrumbs items={crumbs} back={back} />}
+        title={
+          <span className="flex items-center gap-3">
+            <UserAvatar name={user.userName} className="size-11 text-lg" />
+            {user.userName}
+          </span>
+        }
         badges={
           <>
             <UserKindBadge user={user} />
-            <UserTwoFactorBadge user={user} />
-            <UserStatusBadge user={user} now={now} />
+            {userStatus(user, now) !== "active" && <UserStatusBadge user={user} now={now} />}
           </>
         }
-        meta={t("user.createdAt", { date: formatDateTime(user.createdAt, i18n.resolvedLanguage) })}
+        meta={
+          <>
+            <span>{t("user.createdAt", { date: formatDate(user.createdAt, i18n.resolvedLanguage) })}</span>
+            {user.isActive && (
+              <span className={user.twoFactorEnabled ? undefined : "text-warn"}>
+                {user.twoFactorEnabled ? t("myAccount.twoFactorOn") : t("myAccount.twoFactorOff")}
+              </span>
+            )}
+          </>
+        }
       />
       <RouteTabs label={t("user.tabs.label")} tabs={routeTabs} />
       <Outlet />

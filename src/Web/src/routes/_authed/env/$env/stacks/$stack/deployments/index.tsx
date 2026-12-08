@@ -5,11 +5,11 @@ import { z } from "zod";
 import { hasStatus } from "@/api/client";
 import { deploymentsQuery, stackQuery } from "@/api/queries";
 import { ErrorText } from "@/components/form-messages";
-import { Loader2Icon, RefreshCwIcon } from "@/components/icons";
-import { DeploymentStatusBadge } from "@/components/stacks/deployment-status-badge";
-import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useNow } from "@/components/home/home-cards";
+import { FilterChips } from "@/components/layout/filter-chips";
+import { type PillTone, StatePill } from "@/components/layout/state-pill";
+import { DeploymentDot } from "@/components/stacks/stack-cards";
+import { Card } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import {
   DEPLOYMENT_POLL_MS,
@@ -21,16 +21,17 @@ import {
   splitDuration,
 } from "@/features/stacks/model";
 import { deploymentLink } from "@/features/navigation/paths";
-import { formatDateTime } from "@/lib/format";
+import { formatAgo, formatDateTime } from "@/lib/format";
 import { rowClass, rowLinkClass } from "@/lib/row-link";
 import { useLiveStatus } from "@/components/live/hub-provider";
 import { pollingInterval } from "@/features/live/model";
 
-const statusFilters = ["all", "unfinished", "Succeeded", "Failed", "Cancelled"] as const;
-type StatusFilter = (typeof statusFilters)[number];
+/** The chips over the history: by outcome, or by what started the deployment. */
+const filters = ["all", "unfinished", "Failed", "Rollback", "Webhook", "ImageUpdate", "DeployHook", "Manual", "SecretEdit", "Rehydrate"] as const;
+type Filter = (typeof filters)[number];
 
 const searchSchema = z.object({
-  status: z.enum(statusFilters).optional().catch(undefined),
+  show: z.enum(filters).optional().catch(undefined),
 });
 
 export const Route = createFileRoute("/_authed/env/$env/stacks/$stack/deployments/")({
@@ -44,120 +45,157 @@ export const Route = createFileRoute("/_authed/env/$env/stacks/$stack/deployment
   errorComponent: HistoryLoadError,
 });
 
-function matches(deployment: Deployment, filter: StatusFilter): boolean {
-  return filter === "all" || (filter === "unfinished" ? !isFinished(deployment.status) : deployment.status === filter);
+function matches(deployment: Deployment, filter: Filter): boolean {
+  switch (filter) {
+    case "all":
+      return true;
+    case "unfinished":
+      return !isFinished(deployment.status);
+    case "Failed":
+      return deployment.status === "Failed";
+    default:
+      return deployment.trigger === filter;
+  }
 }
 
-/** Every recent deployment of one stack, newest first, with a status filter kept in the URL. */
+const endorsementTone: Record<Deployment["endorsement"], PillTone> = {
+  NotChecked: "idle",
+  Signed: "ok",
+  ApprovedUnsigned: "warn",
+  ImageUpdate: "ok",
+  SecretEdit: "ok",
+  Reencryption: "ok",
+  AlreadyDeployed: "idle",
+  Rejected: "bad",
+};
+
+/** Every recent deployment of one stack, newest first, with chips by outcome and trigger kept in the URL. */
 function DeploymentHistoryScreen() {
   const { t, i18n } = useTranslation();
   const { stackId } = Route.useRouteContext();
   const { env } = Route.useParams();
-  const { status = "all" } = Route.useSearch();
+  const { show = "all" } = Route.useSearch();
   const navigate = Route.useNavigate();
   const { data: stack } = useSuspenseQuery(stackQuery(stackId));
   const live = useLiveStatus();
-  const { data: deployments, isFetching, refetch } = useSuspenseQuery({
+  const now = useNow();
+  const { data: deployments } = useSuspenseQuery({
     ...deploymentsQuery(stackId),
     refetchInterval: (query) =>
       query.state.data && hasUnfinished(query.state.data) ? pollingInterval(live, DEPLOYMENT_POLL_MS) : false,
   });
-  const shown = deployments.filter((d) => matches(d, status));
-  const now = new Date();
-
-  const duration = (deployment: Deployment) => {
-    const seconds = durationSeconds(deployment, now);
-    return seconds === null ? "—" : t("deployments.duration", splitDuration(seconds));
+  const shown = deployments.filter((d) => matches(d, show));
+  const shortDuration = (seconds: number) => {
+    const { minutes, seconds: rest } = splitDuration(seconds);
+    return minutes > 0 ? t("deployments.durationMinutes", { minutes, seconds: rest }) : t("deployments.durationSeconds", { seconds: rest });
   };
+  const longest = Math.max(1, ...deployments.map((d) => durationSeconds(d, now) ?? 0));
+  const chips = filters
+    .map((key) => ({ key, count: deployments.filter((d) => matches(d, key)).length }))
+    .filter((chip) => chip.key === "all" || chip.key === show || chip.count > 0)
+    .map((chip) => ({
+      ...chip,
+      label: t(`deployments.chips.${chip.key}`),
+      tone: chip.key === "Failed" ? ("bad" as const) : chip.key === "unfinished" ? ("warn" as const) : undefined,
+    }));
 
   return (
-    <div className="grid gap-6">
-      <div className="flex flex-wrap items-end gap-3">
-        <div className="grid gap-1.5">
-          <Label htmlFor="deployment-status">{t("deployments.filter")}</Label>
-          <Select
-            value={status}
-            onValueChange={(value) =>
-              value !== "" &&
-              void navigate({ search: { status: value === "all" ? undefined : (value as StatusFilter) }, replace: true })
-            }
-          >
-            <SelectTrigger id="deployment-status" className="min-w-44">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {statusFilters.map((filter) => (
-                <SelectItem key={filter} value={filter}>
-                  {t(`deployments.filters.${filter}`)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-        <Button variant="outline" disabled={isFetching} onClick={() => void refetch()}>
-          {isFetching ? <Loader2Icon data-icon="inline-start" className="animate-spin" /> : <RefreshCwIcon data-icon="inline-start" />}
-          {t("stacks.refresh")}
-        </Button>
-      </div>
+    <div className="grid gap-4">
+      <FilterChips
+        label={t("deployments.filter")}
+        chips={chips}
+        value={show}
+        onChange={(key) => void navigate({ search: { show: key === "all" ? undefined : (key as Filter) }, replace: true })}
+      />
 
       {deployments.length === 0 ? (
         <p className="text-muted-foreground">{t("deployments.empty")}</p>
+      ) : shown.length === 0 ? (
+        <p className="text-muted-foreground">{t("deployments.noMatches")}</p>
       ) : (
-        <>
+        <Card className="px-4 py-2">
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>{t("deployments.columns.status")}</TableHead>
-                <TableHead>{t("deployments.columns.queuedAt")}</TableHead>
-                <TableHead className="hidden sm:table-cell">{t("deployments.columns.commit")}</TableHead>
+                <TableHead className="w-4">
+                  <span className="sr-only">{t("deployments.columns.status")}</span>
+                </TableHead>
+                <TableHead>{t("deployments.columns.commit")}</TableHead>
                 <TableHead className="hidden md:table-cell">{t("deployments.columns.kind")}</TableHead>
                 <TableHead className="hidden lg:table-cell">{t("deployments.columns.duration")}</TableHead>
-                <TableHead className="hidden lg:table-cell">{t("deployments.columns.error")}</TableHead>
+                <TableHead className="hidden md:table-cell">{t("deployments.columns.endorsement")}</TableHead>
+                <TableHead className="text-right">{t("deployments.columns.when")}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {shown.map((deployment) => (
-                <TableRow key={deployment.id} className={rowClass}>
-                  <TableCell>
-                    <DeploymentStatusBadge status={deployment.status} />
-                  </TableCell>
-                  <TableCell className="whitespace-nowrap">
-                    <Link {...deploymentLink(env, stack.name, deployment.number)} className={rowLinkClass}>
-                      {formatDateTime(deployment.queuedAt, i18n.resolvedLanguage)}
-                    </Link>
-                  </TableCell>
-                  <TableCell className="hidden text-sm sm:table-cell">
-                    <span className="font-mono">{shortCommit(deployment.commit) ?? "—"}</span>
-                    {deployment.commitSubject && (
-                      <div className="max-w-80 truncate" title={deployment.commitSubject}>
-                        {deployment.commitSubject}
+              {shown.map((deployment) => {
+                const seconds = durationSeconds(deployment, now);
+                const running = !isFinished(deployment.status);
+                return (
+                  <TableRow key={deployment.id} className={rowClass}>
+                    <TableCell>
+                      <DeploymentDot status={deployment.status} />
+                    </TableCell>
+                    <TableCell className="max-w-0 min-w-56 whitespace-normal">
+                      <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
+                        <Link
+                          {...deploymentLink(env, stack.name, deployment.number)}
+                          className={`truncate font-semibold ${rowLinkClass}`}
+                          title={deployment.commitSubject ?? undefined}
+                        >
+                          {deployment.commitSubject ?? t("deployment.title", { date: formatDateTime(deployment.queuedAt, i18n.resolvedLanguage) })}
+                        </Link>
+                        <span className="text-muted-foreground font-mono text-xs">{shortCommit(deployment.commit) ?? "—"}</span>
+                        {running && <StatePill tone="idle">{t("deployments.runningNow")}</StatePill>}
                       </div>
-                    )}
-                    {deployment.endorsement !== "NotChecked" && (
-                      <div className="text-muted-foreground text-xs" title={t("deployments.columns.endorsement")}>
-                        {t(`deployment.endorsement.status.${deployment.endorsement}`, { name: deployment.signedBy ?? "—" })}
-                      </div>
-                    )}
-                  </TableCell>
-                  <TableCell className="hidden text-sm md:table-cell">
-                    {t(`deployments.trigger.${deployment.trigger}`)}
-                    {deployment.pullPolicy === "Always" && (
-                      <div className="text-muted-foreground text-xs">{t("deployments.withPull")}</div>
-                    )}
-                    {deployment.unchanged && <div className="text-muted-foreground text-xs">{t("deployments.unchanged")}</div>}
-                  </TableCell>
-                  <TableCell className="hidden text-sm whitespace-nowrap lg:table-cell">{duration(deployment)}</TableCell>
-                  <TableCell className="text-destructive hidden max-w-72 truncate text-sm lg:table-cell" title={deployment.error ?? undefined} lang="en">
-                    {deployment.error}
-                  </TableCell>
-                </TableRow>
-              ))}
+                      {deployment.status === "Failed" && deployment.error && (
+                        <div className="text-bad truncate text-xs" lang="en" title={deployment.error}>
+                          {deployment.error}
+                        </div>
+                      )}
+                    </TableCell>
+                    <TableCell className="hidden md:table-cell">
+                      {t(`stack.header.by.${deployment.trigger}`)}
+                      {deployment.pullPolicy === "Always" && <div className="text-muted-foreground text-xs">{t("deployments.withPull")}</div>}
+                    </TableCell>
+                    <TableCell className="hidden lg:table-cell">
+                      {seconds === null ? (
+                        <span className="text-muted-foreground">—</span>
+                      ) : (
+                        <span className="grid grid-cols-[3.5rem_5rem] items-center gap-2.5">
+                          <span className="tabular-nums">{shortDuration(seconds)}</span>
+                          <span aria-hidden className="bg-muted h-1 overflow-hidden rounded-full">
+                            <span
+                              className={`block h-full rounded-full ${deployment.status === "Failed" ? "bg-bad" : "bg-primary"}`}
+                              style={{ width: `${Math.max(2, (seconds / longest) * 100)}%` }}
+                            />
+                          </span>
+                        </span>
+                      )}
+                    </TableCell>
+                    <TableCell className="hidden md:table-cell">
+                      {deployment.endorsement === "NotChecked" ? (
+                        <span className="text-muted-foreground">—</span>
+                      ) : (
+                        <StatePill
+                          tone={endorsementTone[deployment.endorsement]}
+                          title={t(`deployment.endorsement.status.${deployment.endorsement}`, { name: deployment.signedBy ?? "—" })}
+                        >
+                          {t(`deployments.endorsementShort.${deployment.endorsement}`)}
+                        </StatePill>
+                      )}
+                    </TableCell>
+                    <TableCell className="text-muted-foreground text-right text-[13px]">
+                      <time dateTime={deployment.queuedAt} title={formatDateTime(deployment.queuedAt, i18n.resolvedLanguage)}>
+                        {formatAgo(deployment.queuedAt, now, i18n.resolvedLanguage)}
+                      </time>
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
             </TableBody>
           </Table>
-          <p className="text-muted-foreground text-sm">
-            {shown.length === 0 ? t("deployments.noMatches") : t("deployments.count", { shown: shown.length, total: deployments.length })}
-          </p>
-        </>
+        </Card>
       )}
     </div>
   );

@@ -1,10 +1,12 @@
 import { useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { containersQuery } from "@/api/queries";
 import { useDeployStackMutation, useStackActionMutation } from "@/api/stacks";
 import { ConfirmAction } from "@/components/confirm-action";
-import { Loader2Icon, PlayIcon, RotateCwIcon, SquareIcon } from "@/components/icons";
+import { Loader2Icon, MoreHorizontalIcon, PlayIcon, RotateCwIcon, SquareIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import type { MessageKey } from "@/i18n";
 import { type Stack, type StackAction, describeError } from "@/features/stacks/model";
 
@@ -16,8 +18,7 @@ export type StackQuickResult =
   | { kind: "error"; stack: string; key: MessageKey; detail?: string };
 
 /**
- * The stack's actions as icon buttons, in the order of the containers' (start, stop, restart): deploy, take down
- * and restart. Take down and restart ask first. Shown only where the user may do them; the aggregator decides anyway.
+ * The stack's actions in a ⋯ menu: deploy, restart and take down. Take down and restart ask first. Shown only where the user may do them; the aggregator decides anyway.
  */
 export function StackQuickActions({ stack, onResult }: { stack: Stack; onResult: (result: StackQuickResult | undefined) => void }) {
   const { t } = useTranslation();
@@ -25,6 +26,7 @@ export function StackQuickActions({ stack, onResult }: { stack: Stack; onResult:
   const deploy = useDeployStackMutation(stack.id);
   const action = useStackActionMutation(stack.id);
   const busy = deploy.isPending || action.isPending;
+  const [confirm, setConfirm] = useState<"down" | "restart">();
   // Containers of the stack change with every action; their list may be open elsewhere.
   const refreshContainers = () => queryClient.invalidateQueries({ queryKey: containersQuery(stack.environmentId).queryKey });
 
@@ -57,54 +59,58 @@ export function StackQuickActions({ stack, onResult }: { stack: Stack; onResult:
 
   // System stacks are updated through the helper container, not from here; a stack never deployed has nothing to stop.
   const deployed = stack.deployedCommit !== null;
-  const spinner = <Loader2Icon className="animate-spin" />;
 
   if (stack.isSystem || (!stack.canDeploy && !stack.canRestart)) {
-    return <span className="text-muted-foreground text-sm">{t("containers.viewOnly")}</span>;
+    return null;
   }
 
   return (
-    <div className="flex items-center justify-end gap-1">
-      {stack.canDeploy && (
-        <Button
-          variant="ghost"
-          size="icon"
-          title={t("stack.actions.deploy")}
-          aria-label={`${t("stack.actions.deploy")}: ${stack.name}`}
-          disabled={busy}
-          onClick={onDeploy}
-        >
-          {deploy.isPending ? spinner : <PlayIcon />}
-        </Button>
-      )}
-      {stack.canDeploy && (
-        <ConfirmAction
-          variant="ghost"
-          size="icon"
-          title={t("stack.actions.confirmDown.title", { name: stack.name })}
-          description={t("stack.actions.confirmDown.description")}
-          confirmLabel={t("stack.actions.down")}
-          disabled={busy || !deployed}
-          label={`${t("stack.actions.down")}: ${stack.name}`}
-          onConfirm={() => onAction("down")}
-        >
-          {action.isPending && action.variables?.action === "down" ? spinner : <SquareIcon />}
-        </ConfirmAction>
-      )}
-      {stack.canRestart && (
-        <ConfirmAction
-          variant="ghost"
-          size="icon"
-          title={t("stack.actions.confirmRestart.title", { name: stack.name })}
-          description={t("stack.actions.confirmRestart.description")}
-          confirmLabel={t("stack.actions.restart")}
-          disabled={busy || !deployed}
-          label={`${t("stack.actions.restart")}: ${stack.name}`}
-          onConfirm={() => onAction("restart")}
-        >
-          {action.isPending && action.variables?.action === "restart" ? spinner : <RotateCwIcon />}
-        </ConfirmAction>
-      )}
-    </div>
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button variant="outline" size="icon-sm" aria-label={`${t("stacks.columns.actions")}: ${stack.name}`} disabled={busy}>
+            {busy ? <Loader2Icon className="animate-spin" /> : <MoreHorizontalIcon />}
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          {stack.canDeploy && (
+            <DropdownMenuItem onSelect={onDeploy}>
+              <PlayIcon />
+              {t("stack.actions.deploy")}
+            </DropdownMenuItem>
+          )}
+          {stack.canRestart && (
+            <DropdownMenuItem disabled={!deployed} onSelect={() => setConfirm("restart")}>
+              <RotateCwIcon />
+              {t("stack.actions.restart")}
+            </DropdownMenuItem>
+          )}
+          {stack.canDeploy && (
+            <DropdownMenuItem variant="destructive" disabled={!deployed} onSelect={() => setConfirm("down")}>
+              <SquareIcon />
+              {t("stack.actions.down")}
+            </DropdownMenuItem>
+          )}
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <ConfirmAction
+        open={confirm === "down"}
+        onOpenChange={(open) => !open && setConfirm(undefined)}
+        title={t("stack.actions.confirmDown.title", { name: stack.name })}
+        description={t("stack.actions.confirmDown.description")}
+        confirmLabel={t("stack.actions.down")}
+        label={`${t("stack.actions.down")}: ${stack.name}`}
+        onConfirm={() => onAction("down")}
+      />
+      <ConfirmAction
+        open={confirm === "restart"}
+        onOpenChange={(open) => !open && setConfirm(undefined)}
+        title={t("stack.actions.confirmRestart.title", { name: stack.name })}
+        description={t("stack.actions.confirmRestart.description")}
+        confirmLabel={t("stack.actions.restart")}
+        label={`${t("stack.actions.restart")}: ${stack.name}`}
+        onConfirm={() => onAction("restart")}
+      />
+    </>
   );
 }

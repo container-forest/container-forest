@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
+import { InstallCard } from "@/components/pwa/install-card";
 import { BackdropCard, PaletteCard } from "@/components/seasons/season-card";
 
 export const Route = createFileRoute("/_authed/me/appearance")({
@@ -11,15 +12,12 @@ function AppearanceScreen() {
   const { t } = useTranslation();
 
   return (
-    <div className="mx-auto grid w-full max-w-2xl gap-6">
-      <div>
-        <h2 className="font-heading text-xl font-semibold">{t("appearance.title")}</h2>
-        <p className="text-muted-foreground mt-1">{t("appearance.description")}</p>
-      </div>
-
+    <>
+      <p className="text-muted-foreground text-sm">{t("appearance.description")}</p>
+      <InstallCard />
       <BackdropCard />
       {/* Last: the theme mushrooms' meadow closes the page. */}
       <PaletteCard />
-    </div>
+    </>
   );
 }

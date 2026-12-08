@@ -386,7 +386,7 @@ function ReencryptionTable({ result }: { result: ReencryptionResult }) {
                   </div>
                 ))}
                 {branch.unregistered.length > 0 && (
-                  <div className="text-xs text-amber-600 dark:text-amber-400">
+                  <div className="text-xs text-warn">
                     {t("keys.recovery.reencrypt.unregistered", { keys: branch.unregistered.join(", ") })}
                   </div>
                 )}

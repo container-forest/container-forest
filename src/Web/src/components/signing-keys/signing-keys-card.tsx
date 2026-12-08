@@ -5,7 +5,7 @@ import { useAddSigningKeyMutation, useRemoveSigningKeyMutation, useUpdateSigning
 import { ErrorText } from "@/components/form-messages";
 import { Loader2Icon, PencilIcon, PlusIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { SettingRow, SettingsGroup } from "@/components/layout/setting-rows";
 import { type SigningKey, editFormOf, toAddSigningKeyRequest, toUpdateSigningKeyRequest } from "@/features/signing-keys/model";
 import { describeError } from "@/features/stacks/model";
 import { SigningKeyDialog } from "./signing-key-dialog";
@@ -20,15 +20,14 @@ export function SigningKeysCard() {
   const removeError = remove.error ? describeError(remove.error) : undefined;
 
   return (
-    <Card>
-      <CardHeader className="flex flex-wrap items-start justify-between gap-3">
-        <div className="grid gap-1.5">
-          <CardTitle>{t("signingKeys.title")}</CardTitle>
-          <CardDescription>{t("signingKeys.description")}</CardDescription>
-        </div>
+    <SettingsGroup title={t("signingKeys.title")} description={t("signingKeys.description")}>
+      <SettingRow
+        title={t("signingKeys.setupTitle")}
+        description={<span className="font-mono text-xs">{t("signingKeys.setup")}</span>}
+        control={
         <SigningKeyDialog
           trigger={
-            <Button>
+            <Button size="sm">
               <PlusIcon data-icon="inline-start" />
               {t("signingKeys.add")}
             </Button>
@@ -38,9 +37,9 @@ export function SigningKeysCard() {
           failedKey="signingKeys.addFailed"
           onSubmit={(form) => add.mutateAsync(toAddSigningKeyRequest(form))}
         />
-      </CardHeader>
-      <CardContent className="grid gap-3">
-        <p className="text-muted-foreground font-mono text-xs break-words">{t("signingKeys.setup")}</p>
+        }
+      />
+      <div className="grid gap-3 px-4 py-3.5">
         {keys.isPending ? (
           <p className="text-muted-foreground flex items-center gap-2 text-sm">
             <Loader2Icon className="animate-spin" />
@@ -65,8 +64,8 @@ export function SigningKeysCard() {
             </ErrorText>
           )}
         </div>
-      </CardContent>
-    </Card>
+      </div>
+    </SettingsGroup>
   );
 }
 

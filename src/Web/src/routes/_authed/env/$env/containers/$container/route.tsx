@@ -1,16 +1,18 @@
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
-import { Link, Outlet, createFileRoute, useSearch } from "@tanstack/react-router";
+import { Outlet, createFileRoute, useSearch } from "@tanstack/react-router";
 import { z } from "zod";
 import { useTranslation } from "react-i18next";
-import { containersQuery, environmentsQuery } from "@/api/queries";
+import { containersQuery, environmentsQuery, stacksQuery } from "@/api/queries";
+import { Breadcrumbs, type Crumb } from "@/components/layout/breadcrumbs";
+import { StatePill } from "@/components/layout/state-pill";
 import { ContainerHeaderActions } from "@/components/containers/container-header-actions";
 import { PageHeader } from "@/components/layout/page-header";
 import { ContainerTabs } from "@/components/metrics/container-tabs";
-import { BackLink, useBack } from "@/components/navigation/back-link";
+import { useOriginBack } from "@/components/navigation/back-link";
 import { Badge } from "@/components/ui/badge";
-import { stateFilterOf } from "@/features/containers/model";
+import { containerStateLabel, uptimeOf } from "@/features/containers/model";
 import { listSearchFor } from "@/features/navigation/back";
-import { containersLink, stackLink } from "@/features/navigation/paths";
+import { containersLink, environmentLink, stackLink, stacksLink, unmanagedStackLink } from "@/features/navigation/paths";
 import { findContainer } from "@/features/terminal/model";
 
 /**
@@ -23,8 +25,6 @@ export const Route = createFileRoute("/_authed/env/$env/containers/$container")(
   component: ContainerLayout,
 });
 
-const stateVariant = { running: "default", stopped: "secondary", other: "outline" } as const;
-
 function ContainerLayout() {
   const { t } = useTranslation();
   const { env, container: name } = Route.useParams();
@@ -33,40 +33,54 @@ function ContainerLayout() {
   const environment = useSuspenseQuery(environmentsQuery).data.find((e) => e.id === environmentId);
   const containers = useQuery({ ...containersQuery(environmentId), enabled: environment?.isOnline === true });
   const container = findContainer(containers.data ?? [], name);
-  const back = useBack(from, { env }, {
-    link: { ...containersLink(env), search: listSearchFor("containers", environmentId) },
-    label: t("containerLogs.back"),
-  });
+  const back = useOriginBack(from, { env });
+  const stacks = useQuery(stacksQuery(environmentId));
+  const stackName = container?.stackName ?? null;
+  const managed = stackName !== null && stacks.data?.some((s) => s.name === stackName);
+  const state = container && containerStateLabel(container);
+  const uptime = container && uptimeOf(container);
+  // Under its stack when it has one (managed or a compose project started by hand), else under the containers list.
+  const crumbs: Crumb[] = [
+    { label: environment?.name ?? env, link: environmentLink(env) },
+    ...(stackName !== null && !container?.isSystem
+      ? [
+          { label: t("layout.nav.stacks"), link: { ...stacksLink(env), search: listSearchFor("stacks", environmentId) } },
+          { label: stackName, link: managed ? stackLink(env, stackName) : unmanagedStackLink(env, stackName) },
+        ]
+      : [{ label: t("layout.nav.containers"), link: { ...containersLink(env), search: listSearchFor("containers", environmentId) } }]),
+    { label: name },
+  ];
 
   return (
-    <div className="grid gap-6">
+    <div className="grid gap-6 max-md:pb-20">
       <PageHeader
-        back={<BackLink {...back} />}
+        back={<Breadcrumbs items={crumbs} back={back} />}
         title={name}
         badges={
-          container && (
+          container &&
+          state && (
             <>
-              <Badge variant={stateVariant[stateFilterOf(container.state)]}>{t(container.completed ? "containers.states.Completed" : `containers.states.${container.state}`)}</Badge>
+              <StatePill tone={state.tone} dot title={container.statusText}>
+                {state.label === "healthy" || state.label === "unhealthy" || state.label === "starting"
+                  ? t(`containers.health.${state.label}`)
+                  : t(`containers.states.${state.label}`)}
+              </StatePill>
               {container.isSystem && <Badge variant="outline">{t("containers.system")}</Badge>}
             </>
           )
         }
         meta={
-          <>
-            {environment && <span>{environment.name}</span>}
-            {container && <span className="font-mono">{container.image}</span>}
-            {container?.stackName &&
-              (container.isSystem ? (
-                <span>{container.stackName}</span>
-              ) : (
-                <Link {...stackLink(env, container.stackName)} className="hover:text-foreground underline underline-offset-4">
-                  {container.stackName}
-                </Link>
-              ))}
-            {container && <span>{container.statusText}</span>}
-          </>
+          container && (
+            <>
+              <span className="font-mono">{container.image}</span>
+              {stackName !== null && <span>{t("containerLogs.stackOf", { name: stackName })}</span>}
+              <span>{uptime ? t("containerLogs.up", { time: uptime }) : container.statusText}</span>
+              <span className="font-mono">{t("containerLogs.id", { id: container.id.slice(0, 12) })}</span>
+            </>
+          )
         }
         actions={container && <ContainerHeaderActions key={container.id} environmentId={environmentId} container={container} />}
+        stickyActions
       />
       <ContainerTabs environmentId={environmentId} containerId={name} from={from} />
       <Outlet />

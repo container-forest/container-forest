@@ -44,7 +44,7 @@ export function ContainerHeaderActions({ environmentId, container }: { environme
 
   return (
     <>
-      {(["start", "stop", "restart"] as const)
+      {(["restart", "stop", "start"] as const)
         .filter((kind) => isActionAvailable(kind, container))
         .map((kind) => {
           const Icon = actionIcons[kind];

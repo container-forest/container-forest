@@ -124,6 +124,8 @@ export const auditSearchSchema = z.object({
   /** Last day shown, inclusive. */
   to: z.string().regex(dayPattern).optional().catch(undefined),
   page: z.coerce.number().int().min(2).optional().catch(undefined),
+  /** The entry open in the side panel. */
+  entry: guid.optional().catch(undefined),
 });
 
 export type AuditSearch = z.infer<typeof auditSearchSchema>;
@@ -229,4 +231,132 @@ export function outcomeVariant(outcome: AuditOutcome): "secondary" | "destructiv
     default:
       return "outline";
   }
+}
+
+/** Shortcuts over the log: an outcome or an area, one at a time; the area menu reaches the rest. */
+export const auditChips = [
+  { key: "all" },
+  { key: "failed", outcome: "Failed" },
+  { key: "denied", outcome: "Denied" },
+  { key: "signIn", category: "Account" },
+  { key: "deployments", category: "Deployments" },
+  { key: "secrets", category: "Secrets" },
+  { key: "users", category: "Users" },
+] as const satisfies readonly {
+  key: string;
+  outcome?: AuditOutcome;
+  category?: AuditCategory;
+}[];
+
+export type AuditChip = (typeof auditChips)[number]["key"];
+
+/** The chip that shows the current filters, if one does (an area with an outcome is none of them). */
+export function activeChip(search: AuditSearch): AuditChip | undefined {
+  return auditChips.find(
+    (chip) =>
+      ("outcome" in chip ? chip.outcome : undefined) === search.outcome &&
+      ("category" in chip ? chip.category : undefined) === search.category,
+  )?.key;
+}
+
+export function chipFilters(key: string): Pick<AuditSearch, "outcome" | "category"> {
+  const chip = auditChips.find((c) => c.key === key);
+  return {
+    outcome: chip && "outcome" in chip ? chip.outcome : undefined,
+    category: chip && "category" in chip ? chip.category : undefined,
+  };
+}
+
+/** Periods the period menu offers, in days back including today; "custom" is any other from/to. */
+export const auditPeriods = ["any", "1", "7", "30", "custom"] as const;
+export type AuditPeriod = (typeof auditPeriods)[number];
+
+/** A local day as yyyy-mm-dd, `daysBack` days before `now`. */
+export function localDay(now: Date, daysBack = 0): string {
+  const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() - daysBack);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${day.getFullYear()}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}`;
+}
+
+export function periodOf(search: AuditSearch, now: Date): AuditPeriod {
+  if (!search.from && !search.to) {
+    return "any";
+  }
+
+  if (!search.to) {
+    const preset = (["1", "7", "30"] as const).find((days) => search.from === localDay(now, Number(days) - 1));
+    if (preset) {
+      return preset;
+    }
+  }
+
+  return "custom";
+}
+
+/** The from/to a period sets; "custom" starts as the last week with both ends shown. */
+export function periodFilters(period: AuditPeriod, now: Date): Pick<AuditSearch, "from" | "to"> {
+  switch (period) {
+    case "any":
+      return { from: undefined, to: undefined };
+    case "custom":
+      return { from: localDay(now, 6), to: localDay(now) };
+    default:
+      return { from: localDay(now, Number(period) - 1), to: undefined };
+  }
+}
+
+/** The entry's local day, for "everything by them that day". */
+export function dayOf(occurredAt: string): string {
+  return localDay(new Date(occurredAt));
+}
+
+/** How the entry's icon looks: problems in red, the rest by area. */
+export function entryTone(entry: AuditEntry): "bad" | "ok" | "primary" | "idle" {
+  if (entry.outcome !== "Succeeded") {
+    return "bad";
+  }
+
+  switch (entry.category) {
+    case "Deployments":
+    case "Users":
+      return "ok";
+    case "Account":
+    case "Secrets":
+    case "System":
+      return "primary";
+    default:
+      return "idle";
+  }
+}
+
+/** The time at the right of an entry: the time today, "yesterday", or the day. */
+export function entryWhen(
+  occurredAt: string,
+  now: Date,
+  language: string | undefined,
+): { kind: "time" | "yesterday" | "day"; text: string } {
+  const day = dayOf(occurredAt);
+  const date = new Date(occurredAt);
+  if (day === localDay(now)) {
+    return {
+      kind: "time",
+      text: new Intl.DateTimeFormat(language, {
+        hour: "2-digit",
+        minute: "2-digit",
+      }).format(date),
+    };
+  }
+
+  if (day === localDay(now, 1)) {
+    return { kind: "yesterday", text: "" };
+  }
+
+  return {
+    kind: "day",
+    text: new Intl.DateTimeFormat(language, {
+      day: "numeric",
+      month: "short",
+      year: date.getFullYear() === now.getFullYear() ? undefined : "numeric",
+    }).format(date),
+  };
 }

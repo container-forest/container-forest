@@ -54,8 +54,20 @@ export function DeployHookRow({ stack }: { stack: Stack }) {
         </>
       }
       control={
-        <>
-          {stack.hasDeployHook ? (
+        !stack.hasDeployHook && (
+          <Button type="button" variant="outline" size="sm" disabled={create.isPending} onClick={onCreate}>
+            {createIcon}
+            {createLabel}
+          </Button>
+        )
+      }
+    >
+        {stack.hasDeployHook && token === undefined && (
+          <div className="flex flex-wrap items-center gap-2">
+            <code className="border-input bg-background text-muted-foreground min-w-0 flex-1 truncate rounded-lg border px-2.5 py-1.5 font-mono text-xs">
+              {url}
+            </code>
+            <CopyButton text={url} label={t("stack.hook.copyUrl")} />
             <ConfirmAction
               variant="outline"
               size="sm"
@@ -66,15 +78,8 @@ export function DeployHookRow({ stack }: { stack: Stack }) {
               onConfirm={onCreate}
             >
               {createIcon}
-              {createLabel}
+              {t("stack.hook.rotate")}
             </ConfirmAction>
-          ) : (
-            <Button type="button" variant="outline" size="sm" disabled={create.isPending} onClick={onCreate}>
-              {createIcon}
-              {createLabel}
-            </Button>
-          )}
-          {stack.hasDeployHook && (
             <ConfirmAction
               variant="ghost"
               size="sm"
@@ -86,10 +91,8 @@ export function DeployHookRow({ stack }: { stack: Stack }) {
             >
               {t("stack.hook.remove")}
             </ConfirmAction>
-          )}
-        </>
-      }
-    >
+          </div>
+        )}
         {token !== undefined && (
           <div className="grid gap-3 rounded-md border p-3" role="status">
             <p className="text-sm font-medium">{t("stack.hook.once")}</p>

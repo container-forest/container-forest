@@ -45,11 +45,8 @@ function DiscordScreen() {
   }
 
   return (
-    <div className="mx-auto grid w-full max-w-2xl gap-6">
-      <div>
-        <h2 className="font-heading text-xl font-semibold">{t("discord.title")}</h2>
-        <p className="text-muted-foreground mt-1">{t("discord.description")}</p>
-      </div>
+    <div className="grid gap-4">
+      <p className="text-muted-foreground text-sm">{t("discord.description")}</p>
 
       <LinkStatusCard linked={link.linked} discordUserName={link.discordUserName} linkedAt={link.linkedAt} />
 

@@ -5,7 +5,7 @@ export interface FilterChip {
   label: string;
   count?: number;
   /** A dot before the label for chips about problems. */
-  tone?: "bad" | "warn";
+  tone?: "bad" | "warn" | "ok" | "idle";
 }
 
 /**
@@ -34,15 +34,15 @@ export function FilterChips({
             aria-pressed={active}
             onClick={() => onChange(chip.key)}
             className={cn(
-              "focus-visible:ring-ring/50 inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-sm font-medium transition-colors outline-none focus-visible:ring-3",
-              active ? "border-primary bg-primary/10 text-foreground" : "text-muted-foreground hover:text-foreground hover:bg-muted",
+              "focus-visible:ring-ring/50 inline-flex h-[30px] items-center gap-1.5 rounded-full border px-3 text-[13px] font-semibold transition-colors outline-none focus-visible:ring-3",
+              active ? "border-primary/55 bg-primary/[0.18] text-foreground" : "text-muted-foreground hover:text-foreground hover:bg-muted",
             )}
           >
             {chip.tone && (
-              <span aria-hidden className={cn("size-1.5 rounded-full", chip.tone === "bad" ? "bg-red-500" : "bg-amber-500")} />
+              <span aria-hidden className={cn("size-[7px] rounded-full", chip.tone === "bad" ? "bg-bad" : chip.tone === "warn" ? "bg-warn" : chip.tone === "ok" ? "bg-ok" : "bg-muted-foreground")} />
             )}
             {chip.label}
-            {chip.count !== undefined && <span className="text-foreground font-semibold tabular-nums">{chip.count}</span>}
+            {chip.count !== undefined && <span className="text-foreground font-bold tabular-nums">{chip.count}</span>}
           </button>
         );
       })}

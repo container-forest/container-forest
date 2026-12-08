@@ -4,7 +4,6 @@ import { useTranslation } from "react-i18next";
 import { ageKeysQuery, environmentsQuery, recoveryKeysQuery } from "@/api/queries";
 import { ErrorText } from "@/components/form-messages";
 import { type RouteTab, RouteTabs } from "@/components/layout/route-tabs";
-import { Badge } from "@/components/ui/badge";
 import { recoveryKeysFor } from "@/features/keys/model";
 import { describeError } from "@/features/stacks/model";
 
@@ -24,44 +23,21 @@ function KeysLayout() {
   const recovery = useQuery(recoveryKeysQuery);
   const recoveryCount = recovery.data ? recoveryKeysFor(recovery.data, environmentId).filter((k) => k.removedAt == null).length : undefined;
 
-  const count = (n: number | undefined) =>
-    n !== undefined && (
-      <Badge variant="secondary" className="h-5 min-w-5 px-1.5 tabular-nums">
-        {n}
-      </Badge>
-    );
   const tabs: RouteTab[] = [
-    {
-      key: "keys",
-      label: (
-        <>
-          {t("keys.tabs.keys")}
-          {count(keys.data?.length)}
-        </>
-      ),
-      link: { to: "/env/$env/keys", params: { env } },
-      exact: true,
-    },
-    {
-      key: "recovery",
-      label: (
-        <>
-          {t("keys.tabs.recovery")}
-          {count(recoveryCount)}
-        </>
-      ),
-      link: { to: "/env/$env/keys/recovery", params: { env } },
-    },
+    { key: "keys", label: t("keys.tabs.keys"), count: keys.data?.length, link: { to: "/env/$env/keys", params: { env } }, exact: true },
+    { key: "recovery", label: t("keys.tabs.recovery"), count: recoveryCount, link: { to: "/env/$env/keys/recovery", params: { env } } },
   ];
 
   return (
     <div className="grid grid-cols-1 gap-6">
-      <div className="max-w-2xl">
-        <h1 className="font-heading flex flex-wrap items-center gap-x-3 gap-y-1 text-2xl font-semibold">
+      <div className="grid max-w-3xl gap-1">
+        <h1 className="font-heading flex flex-wrap items-center gap-x-3 gap-y-1 text-[26px] font-bold tracking-tight">
           {t("keys.title")}
-          {environment && <Badge variant="outline">{environment.name}</Badge>}
+          {environment && (
+            <span className="bg-muted text-muted-foreground rounded-md px-2 py-0.5 text-[13px] font-semibold tracking-normal">{environment.name}</span>
+          )}
         </h1>
-        <p className="text-muted-foreground mt-1">{t("keys.description")}</p>
+        <p className="text-muted-foreground text-[13px]">{t("keys.description")}</p>
       </div>
       {environment === undefined ? (
         <p className="text-muted-foreground">{t("keys.noEnvironments")}</p>

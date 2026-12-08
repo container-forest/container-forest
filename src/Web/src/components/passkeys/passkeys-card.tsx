@@ -9,7 +9,7 @@ import { ConfirmIdentityDialog } from "@/components/confirm-identity-dialog";
 import { ErrorText, FieldError } from "@/components/form-messages";
 import { KeyIcon, Loader2Icon, PencilIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { SettingsGroup } from "@/components/layout/setting-rows";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -46,12 +46,8 @@ export function PasskeysCard() {
   const removeError = remove.error ? describeError(remove.error) : undefined;
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{t("passkeys.title")}</CardTitle>
-        <CardDescription>{t("passkeys.description")}</CardDescription>
-      </CardHeader>
-      <CardContent className="grid gap-4">
+    <SettingsGroup title={t("passkeys.title")} description={t("passkeys.description")}>
+      <div className="grid gap-4 px-4 py-3.5">
         {passkeys.isPending ? (
           <p className="text-muted-foreground flex items-center gap-2 text-sm">
             <Loader2Icon className="animate-spin" />
@@ -107,7 +103,7 @@ export function PasskeysCard() {
             </ErrorText>
           )}
         </div>
-      </CardContent>
+      </div>
       <RenameDialog passkey={renaming} onClose={() => setRenaming(undefined)} />
       <ConfirmIdentityDialog
         open={confirmingName !== undefined}
@@ -123,7 +119,7 @@ export function PasskeysCard() {
           }
         }}
       />
-    </Card>
+    </SettingsGroup>
   );
 
   function errorText(error: unknown): string {

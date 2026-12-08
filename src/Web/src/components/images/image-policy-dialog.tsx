@@ -33,9 +33,24 @@ import { describeError } from "@/features/stacks/model";
  * Adds an image policy to the stack, or changes one (ADR-0015). The aggregator checks the compose file at the branch
  * head when it saves: a policy that finds no service to update is refused with the reason.
  */
-export function ImagePolicyDialog({ stackId, policy, trigger }: { stackId: string; policy?: ImagePolicy; trigger: ReactNode }) {
+export function ImagePolicyDialog({
+  stackId,
+  policy,
+  trigger,
+  open: controlled,
+  onOpenChange: setControlled,
+}: {
+  stackId: string;
+  policy?: ImagePolicy;
+  /** The button that opens it; without one, `open` and `onOpenChange` drive it (from a menu item). */
+  trigger?: ReactNode;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+}) {
   const { t } = useTranslation();
-  const [open, setOpen] = useState(false);
+  const [own, setOwn] = useState(false);
+  const open = controlled ?? own;
+  const setOpen = setControlled ?? setOwn;
   const add = useAddImagePolicyMutation(stackId);
   const change = useChangeImagePolicyMutation(stackId, policy?.id ?? "");
   const save = policy ? change : add;
@@ -76,7 +91,7 @@ export function ImagePolicyDialog({ stackId, policy, trigger }: { stackId: strin
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogTrigger asChild>{trigger}</DialogTrigger>
+      {trigger !== undefined && <DialogTrigger asChild>{trigger}</DialogTrigger>}
       <DialogContent>
         <form className="grid gap-4" noValidate onSubmit={onSubmit}>
           <DialogHeader>

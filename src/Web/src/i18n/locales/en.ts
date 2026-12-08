@@ -1307,7 +1307,13 @@ const en = {
     },
   },
   unmanagedStack: {
-    badge: "unmanaged",
+    badge: "Unmanaged",
+    more: "More actions",
+    meta: {
+      byLabels: "found by its containers' labels",
+      byDirectory: "found by its directory",
+      byHand: "run by hand, not from git",
+    },
     subtitle: "A compose project on the host of {{environment}}: it is run by hand, not from git.",
     loading: "Loading the stack…",
     notFound:
@@ -1333,6 +1339,7 @@ const en = {
       loadFailed: "Could not load the audit log.",
       empty: "Nothing has been done with this stack through container-forest yet.",
       all: "The whole audit log",
+      auditLink: "Audit log",
     },
   },
   unmanagedStacks: {

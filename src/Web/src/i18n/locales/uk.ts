@@ -1305,7 +1305,13 @@ const uk: Translation = {
     },
   },
   unmanagedStack: {
-    badge: "некерований",
+    badge: "Некерований",
+    more: "Інші дії",
+    meta: {
+      byLabels: "знайдено за мітками контейнерів",
+      byDirectory: "знайдено за каталогом",
+      byHand: "запускають вручну, не з git",
+    },
     subtitle: "Compose-проєкт на хості середовища {{environment}}: його запускають вручну, не з git.",
     loading: "Завантаження стеку…",
     notFound:
@@ -1331,6 +1337,7 @@ const uk: Translation = {
       loadFailed: "Не вдалося завантажити журнал аудиту.",
       empty: "Через container-forest зі стеком ще нічого не робили.",
       all: "Увесь журнал аудиту",
+      auditLink: "Журнал аудиту",
     },
   },
   unmanagedStacks: {

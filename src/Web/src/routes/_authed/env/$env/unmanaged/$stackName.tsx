@@ -1,23 +1,26 @@
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { Link, createFileRoute } from "@tanstack/react-router";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
 import { auditQuery, environmentsQuery, unmanagedStacksQuery } from "@/api/queries";
 import { useUnmanagedStackActionMutation } from "@/api/unmanaged-stacks";
 import { ConfirmAction } from "@/components/confirm-action";
 import { ErrorText } from "@/components/form-messages";
-import { ArrowRightIcon, DownloadIcon, Loader2Icon, PlayIcon, RotateCwIcon, SquareIcon } from "@/components/icons";
+import { ChevronRightIcon, DownloadIcon, Loader2Icon, MoreHorizontalIcon, PlayIcon, RotateCwIcon, SquareIcon } from "@/components/icons";
+import { Breadcrumbs } from "@/components/layout/breadcrumbs";
+import { StatePill } from "@/components/layout/state-pill";
 import { UnmanagedStackMetricsCard } from "@/components/metrics/metrics-card";
 import { PageHeader } from "@/components/layout/page-header";
-import { BackLink, useBack } from "@/components/navigation/back-link";
+import { useOriginBack } from "@/components/navigation/back-link";
 import { StackContainersCard } from "@/components/stacks/stack-containers-card";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { isKnownAction, isKnownChannel, outcomeVariant } from "@/features/audit/model";
+import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { isKnownAction, isKnownChannel } from "@/features/audit/model";
 import type { Environment } from "@/features/containers/model";
 import { fromSearchSchema, listSearchFor, originParam } from "@/features/navigation/back";
-import { stacksLink } from "@/features/navigation/paths";
+import { environmentLink, stacksLink } from "@/features/navigation/paths";
 import { describeError } from "@/features/stacks/model";
 import {
   UNMANAGED_HISTORY_SIZE,
@@ -32,7 +35,8 @@ import {
   unmanagedHistorySearch,
   unmanagedStackActions,
 } from "@/features/unmanaged-stacks/model";
-import { formatDateTime } from "@/lib/format";
+import { formatDateTime, formatShortDateTime } from "@/lib/format";
+import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authed/env/$env/unmanaged/$stackName")({
   validateSearch: z.object({ from: fromSearchSchema }),
@@ -43,8 +47,9 @@ export const Route = createFileRoute("/_authed/env/$env/unmanaged/$stackName")({
 const icons = { up: PlayIcon, pull: DownloadIcon, restart: RotateCwIcon, down: SquareIcon } as const;
 
 /**
- * One unmanaged stack (ADR-0016): its compose operations, its containers, where its files are, and for
- * administrators who ran what on it. The aggregator keeps nothing about it: everything comes from the agent's list.
+ * One unmanaged stack (ADR-0016): its compose operations in the header, its containers and usage, where its files are,
+ * and for administrators who ran what on it. The aggregator keeps nothing about it: everything comes from the agent's
+ * list.
  */
 function UnmanagedStackScreen() {
   const { t } = useTranslation();
@@ -54,23 +59,46 @@ function UnmanagedStackScreen() {
   const environment = environments.find((e) => e.id === environmentId);
   const stacks = useQuery({ ...unmanagedStacksQuery(environmentId), enabled: environment?.isOnline === true });
   const stack = stacks.data?.find((s) => s.name === stackName);
-  const back = useBack(Route.useSearch().from, { env }, {
-    link: { ...stacksLink(env), search: listSearchFor("stacks", environmentId) },
-    label: t("stack.back"),
-  });
+  const action = useUnmanagedStackActionMutation(environmentId);
+  const back = useOriginBack(Route.useSearch().from, { env });
 
   return (
-    <div className="mx-auto grid w-full max-w-4xl gap-6">
+    <div className="mx-auto grid w-full max-w-5xl gap-6">
       <PageHeader
-        back={<BackLink {...back} />}
+        back={
+          <Breadcrumbs
+            back={back}
+            items={[
+              { label: environment?.name ?? env, link: environmentLink(env) },
+              { label: t("layout.nav.stacks"), link: { ...stacksLink(env), search: listSearchFor("stacks", environmentId) } },
+              { label: stackName },
+            ]}
+          />
+        }
         title={stackName}
         badges={
           <>
-            <Badge variant="secondary">{t("unmanagedStack.badge")}</Badge>
-            {stack?.isSystem && <Badge variant="outline">{t("stacks.system")}</Badge>}
+            <StatePill tone="idle">{t("unmanagedStack.badge")}</StatePill>
+            {stack?.isSystem && <StatePill tone="primary">{t("stacks.system")}</StatePill>}
+            {stack && (
+              <StatePill tone={stack.hasContainers ? "ok" : "idle"} dot>
+                {stack.hasContainers ? t("unmanagedStacks.hasContainers") : t("unmanagedStacks.noContainers")}
+              </StatePill>
+            )}
           </>
         }
-        meta={environment && <span>{t("unmanagedStack.subtitle", { environment: environment.name })}</span>}
+        meta={
+          stack ? (
+            <>
+              <span className="text-foreground/80 font-mono">{stack.directory}</span>
+              <span>{stack.hasContainers ? t("unmanagedStack.meta.byLabels") : t("unmanagedStack.meta.byDirectory")}</span>
+              <span>{t("unmanagedStack.meta.byHand")}</span>
+            </>
+          ) : (
+            environment && <span>{t("unmanagedStack.subtitle", { environment: environment.name })}</span>
+          )
+        }
+        actions={stack && <HeaderActions stack={stack} action={action} />}
       />
 
       {environment === undefined ? (
@@ -93,118 +121,143 @@ function UnmanagedStackScreen() {
         <ErrorText>{t("unmanagedStack.notFound")}</ErrorText>
       ) : (
         <>
-          <ActionsCard environment={environment} stack={stack} />
-          <StackContainersCard
-            environmentId={environment.id}
-            stackName={stack.name}
-            emptyText={t("unmanagedStack.noContainers")}
-            from={originParam({ kind: "unmanaged", stackName: stack.name })}
-          />
-          <UnmanagedStackMetricsCard environmentId={environment.id} stackName={stack.name} />
-          <FilesCard stack={stack} />
-          {me.isAdmin && <HistoryCard environment={environment} stack={stack} />}
+          <ActionResult stack={stack} action={action} />
+          <div className={cn("grid items-start gap-4", me.isAdmin && "lg:grid-cols-[1.65fr_1fr]")}>
+            <div className="grid min-w-0 gap-4">
+              <StackContainersCard
+                environmentId={environment.id}
+                stackName={stack.name}
+                emptyText={t("unmanagedStack.noContainers")}
+                from={originParam({ kind: "unmanaged", stackName: stack.name })}
+              />
+              <UnmanagedStackMetricsCard environmentId={environment.id} stackName={stack.name} />
+              <FilesCard stack={stack} />
+            </div>
+            {me.isAdmin && <HistoryCard environment={environment} stack={stack} />}
+          </div>
         </>
       )}
     </div>
   );
 }
 
-function ActionsCard({ environment, stack }: { environment: Environment; stack: UnmanagedStack }) {
+type ActionMutation = ReturnType<typeof useUnmanagedStackActionMutation>;
+
+/**
+ * Bring up and restart as buttons, pull and take down in the ⋯ menu; restart and take down ask first. A part of
+ * container-forest itself gets none: actions there could cut the connection to the host.
+ */
+function HeaderActions({ stack, action }: { stack: UnmanagedStack; action: ActionMutation }) {
   const { t } = useTranslation();
-  const action = useUnmanagedStackActionMutation(environment.id);
-  const allowed = unmanagedStackActions.filter((kind) => isUnmanagedActionAllowed(kind, stack));
-
-  // A part of container-forest itself: no buttons, but the reason why.
-  if (stack.isSystem) {
-    return (
-      <Card>
-        <CardHeader>
-          <CardTitle>{t("stack.actions.title")}</CardTitle>
-          <CardDescription>{t("unmanagedStacks.systemHint")}</CardDescription>
-        </CardHeader>
-      </Card>
-    );
-  }
-
+  const [confirm, setConfirm] = useState<"restart" | "down">();
+  const allowed = unmanagedStackActions.filter((kind) => !stack.isSystem && isUnmanagedActionAllowed(kind, stack));
   if (allowed.length === 0) {
     return null;
   }
 
   const run = (kind: UnmanagedStackAction) => action.mutate({ stack: stack.name, action: kind });
+  const enabled = (kind: UnmanagedStackAction) => !action.isPending && isUnmanagedActionEnabled(kind, stack);
+  const icon = (kind: UnmanagedStackAction) => {
+    const Icon = icons[kind];
+    return action.isPending && action.variables?.action === kind ? (
+      <Loader2Icon data-icon="inline-start" className="animate-spin" />
+    ) : (
+      <Icon data-icon="inline-start" />
+    );
+  };
+  const menu = allowed.filter((kind) => kind === "pull" || kind === "down");
+
+  return (
+    <>
+      {allowed.includes("up") && (
+        <Button variant="outline" disabled={!enabled("up")} onClick={() => run("up")}>
+          {icon("up")}
+          {t("unmanagedStacks.actions.up")}
+        </Button>
+      )}
+      {allowed.includes("restart") && (
+        <Button variant="outline" disabled={!enabled("restart")} onClick={() => setConfirm("restart")}>
+          {icon("restart")}
+          {t("unmanagedStacks.actions.restart")}
+        </Button>
+      )}
+      {menu.length > 0 && (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="outline" size="icon" aria-label={t("unmanagedStack.more")} disabled={action.isPending}>
+              <MoreHorizontalIcon />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            {menu.map((kind) => {
+              const Icon = icons[kind];
+              return (
+                <DropdownMenuItem
+                  key={kind}
+                  disabled={!enabled(kind)}
+                  variant={kind === "down" ? "destructive" : "default"}
+                  onSelect={() => (needsUnmanagedConfirmation(kind) ? setConfirm("down") : run(kind))}
+                >
+                  <Icon />
+                  {t(`unmanagedStacks.actions.${kind}`)}
+                </DropdownMenuItem>
+              );
+            })}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
+      {(["restart", "down"] as const).map((kind) => (
+        <ConfirmAction
+          key={kind}
+          open={confirm === kind}
+          onOpenChange={(open) => !open && setConfirm(undefined)}
+          title={t(`unmanagedStacks.confirm.${kind}Title`, { name: stack.name })}
+          description={t(`unmanagedStacks.confirm.${kind}Description`)}
+          confirmLabel={t(`unmanagedStacks.actions.${kind}`)}
+          onConfirm={() => {
+            setConfirm(undefined);
+            run(kind);
+          }}
+        />
+      ))}
+    </>
+  );
+}
+
+/** What the last action did, under the header: compose's verdict and its output. */
+function ActionResult({ stack, action }: { stack: UnmanagedStack; action: ActionMutation }) {
+  const { t } = useTranslation();
   const errorText = action.error ? describeError(action.error) : undefined;
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{t("stack.actions.title")}</CardTitle>
-        <CardDescription>{t("unmanagedStack.actionsDescription")}</CardDescription>
-      </CardHeader>
-      <CardContent className="grid gap-4">
-        <div className="flex flex-wrap gap-2">
-          {allowed.map((kind) => {
-            const Icon = icons[kind];
-            const label = t(`unmanagedStacks.actions.${kind}`);
-            const icon =
-              action.isPending && action.variables?.action === kind ? (
-                <Loader2Icon data-icon="inline-start" className="animate-spin" />
-              ) : (
-                <Icon data-icon="inline-start" />
-              );
-            const disabled = action.isPending || !isUnmanagedActionEnabled(kind, stack);
-
-            return needsUnmanagedConfirmation(kind) ? (
-              <ConfirmAction
-                key={kind}
-                title={t(`unmanagedStacks.confirm.${kind as "restart" | "down"}Title`, { name: stack.name })}
-                description={t(`unmanagedStacks.confirm.${kind as "restart" | "down"}Description`)}
-                confirmLabel={label}
-                disabled={disabled}
-                onConfirm={() => run(kind)}
-              >
-                {icon}
-                {label}
-              </ConfirmAction>
-            ) : (
-              <Button key={kind} variant={kind === "up" ? "default" : "outline"} disabled={disabled} onClick={() => run(kind)}>
-                {icon}
-                {label}
-              </Button>
-            );
-          })}
-        </div>
-
-        <div aria-live="polite" className="grid gap-2">
-          {!stack.hasContainers && (
-            <p className="text-muted-foreground text-sm">{t("unmanagedStack.nothingToStop")}</p>
-          )}
-          {action.isPending && (
-            <p role="status" className="text-muted-foreground text-sm">
-              {t("stack.actions.waiting")}
-            </p>
-          )}
-          {errorText && (
-            <ErrorText>
-              {t(errorText.key)} {errorText.detail}
-            </ErrorText>
-          )}
-          {action.isSuccess &&
-            (action.data.succeeded ? (
-              <p role="status" className="text-sm">
-                {t(`unmanagedStacks.done.${action.variables.action}`, { name: stack.name })}
-              </p>
-            ) : (
-              <ErrorText>
-                {t("stack.actions.composeFailed")} {action.data.error}
-              </ErrorText>
-            ))}
-          {action.isSuccess && action.data.output.length > 0 && (
-            <pre className="bg-muted max-h-64 overflow-auto rounded-md p-3 font-mono text-xs whitespace-pre-wrap" lang="en">
-              {action.data.output.join("\n")}
-            </pre>
-          )}
-        </div>
-      </CardContent>
-    </Card>
+    <div aria-live="polite" className="grid gap-2 empty:hidden">
+      {stack.isSystem && <p className="text-muted-foreground text-sm">{t("unmanagedStacks.systemHint")}</p>}
+      {action.isPending && (
+        <p role="status" className="text-muted-foreground text-sm">
+          {t("stack.actions.waiting")}
+        </p>
+      )}
+      {errorText && (
+        <ErrorText>
+          {t(errorText.key)} {errorText.detail}
+        </ErrorText>
+      )}
+      {action.isSuccess &&
+        (action.data.succeeded ? (
+          <p role="status" className="text-sm">
+            {t(`unmanagedStacks.done.${action.variables.action}`, { name: stack.name })}
+          </p>
+        ) : (
+          <ErrorText>
+            {t("stack.actions.composeFailed")} {action.data.error}
+          </ErrorText>
+        ))}
+      {action.isSuccess && action.data.output.length > 0 && (
+        <pre className="bg-muted max-h-64 overflow-auto rounded-md p-3 font-mono text-xs whitespace-pre-wrap" lang="en">
+          {action.data.output.join("\n")}
+        </pre>
+      )}
+    </div>
   );
 }
 
@@ -248,9 +301,18 @@ function HistoryCard({ environment, stack }: { environment: Environment; stack: 
     <Card>
       <CardHeader>
         <CardTitle>{t("unmanagedStack.history.title")}</CardTitle>
-        <CardDescription>{t("unmanagedStack.history.description")}</CardDescription>
+        <CardAction>
+          <Link
+            to="/audit"
+            search={unmanagedHistorySearch(environment.id, stack.name)}
+            className="text-primary inline-flex items-center text-[13px] font-semibold hover:underline"
+          >
+            {t("unmanagedStack.history.auditLink")}
+            <ChevronRightIcon className="size-4" />
+          </Link>
+        </CardAction>
       </CardHeader>
-      <CardContent className="grid gap-3">
+      <CardContent>
         {history.isPending ? (
           <p className="text-muted-foreground flex items-center gap-2 text-sm">
             <Loader2Icon className="animate-spin" />
@@ -261,36 +323,43 @@ function HistoryCard({ environment, stack }: { environment: Environment; stack: 
         ) : entries.length === 0 ? (
           <p className="text-muted-foreground text-sm">{t("unmanagedStack.history.empty")}</p>
         ) : (
-          <ul className="grid gap-2">
+          <ul className="divide-border/60 -my-2.5 grid divide-y">
             {entries.map((entry) => (
-              <li key={entry.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-                <Badge variant={outcomeVariant(entry.outcome)}>{t(`audit.outcomes.${entry.outcome}`)}</Badge>
-                <span>{isKnownAction(entry.action) ? t(`audit.actions.${entry.action}`) : entry.action}</span>
-                <span className="text-muted-foreground">
-                  {entry.actorName ?? t("audit.unknownActor")}
-                  {" · "}
-                  {isKnownChannel(entry.channel) ? t(`audit.channels.${entry.channel}`) : entry.channel}
-                  {" · "}
-                  {formatDateTime(entry.occurredAt, i18n.resolvedLanguage)}
-                </span>
-                {entry.details && (
-                  // Written by the aggregator in English (why it failed or was refused); not translated.
-                  <span className="text-muted-foreground basis-full text-xs break-words" lang="en">
-                    {entry.details}
+              <li key={entry.id} className="flex items-start gap-3 py-2.5">
+                <span
+                  aria-hidden
+                  className={cn("mt-1.5 size-2 shrink-0 rounded-full", entry.outcome === "Succeeded" ? "bg-ok" : "bg-bad")}
+                />
+                <span className="grid min-w-0 flex-1 gap-0.5">
+                  <span className="text-sm font-medium">
+                    {isKnownAction(entry.action) ? t(`audit.actions.${entry.action}`) : entry.action}
+                    {entry.outcome !== "Succeeded" && (
+                      <span className="text-bad"> · {t(`audit.outcomes.${entry.outcome}`)}</span>
+                    )}
                   </span>
-                )}
+                  <span className="text-muted-foreground text-xs">
+                    {entry.actorName ?? t("audit.unknownActor")}
+                    {" · "}
+                    {isKnownChannel(entry.channel) ? t(`audit.channels.${entry.channel}`) : entry.channel}
+                  </span>
+                  {entry.details && (
+                    // Written by the aggregator in English (why it failed or was refused); not translated.
+                    <span className="text-muted-foreground text-xs break-words" lang="en">
+                      {entry.details}
+                    </span>
+                  )}
+                </span>
+                <time
+                  dateTime={entry.occurredAt}
+                  title={formatDateTime(entry.occurredAt, i18n.resolvedLanguage)}
+                  className="text-muted-foreground shrink-0 text-xs"
+                >
+                  {formatShortDateTime(entry.occurredAt, i18n.resolvedLanguage)}
+                </time>
               </li>
             ))}
           </ul>
         )}
-        <Link
-          to="/audit"
-          search={unmanagedHistorySearch(environment.id, stack.name)}
-          className="text-muted-foreground hover:text-foreground flex w-fit items-center gap-1 text-sm"
-        >
-          {t("unmanagedStack.history.all")}
-          <ArrowRightIcon className="size-4" />
-        </Link>
       </CardContent>
     </Card>
   );

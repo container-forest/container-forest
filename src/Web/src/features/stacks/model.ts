@@ -309,21 +309,27 @@ export function canApproveCommit(
   );
 }
 
+/** The containers counted in a stack’s running-service totals. */
+export function expectedStackContainers<T extends { completed?: boolean }>(containers: readonly T[]): T[] {
+  return containers.filter((container) => !container.completed);
+}
+
 /**
  * The state the stack page's header shows. An unfinished deployment wins, then a rollback hold; a deployed stack is
- * running when all its containers run. Containers are unknown while their list loads or the agent is offline.
+ * running when all its expected services run. Containers are unknown while their list loads or the agent is offline.
  */
 export type StackStatus =
   | { kind: "deploying" }
   | { kind: "held" }
   | { kind: "notDeployed" }
   | { kind: "unknown" }
+  | { kind: "completed" }
   | { kind: "running" | "partial" | "stopped"; running: number; total: number };
 
 export function stackStatusOf(
   stack: Pick<Stack, "name" | "deployedCommit" | "heldCommit">,
   deployments: readonly Deployment[] | undefined,
-  containers: readonly { stackName: string | null; state: string }[] | undefined,
+  containers: readonly { stackName: string | null; state: string; completed?: boolean }[] | undefined,
 ): StackStatus {
   if (deployments !== undefined && hasUnfinished(deployments)) {
     return { kind: "deploying" };
@@ -339,9 +345,14 @@ export function stackStatusOf(
   }
 
   const own = containers.filter((c) => c.stackName === stack.name);
-  const running = own.filter((c) => c.state === "Running").length;
-  const kind = running === 0 ? "stopped" : running === own.length ? "running" : "partial";
-  return { kind, running, total: own.length };
+  const expected = expectedStackContainers(own);
+  if (own.length > 0 && expected.length === 0) {
+    return { kind: "completed" };
+  }
+
+  const running = expected.filter((c) => c.state === "Running").length;
+  const kind = running === 0 ? "stopped" : running === expected.length ? "running" : "partial";
+  return { kind, running, total: expected.length };
 }
 
 /** The tabs of a managed stack's page; a system stack has only Overview, Deployments and Settings, as before. */

@@ -192,7 +192,8 @@ public sealed record ContainerSnapshot(
     string? ServiceName,
     string StatusText,
     DateTimeOffset? CreatedAt,
-    bool IsSystem = false);
+    bool IsSystem = false,
+    bool Completed = false);
 
 /// <summary>A compose project the host's administrator runs by hand, as the agent finds it (ADR-0016); not stored.</summary>
 /// <param name="Name">The compose project name; containers carry it as their stack name.</param>

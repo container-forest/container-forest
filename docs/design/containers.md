@@ -9,6 +9,10 @@ Aggregator paths are relative to `src/Aggregator`.
 - **Slugs** (ADR-0026): every environment has a `Slug` for the panel's URLs, `^[a-z0-9][a-z0-9-]*\z`, up to 63 characters, unique. `DockerEnvironment.SlugFrom` makes it from the name on creation (with `-2`, `-3`… when taken, `UniqueSlug`); renaming the environment keeps it. Whoever changes the environment can change it (`UpdateEnvironmentRequest.slug`); the old one goes to `FormerSlugs` (at most 20), which the panel redirects. A slug another environment has now is a 409; one it had before is taken over (`ClaimSlug`). Environments from before slugs get one at the aggregator's start (`EnvironmentSlugs.FillMissingAsync` after the migrations).
 - **Finding a container** (`ContainerLookup`) works as in the docker CLI: the full id, then the exact name, then a unique id prefix (an ambiguous prefix is a 409).
 
+## Completed Compose jobs
+
+The container list reports `completed` for an exited container with code zero when a dependent in the same Compose project names its service with the `service_completed_successfully` condition. The agent reads the condition from the dependent's `com.docker.compose.depends_on` label and the exit code from Docker's container summary. Older agents leave the flag false. The labels describe the containers as created. If a change only edits a service’s dependency conditions, recreate the dependent container when Compose keeps it with the old labels.
+
 ## Container actions
 
 They go only through `ContainerCommandService`:

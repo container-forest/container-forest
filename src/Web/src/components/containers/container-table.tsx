@@ -272,7 +272,7 @@ function ContainerRow({
       )}
       <TableCell>
         <Badge variant={group === "running" ? "default" : container.state === "Dead" ? "destructive" : "secondary"}>
-          {t(`containers.states.${container.state}`)}
+          {t(container.completed ? "containers.states.Completed" : `containers.states.${container.state}`)}
         </Badge>
         <div className="text-muted-foreground mt-1 hidden text-xs sm:block">{container.statusText}</div>
       </TableCell>

@@ -205,6 +205,7 @@ message ContainerInfo {
   // Labelled com.container-forest.system=true: a part of container-forest itself (the aggregator, the panel's
   // Caddy, an agent). The aggregator allows only starting it: stopping it would cut the connection commands use.
   bool system = 9;
+  bool completed = 10;         // A Compose completion dependency that exited successfully.
 }
 
 enum ContainerState {

@@ -345,6 +345,7 @@ const uk: Translation = {
       Paused: "на паузі",
       Restarting: "перезапускається",
       Removing: "видаляється",
+      Completed: "завершений",
       Exited: "зупинений",
       Dead: "мертвий",
     },
@@ -1488,6 +1489,7 @@ const uk: Translation = {
       unknown: "Розгорнуто",
       running: "Працює · {{running}}/{{total}}",
       partial: "Працює · {{running}}/{{total}}",
+      completed: "Завершено",
       stopped: "Зупинено · {{running}}/{{total}}",
     },
     tabs: {

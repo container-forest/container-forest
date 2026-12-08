@@ -379,7 +379,8 @@ internal sealed class GrpcAgentChannel(
         NullIfEmpty(info.ServiceName),
         info.StatusText,
         info.CreatedUnixMs > 0 ? DateTimeOffset.FromUnixTimeMilliseconds(info.CreatedUnixMs) : null,
-        info.System);
+        info.System,
+        info.Completed);
 
     private static ContainerState ToState(ProtoContainerState state) => state switch
     {

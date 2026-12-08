@@ -81,6 +81,7 @@ public sealed record EnvironmentResponse(
 /// <param name="CanRemove">Whether the user may remove it once it is stopped; for hiding buttons only.</param>
 /// <param name="CanExec">Whether the user may open a terminal in it, or type into its console; for hiding buttons only.</param>
 /// <param name="CanAttach">Whether the user may watch its console (attach without input); for hiding buttons only.</param>
+/// <param name="Completed">A Compose completion dependency that exited successfully.</param>
 public sealed record ContainerResponse(
     string Id,
     string Name,
@@ -94,7 +95,8 @@ public sealed record ContainerResponse(
     bool IsSystem,
     bool CanRemove,
     bool CanExec,
-    bool CanAttach);
+    bool CanAttach,
+    bool Completed);
 
 /// <param name="Name">The compose project name; its containers carry it as their stackName.</param>
 /// <param name="Directory">The project directory on the host.</param>

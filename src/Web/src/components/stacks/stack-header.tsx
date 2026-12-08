@@ -120,6 +120,7 @@ function PinButton({ stack }: { stack: Stack }) {
 
 const pillTone: Record<StackStatus["kind"], string> = {
   running: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300",
+  completed: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300",
   partial: "bg-amber-500/15 text-amber-700 dark:text-amber-300",
   held: "bg-amber-500/15 text-amber-700 dark:text-amber-300",
   deploying: "bg-primary/15 text-primary",

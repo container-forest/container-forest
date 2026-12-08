@@ -16,6 +16,43 @@ public static class ContainerInfoMapper
     /// <summary>Set to "true" in deploy/*.yaml on the containers of container-forest itself.</summary>
     public const string SystemLabel = "com.container-forest.system";
 
+    private const string DependenciesLabel = "com.docker.compose.depends_on";
+    private const string OneOffLabel = "com.docker.compose.oneoff";
+
+    public static IReadOnlyList<ContainerInfo> ToContainerInfos(IList<ContainerListResponse> containers)
+    {
+        var completionDependencies = new HashSet<(string Project, string Service)>();
+        foreach (var container in containers)
+        {
+            var project = Label(container.Labels, ProjectLabel);
+            if (project.Length == 0 || IsTrue(Label(container.Labels, OneOffLabel)))
+            {
+                continue;
+            }
+
+            // Compose writes "service:condition:restart" on the dependent container.
+            foreach (var dependency in SplitList(Label(container.Labels, DependenciesLabel)))
+            {
+                var parts = dependency.Split(':');
+                if (parts.Length is 2 or 3 && parts[0].Length > 0 && parts[1] == "service_completed_successfully")
+                {
+                    completionDependencies.Add((project, parts[0]));
+                }
+            }
+        }
+
+        return containers.Select(container =>
+        {
+            var info = ToContainerInfo(container);
+            // The Engine's list carries the exit code in the status summary. Read it here once for the entire list.
+            info.Completed = info.State == ContainerState.Exited
+                && (info.StatusText == "Exited (0)" || info.StatusText.StartsWith("Exited (0) ", StringComparison.Ordinal))
+                && !IsTrue(Label(container.Labels, OneOffLabel))
+                && completionDependencies.Contains((info.StackName, info.ServiceName));
+            return info;
+        }).ToList();
+    }
+
     public static ContainerInfo ToContainerInfo(ContainerListResponse container) => new()
     {
         Id = container.ID ?? "",

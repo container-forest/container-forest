@@ -1,7 +1,7 @@
 import type { components } from "@/api/schema.gen";
 import type { Container } from "@/features/containers/model";
 import { agentTargetVersion, type Environment, isAgentBehind } from "@/features/environments/model";
-import type { Stack } from "@/features/stacks/model";
+import { type Stack, expectedStackContainers } from "@/features/stacks/model";
 import type { UnmanagedStack } from "@/features/unmanaged-stacks/model";
 
 export type PlacedDeployment = components["schemas"]["PlacedDeploymentResponse"];
@@ -28,7 +28,7 @@ export function isUnhealthy(container: Pick<Container, "statusText">): boolean {
 
 /**
  * A container that stopped on its own: dead, restarting in a loop, or exited with a non-zero code. One that exited
- * with 0 is a finished job (a migration, an init container), not a problem.
+ * with 0 needs no crash alert. Its completion flag determines whether it counts toward stack health.
  */
 export function hasCrashed(container: Pick<Container, "state" | "statusText">): boolean {
   if (container.state === "Dead" || container.state === "Restarting") {
@@ -80,11 +80,16 @@ export function stackHealth(
     return "unknown";
   }
 
-  const running = own.filter((c) => c.state === "Running").length;
-  if (running === 0) {
-    return own.length === 0 ? "idle" : "bad";
+  const expected = expectedStackContainers(own);
+  if (expected.length === 0) {
+    return own.length === 0 ? "idle" : "ok";
   }
-  return running < own.length || own.some(isUnhealthy) ? "warn" : "ok";
+
+  const running = expected.filter((c) => c.state === "Running").length;
+  if (running === 0) {
+    return "bad";
+  }
+  return running < expected.length || expected.some(isUnhealthy) ? "warn" : "ok";
 }
 
 /** Something the user should look at, worst first. */

@@ -46,7 +46,7 @@ function ContainerLayout() {
         badges={
           container && (
             <>
-              <Badge variant={stateVariant[stateFilterOf(container.state)]}>{t(`containers.states.${container.state}`)}</Badge>
+              <Badge variant={stateVariant[stateFilterOf(container.state)]}>{t(container.completed ? "containers.states.Completed" : `containers.states.${container.state}`)}</Badge>
               {container.isSystem && <Badge variant="outline">{t("containers.system")}</Badge>}
             </>
           )

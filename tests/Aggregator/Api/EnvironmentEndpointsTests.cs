@@ -39,6 +39,21 @@ public class EnvironmentEndpointsTests
         Assert.Equal(("web-app-1", "Running", "web", false), (container.Name, container.State, container.StackName, container.CanControl));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Containers_expose_the_agents_completion_flag(bool completed)
+    {
+        await using var app = new AggregatorApp();
+        await using var agent = await app.EnrollAndConnectAsync();
+
+        var request = app.CreateClient().GetFromJsonAsync<ContainerView[]>(
+            $"/api/environments/{agent.EnvironmentId}/containers", AggregatorApp.Json, Ct);
+        await AnswerListAsync(agent, completed: completed);
+
+        Assert.Equal(completed, Assert.Single((await request)!).Completed);
+    }
+
     [Fact]
     public async Task System_container_is_marked_and_cannot_be_stopped()
     {
@@ -255,7 +270,7 @@ public class EnvironmentEndpointsTests
         await HttpAssert.StatusAsync(HttpStatusCode.Unauthorized, app.CreateClientAs(null).GetAsync("/api/environments", Ct));
     }
 
-    private static async Task AnswerListAsync(FakeAgent agent, bool system = false)
+    private static async Task AnswerListAsync(FakeAgent agent, bool system = false, bool completed = false)
     {
         var list = await agent.ReceiveAsync();
         Assert.Equal(ControllerMessage.BodyOneofCase.ListContainers, list.BodyCase);
@@ -270,8 +285,10 @@ public class EnvironmentEndpointsTests
                     {
                         new ContainerInfo
                         {
-                            Id = "c1", Name = "web-app-1", State = ContainerState.Running, Image = "nginx:1.27", StackName = "web", ServiceName = "app",
+                            Id = "c1", Name = "web-app-1", Image = "nginx:1.27", StackName = "web", ServiceName = "app",
+                            State = completed ? ContainerState.Exited : ContainerState.Running,
                             System = system,
+                            Completed = completed,
                         },
                     },
                 },
@@ -287,5 +304,5 @@ public class EnvironmentEndpointsTests
 
     private sealed record EnvironmentView(Guid Id, string Name, bool IsOnline);
 
-    private sealed record ContainerView(string Id, string Name, string State, string? StackName, bool CanControl, bool IsSystem);
+    private sealed record ContainerView(string Id, string Name, string State, string? StackName, bool CanControl, bool IsSystem, bool Completed);
 }

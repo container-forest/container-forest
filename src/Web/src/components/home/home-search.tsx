@@ -205,7 +205,7 @@ export function HomeSearch({
     if (trimmed === "") {
       if (inline && recent.length === 0) {
         const rows = searchPages.filter((page) => isAdmin || !page.admin).slice(0, 3).map((page) => ({
-          key: `p:${page.key}`, name: t(`layout.nav.${page.key}`), href: page.to,
+          key: `p:${page.key}`, name: t(`layout.nav.${page.key}`), href: page.to, match: undefined,
           icon: <FileSearchIcon className="text-muted-foreground size-4" />,
         }));
         return [{ key: "suggested", title: t("home.search.groups.suggested"), rows }];

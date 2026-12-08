@@ -1433,6 +1433,7 @@ const en = {
       title: "Pinned",
       empty: "Pin a stack from its page to keep it here.",
       running: "running {{running}} of {{total}}",
+      held: "held",
     },
     recent: {
       title: "Recent deployments",

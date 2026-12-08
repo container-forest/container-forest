@@ -1431,6 +1431,7 @@ const uk: Translation = {
       title: "Закріплені",
       empty: "Закріпіть стек на його сторінці, щоб він був тут.",
       running: "працює {{running}} з {{total}}",
+      held: "утримується",
     },
     recent: {
       title: "Останні розгортання",

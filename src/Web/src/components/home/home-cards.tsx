@@ -5,8 +5,8 @@ import { useTranslation } from "react-i18next";
 import { auditQuery, environmentsQuery } from "@/api/queries";
 import { AuditTarget } from "@/components/audit/audit-target";
 import { ErrorText } from "@/components/form-messages";
-import { ArrowRightIcon } from "@/components/icons";
-import { DeploymentStatusBadge } from "@/components/stacks/deployment-status-badge";
+import { ChevronRightIcon } from "@/components/icons";
+import { DeploymentDot } from "@/components/stacks/stack-cards";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { isKnownAction } from "@/features/audit/model";
@@ -16,6 +16,7 @@ import {
   type EnvironmentSummary,
   type Health,
   type PlacedDeployment,
+  containerHealth,
   environmentSummary,
   stackHealths,
 } from "@/features/home/model";
@@ -63,12 +64,12 @@ export function EnvironmentCards({ data, latest }: { data: readonly EnvironmentD
   const { t } = useTranslation();
 
   return (
-    <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5">
+    <ul className="grid grid-cols-[repeat(auto-fit,minmax(10.5rem,1fr))] gap-3">
       {data.map((d) => {
         const stacks = stackHealths(d, latest);
         const summary = environmentSummary(stacks?.map((s) => s.health), d.environment);
         return (
-          <li key={d.environment.id} className={cn("bg-card grid gap-2 rounded-xl border p-3.5", rowClass)}>
+          <li key={d.environment.id} className={cn("bg-card grid content-start gap-2 rounded-[14px] border p-3.5", rowClass)}>
             <div className="flex items-center gap-2">
               <HealthDot health={d.environment.isOnline ? "ok" : d.environment.isEnrolled ? "bad" : "idle"} />
               <Link {...stacksLink(d.environment.slug)} className={cn("truncate font-semibold", rowLinkClass)}>
@@ -91,9 +92,9 @@ export function EnvironmentCards({ data, latest }: { data: readonly EnvironmentD
 export function StackSquares({ stacks }: { stacks: ReturnType<typeof stackHealths> }) {
   const { t } = useTranslation();
   return (
-    <div className="flex min-h-3 flex-wrap gap-1" aria-hidden>
+    <div className="flex min-h-3.5 flex-wrap gap-[3px]" aria-hidden>
       {stacks?.map(({ stack, health }) => (
-        <span key={stack.id} title={`${stack.name}: ${t(`home.health.${health}`)}`} className={cn("size-3 rounded-[3px]", healthColor[health])} />
+        <span key={stack.id} title={`${stack.name}: ${t(`home.health.${health}`)}`} className={cn("h-3.5 w-2.5 rounded-[2px]", healthColor[health])} />
       ))}
     </div>
   );
@@ -284,23 +285,33 @@ export function PinnedCard({ data, latest }: { data: readonly EnvironmentData[];
         {rows.length === 0 ? (
           <p className="text-muted-foreground text-sm">{t("home.pinned.empty")}</p>
         ) : (
-          <ul className="-mx-2 grid gap-0.5">
+          <ul className="divide-border/60 -my-2.5 grid divide-y">
             {rows.map(({ d, stack, health }) => {
               const own = d.containers && expectedStackContainers(d.containers.filter((c) => c.stackName === stack.name));
               const running = own?.filter((c) => c.state === "Running").length;
               return (
-                <li key={stack.id} className={cn("flex items-center gap-3 rounded-md px-2 py-1.5", rowClass)}>
+                <li key={stack.id} className={cn("flex items-center gap-3 py-2.5", rowClass)}>
                   <HealthDot health={health} />
-                  <div className="grid min-w-0 gap-0.5">
-                    <Link {...stackLink(d.environment.slug, stack.name)} className={cn("truncate text-sm font-medium", rowLinkClass)}>
+                  <div className="grid min-w-0 flex-1 gap-0.5">
+                    <Link {...stackLink(d.environment.slug, stack.name)} className={cn("truncate text-sm font-semibold", rowLinkClass)}>
                       {stack.name}
                     </Link>
                     <span className="text-muted-foreground truncate text-xs">
-                      {[d.environment.name, own && own.length > 0 && t("home.pinned.running", { running, total: own.length })]
+                      {[
+                        d.environment.name,
+                        stack.heldCommit ? t("home.pinned.held") : own && own.length > 0 && t("home.pinned.running", { running, total: own.length }),
+                      ]
                         .filter(Boolean)
                         .join(" · ")}
                     </span>
                   </div>
+                  {own && own.length > 0 && (
+                    <span className="flex shrink-0 gap-[3px]" aria-hidden>
+                      {own.map((c) => (
+                        <span key={c.id} title={c.name} className={cn("h-3.5 w-2.5 rounded-[2px]", healthColor[containerHealth(c)])} />
+                      ))}
+                    </span>
+                  )}
                 </li>
               );
             })}
@@ -328,33 +339,33 @@ export function RecentDeploymentsCard({ recent, error }: { recent: readonly Plac
         ) : recent === undefined ? null : recent.length === 0 ? (
           <p className="text-muted-foreground text-sm">{t("home.recent.empty")}</p>
         ) : (
-          <ul className="-mx-2 grid gap-0.5">
+          <ul className="-my-1 grid">
             {recent.map((deployment) => {
               const env = slugOf(environments, deployment.environmentId);
               const environment = environments?.find((e) => e.id === deployment.environmentId);
               return (
-                <li key={deployment.id} className={cn("flex items-center gap-3 rounded-md px-2 py-1.5", rowClass)}>
+                <li key={deployment.id} className={cn("flex items-center gap-3 py-2", rowClass)}>
+                  <DeploymentDot status={deployment.status} />
                   <div className="grid min-w-0 flex-1 gap-0.5">
                     {env === undefined ? (
-                      <span className="truncate text-sm font-medium">{deployment.stackName}</span>
+                      <span className="truncate text-sm">{deployment.stackName}</span>
                     ) : (
-                      <Link
-                        {...deploymentLink(env, deployment.stackName, deployment.number)}
-                        className={cn("truncate text-sm font-medium", rowLinkClass)}
-                      >
-                        {deployment.stackName} <span className="text-muted-foreground font-normal">#{deployment.number}</span>
+                      <Link {...deploymentLink(env, deployment.stackName, deployment.number)} className={cn("truncate text-sm", rowLinkClass)}>
+                        <span className="font-semibold">{deployment.stackName}</span>
+                        {deployment.commitSubject && <span className="text-muted-foreground"> · {deployment.commitSubject}</span>}
                       </Link>
                     )}
-                    {deployment.commitSubject && (
-                      <span className="truncate text-xs" title={deployment.commitSubject}>
-                        {deployment.commitSubject}
-                      </span>
-                    )}
                     <span className="text-muted-foreground truncate font-mono text-xs">
-                      {[environment?.name, shortCommit(deployment.commit), t(`deployments.trigger.${deployment.trigger}`)].filter(Boolean).join(" · ")}
+                      {[
+                        environment?.name,
+                        shortCommit(deployment.commit),
+                        t(`deployments.trigger.${deployment.trigger}`).toLowerCase(),
+                        deployment.status !== "Succeeded" && t(`deployments.status.${deployment.status}`).toLowerCase(),
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
                     </span>
                   </div>
-                  <DeploymentStatusBadge status={deployment.status} />
                   <span className="text-muted-foreground hidden w-24 shrink-0 text-right text-xs sm:block">
                     {formatAgo(deployment.queuedAt, now, i18n.resolvedLanguage)}
                   </span>
@@ -379,9 +390,9 @@ export function ActivityCard() {
       <CardHeader>
         <CardTitle>{t("home.activity.title")}</CardTitle>
         <CardAction>
-          <Link to="/audit" className="text-muted-foreground hover:text-foreground flex items-center gap-1 text-sm">
+          <Link to="/audit" className="text-primary inline-flex items-center text-[13px] font-semibold hover:underline">
             {t("home.activity.all")}
-            <ArrowRightIcon className="size-4" />
+            <ChevronRightIcon className="size-4" />
           </Link>
         </CardAction>
       </CardHeader>

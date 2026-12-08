@@ -342,7 +342,10 @@ export function HomeSearch({
           onKeyDown={onKeyDown}
         />
         {query === "" && !scope ? (
-          <span className="text-muted-foreground hidden text-xs md:block">{hint}</span>
+          <span className="text-muted-foreground hidden items-center gap-2 text-xs md:flex">
+            {hint}
+            {!inline && <kbd className="rounded border px-1.5 font-mono text-[11px]">Ctrl K</kbd>}
+          </span>
         ) : (
           <>
             <span className="text-muted-foreground hidden text-xs md:block">{t("home.search.results", { count: rows.length })}</span>

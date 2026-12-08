@@ -19,7 +19,7 @@ ADR-0026. Everything about one environment lives under `/env/<slug>/`, with name
 
 | Page | Path |
 |---|---|
-| Environment (its settings) | `/env/<slug>` |
+| Environment, its tabs | `/env/<slug>`, `…/policy` (`access`, `registries`, `agent`) |
 | Stacks | `/env/<slug>/stacks` |
 | Stack, its history, a deployment | `/env/<slug>/stacks/<name>`, `…/deployments`, `…/deployments/<number>` |
 | Unmanaged stack | `/env/<slug>/unmanaged/<name>` |
@@ -57,6 +57,7 @@ A managed stack's page is a header and tabs, each tab a child route of `routes/_
 
 ## Containers and logs
 
+- A container's pages share the layout `env/$env/containers/$container/route.tsx`: `PageHeader` (state, image, stack, status) and `ContainerTabs` (`RouteTabs`; the active tab comes from the route), so the tab routes render only their content.
 - Shared components: `ContainerTable` (the containers screen and `StackContainersCard` on managed and unmanaged stack pages), `StackQuickActions` (the same order of icons as for containers).
 - `/env/<slug>/containers`: filters in search params (`stack`, `state`, `q`). Polling stays on even with a live connection because older agents don't send events (`pollingInterval`). Which buttons are available follows the aggregator's `ContainerCommand` rules. Result messages are kept as translation keys so switching the language translates them.
 - Removing a container is the fifth button of `ContainerTable`, only with `canRemove` and for a stopped container. Its confirmation has no stop timeout (`takesStopTimeout`).
@@ -100,6 +101,7 @@ ADR-0017, [metrics.md](metrics.md). Components are in `src/components/metrics`, 
 
 ## Environments
 
+- The environment page is the pathless layout `env/$env/_settings.tsx`: a header (name, privacy, agent state, slug, host, agent version, last seen, *Edit environment*) and the tabs *Overview* (agent, resource usage), *Compose policy*, *Access*, *Registries* and *Agent* (enrollment, removal), each a route under `_settings/`. Their cards are in `src/components/environments/environment-cards.tsx`.
 - **The enrollment token is shown once:** only the state of the component that got the response holds it (the creation dialog or the *Agent enrollment* section), not the Query cache, the URL or history state. Mutations carrying a token or a registry password have `gcTime: 0` and are reset right after success, so the response and variables don't stay in the mutation cache. The credentials form is cleared after saving.
 - A new token when one has been issued or an agent is enrolled asks for confirmation: the old one stops working, and an agent with the new one will replace the current one.
 - Files for the host: `compose.yaml` is `deploy/agent/compose.yaml` itself, embedded at build time (`import … from "@deploy/agent/compose.yaml?raw"`; the `@deploy` alias and `server.fs.allow` are in `vite.config.ts`), so the screen can't drift from the file in the repository. The token goes only into `.env` (`agentEnvFile`), not into the compose file, which people may commit.

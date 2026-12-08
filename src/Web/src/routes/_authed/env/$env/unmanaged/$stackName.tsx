@@ -8,6 +8,7 @@ import { ConfirmAction } from "@/components/confirm-action";
 import { ErrorText } from "@/components/form-messages";
 import { ArrowRightIcon, DownloadIcon, Loader2Icon, PlayIcon, RotateCwIcon, SquareIcon } from "@/components/icons";
 import { UnmanagedStackMetricsCard } from "@/components/metrics/metrics-card";
+import { PageHeader } from "@/components/layout/page-header";
 import { BackLink, useBack } from "@/components/navigation/back-link";
 import { StackContainersCard } from "@/components/stacks/stack-containers-card";
 import { Badge } from "@/components/ui/badge";
@@ -60,15 +61,17 @@ function UnmanagedStackScreen() {
 
   return (
     <div className="mx-auto grid w-full max-w-4xl gap-6">
-      <div className="grid gap-3">
-        <BackLink {...back} />
-        <div className="flex flex-wrap items-center gap-3">
-          <h1 className="font-heading text-2xl font-semibold break-all">{stackName}</h1>
-          <Badge variant="secondary">{t("unmanagedStack.badge")}</Badge>
-          {stack?.isSystem && <Badge variant="outline">{t("stacks.system")}</Badge>}
-        </div>
-        {environment && <p className="text-muted-foreground text-sm">{t("unmanagedStack.subtitle", { environment: environment.name })}</p>}
-      </div>
+      <PageHeader
+        back={<BackLink {...back} />}
+        title={stackName}
+        badges={
+          <>
+            <Badge variant="secondary">{t("unmanagedStack.badge")}</Badge>
+            {stack?.isSystem && <Badge variant="outline">{t("stacks.system")}</Badge>}
+          </>
+        }
+        meta={environment && <span>{t("unmanagedStack.subtitle", { environment: environment.name })}</span>}
+      />
 
       {environment === undefined ? (
         <ErrorText>{t("unmanagedStack.notFound")}</ErrorText>

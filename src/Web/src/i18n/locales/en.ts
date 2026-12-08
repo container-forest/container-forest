@@ -675,6 +675,8 @@ const en = {
     },
   },
   environment: {
+    header: { version: "agent {{version}}", lastSeen: "last seen {{date}}" },
+    tabs: { label: "Environment sections", overview: "Overview", policy: "Compose policy", access: "Access", registries: "Registries", agent: "Agent" },
     back: "Back to environments",
     description: "The environment's agent, its enrollment, registry logins and roles.",
     agent: "Agent",

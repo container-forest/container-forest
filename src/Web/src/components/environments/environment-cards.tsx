@@ -1,10 +1,9 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
-import { z } from "zod";
 import {
   useDeleteRegistryCredentialMutation,
   useIssueEnrollmentTokenMutation,
@@ -14,14 +13,9 @@ import {
 } from "@/api/environments";
 import { environmentsQuery, registryCredentialsQuery, stacksQuery } from "@/api/queries";
 import { ConfirmAction } from "@/components/confirm-action";
-import { EditEnvironmentDialog } from "@/components/environments/environment-dialogs";
 import { EnrollmentInstructions } from "@/components/environments/enrollment-instructions";
-import { ComposePolicySection } from "@/components/environments/compose-policy-section";
-import { EnvironmentMetricsCard } from "@/components/metrics/metrics-card";
-import { EnvironmentRolesSection } from "@/components/environments/environment-roles";
 import { ErrorText, FieldError } from "@/components/form-messages";
-import { KeyIcon, Loader2Icon, LockIcon, Trash2Icon, UnlinkIcon } from "@/components/icons";
-import { BackLink, useBack } from "@/components/navigation/back-link";
+import { KeyIcon, Loader2Icon, Trash2Icon, UnlinkIcon } from "@/components/icons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -30,82 +24,15 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import {
   type Environment,
   type RegistryCredentialForm,
-  STATUS_REFRESH_MS,
   agentStatusOf,
   describeError,
   registryCredentialSchema,
   statusVariant,
   tokenStateOf,
 } from "@/features/environments/model";
-import { fromSearchSchema, rememberedListSearch } from "@/features/navigation/back";
 import { formatDateTime } from "@/lib/format";
-import { useLiveStatus } from "@/components/live/hub-provider";
-import { pollingInterval } from "@/features/live/model";
 
-export const Route = createFileRoute("/_authed/env/$env/")({
-  validateSearch: z.object({ from: fromSearchSchema }),
-  loader: ({ context }) => context.queryClient.ensureQueryData(environmentsQuery),
-  component: EnvironmentScreen,
-});
-
-/**
- * One environment: its agent's status and, for those who administer it, enrolling an agent, registry logins and roles;
- * removing it is for administrators only.
- */
-function EnvironmentScreen() {
-  const { t } = useTranslation();
-  const { me, environmentId } = Route.useRouteContext();
-  const { env } = Route.useParams();
-  const live = useLiveStatus();
-  const environments = useQuery({ ...environmentsQuery, refetchInterval: pollingInterval(live, STATUS_REFRESH_MS) });
-  const environment = environments.data?.find((e) => e.id === environmentId);
-  const back = useBack(Route.useSearch().from, { env }, {
-    link: { to: "/environments", search: rememberedListSearch("environments") ?? {} },
-    label: t("environment.back"),
-  });
-
-  return (
-    <div className="grid gap-6">
-      <div>
-        <BackLink {...back} variant="button" />
-      </div>
-
-      {environment === undefined ? (
-        // A missing environment and one the user may not see look the same, as in the aggregator.
-        <ErrorText>{t("environments.errors.notFound")}</ErrorText>
-      ) : (
-        <>
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div>
-              <h1 className="font-heading flex items-center gap-2 text-2xl font-semibold">
-                {environment.name}
-                {environment.isPrivate && <LockIcon className="text-muted-foreground size-5" aria-label={t("environments.private")} />}
-              </h1>
-              <p className="text-muted-foreground mt-1">{t("environment.description")}</p>
-            </div>
-            {environment.canAdminister && <EditEnvironmentDialog environment={environment} />}
-          </div>
-
-          <AgentStatusCard environment={environment} />
-          <EnvironmentMetricsCard environmentId={environment.id} />
-          <ComposePolicySection environmentId={environment.id} />
-          {/* Administrators and the environment's own administrators (ADR-0012); the aggregator checks again. */}
-          {environment.canAdminister && (
-            <>
-              {/* A new key per environment drops a token shown for another one. */}
-              <EnrollmentSection key={environment.id} environment={environment} />
-              <RegistryCredentialsSection environmentId={environment.id} />
-              <EnvironmentRolesSection environmentId={environment.id} isAdmin={me.isAdmin} />
-            </>
-          )}
-          {me.isAdmin && <RemoveEnvironmentSection environment={environment} />}
-        </>
-      )}
-    </div>
-  );
-}
-
-function AgentStatusCard({ environment }: { environment: Environment }) {
+export function AgentStatusCard({ environment }: { environment: Environment }) {
   const { t, i18n } = useTranslation();
   const status = agentStatusOf(environment);
 
@@ -142,7 +69,7 @@ interface IssuedToken {
   expiresAt: string;
 }
 
-function EnrollmentSection({ environment }: { environment: Environment }) {
+export function EnrollmentSection({ environment }: { environment: Environment }) {
   const { t, i18n } = useTranslation();
   const issue = useIssueEnrollmentTokenMutation(environment.id);
   const revoke = useRevokeAgentMutation(environment.id);
@@ -236,7 +163,7 @@ function EnrollmentSection({ environment }: { environment: Environment }) {
 const emptyCredential: RegistryCredentialForm = { server: "", username: "", password: "" };
 
 /** Removing the environment: only one without stacks, as the aggregator requires. */
-function RemoveEnvironmentSection({ environment }: { environment: Environment }) {
+export function RemoveEnvironmentSection({ environment }: { environment: Environment }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -289,7 +216,7 @@ function RemoveEnvironmentSection({ environment }: { environment: Environment })
   );
 }
 
-function RegistryCredentialsSection({ environmentId }: { environmentId: string }) {
+export function RegistryCredentialsSection({ environmentId }: { environmentId: string }) {
   const { t, i18n } = useTranslation();
   const credentials = useQuery(registryCredentialsQuery(environmentId));
   const save = useSetRegistryCredentialMutation(environmentId);

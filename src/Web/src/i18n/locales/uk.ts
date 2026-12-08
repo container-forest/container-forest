@@ -673,6 +673,8 @@ const uk: Translation = {
     },
   },
   environment: {
+    header: { version: "агент {{version}}", lastSeen: "востаннє на зв'язку {{date}}" },
+    tabs: { label: "Розділи середовища", overview: "Огляд", policy: "Compose-політика", access: "Доступ", registries: "Реєстри", agent: "Агент" },
     back: "До середовищ",
     description: "Агент середовища, його реєстрація, креди registry і ролі.",
     agent: "Агент",

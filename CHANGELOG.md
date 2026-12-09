@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.21.1](https://github.com/container-forest/container-forest/compare/v0.21.0...v0.21.1) (2026-12-09)
+
+
+### Bug Fixes
+
+* **web:** no sideways scrolling anywhere; unmanaged stack actions in a ⋯ menu ([#214](https://github.com/container-forest/container-forest/issues/214)) ([c3aad8d](https://github.com/container-forest/container-forest/commit/c3aad8db0eb183393ee40895dcdfd1fb39f127c5))
+
 ## [0.21.0](https://github.com/container-forest/container-forest/compare/v0.20.0...v0.21.0) (2026-12-09)
 
 

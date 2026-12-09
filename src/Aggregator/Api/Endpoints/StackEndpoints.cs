@@ -209,7 +209,7 @@ internal static class StackEndpoints
                 (await service.ListAsync(StackId.From(id), ct))
                     .Select(d => new DeploymentResponse(
                         d.Id.Value, d.Status, d.Trigger, d.PullPolicy, d.Commit?.Value, d.QueuedAt, d.StartedAt, d.FinishedAt, d.Error,
-                        d.Endorsement, d.SignerName, d.Unchanged, d.Number, d.CommitSubject))
+                        d.Endorsement, d.SignerName, d.Unchanged, d.Number, d.CommitSubject, d.RequestedByName))
                     .ToList())
             .WithName("ListDeployments");
 
@@ -340,7 +340,8 @@ internal static class StackEndpoints
         p.Deployment.FinishedAt,
         p.Deployment.Error,
         p.Deployment.Unchanged,
-        p.Deployment.CommitSubject);
+        p.Deployment.CommitSubject,
+        p.Deployment.RequestedByName);
 
     private static DeploymentDetailsResponse ToDetails(Deployment d) => new(
         d.Id.Value,
@@ -358,5 +359,6 @@ internal static class StackEndpoints
             d.ImageUpdateId?.Value, d.SecretEditId?.Value, d.ReencryptionId?.Value),
         d.Unchanged,
         d.Number,
-        d.CommitSubject);
+        d.CommitSubject,
+        d.RequestedByName);
 }

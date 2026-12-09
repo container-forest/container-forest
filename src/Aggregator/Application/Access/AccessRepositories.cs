@@ -19,6 +19,9 @@ public interface IRoleAssignmentRepository : IRepository<RoleAssignment, RoleAss
 {
     Task<IReadOnlyList<RoleAssignment>> ListForUserAsync(UserId userId, CancellationToken cancellationToken);
 
+    /// <summary>Every user's roles, for the users list.</summary>
+    Task<IReadOnlyList<RoleAssignment>> ListAllAsync(CancellationToken cancellationToken);
+
     /// <summary>Roles on the environment and on each of its stacks.</summary>
     Task<IReadOnlyList<RoleAssignment>> ListForEnvironmentAsync(EnvironmentId environmentId, CancellationToken cancellationToken);
 }

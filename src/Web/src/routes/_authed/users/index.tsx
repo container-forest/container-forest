@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { z } from "zod";
 import { hasStatus } from "@/api/client";
 import { usersQuery } from "@/api/queries";
+import type { User } from "@/api/users";
 import { ErrorText } from "@/components/form-messages";
 import { SearchIcon } from "@/components/icons";
 import { FilterChips } from "@/components/layout/filter-chips";
@@ -12,10 +13,10 @@ import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { CreateUserDialog } from "@/components/users/create-user-dialog";
 import { UserAvatar, UserKindBadge, UserStatusBadge, UserTwoFactorBadge } from "@/components/users/user-badges";
-import { formatDate } from "@/lib/format";
+import { formatAgo, formatDate, formatDateTime } from "@/lib/format";
 import { rowClass, rowLinkClass } from "@/lib/row-link";
 import { cn } from "@/lib/utils";
-import { type UserStatusFilter, filterUsers, matchesUserFilter, userStatusFilters } from "@/lib/users";
+import { type UserStatusFilter, filterUsers, matchesUserFilter, rolePieces, userStatusFilters } from "@/lib/users";
 
 // Filters live in the URL, so a filtered list can be bookmarked, shared and restored with Back.
 const searchSchema = z.object({
@@ -95,14 +96,16 @@ function UsersScreen() {
               <TableHead>{t("users.columns.userName")}</TableHead>
               <TableHead>{t("users.columns.kind")}</TableHead>
               <TableHead className="hidden sm:table-cell">{t("users.columns.twoFactor")}</TableHead>
+              <TableHead className="hidden lg:table-cell">{t("users.columns.roles")}</TableHead>
               <TableHead>{t("users.columns.status")}</TableHead>
+              <TableHead className="hidden md:table-cell">{t("users.columns.lastSignIn")}</TableHead>
               <TableHead className="hidden text-right sm:table-cell">{t("users.columns.createdAt")}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {shown.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={5} className="text-muted-foreground py-6 text-center">
+                <TableCell colSpan={7} className="text-muted-foreground py-6 text-center">
                   {t("users.empty")}
                 </TableCell>
               </TableRow>
@@ -123,8 +126,22 @@ function UsersScreen() {
                   <TableCell className="hidden sm:table-cell">
                     <UserTwoFactorBadge user={user} />
                   </TableCell>
+                  <TableCell className="hidden max-w-72 whitespace-normal lg:table-cell">
+                    <UserRoles user={user} />
+                  </TableCell>
                   <TableCell>
                     <UserStatusBadge user={user} now={now} />
+                  </TableCell>
+                  <TableCell className="text-muted-foreground hidden text-[13px] md:table-cell">
+                    {user.lastSignInAt ? (
+                      <time dateTime={user.lastSignInAt} title={formatDateTime(user.lastSignInAt, i18n.resolvedLanguage)}>
+                        {[formatAgo(user.lastSignInAt, now, i18n.resolvedLanguage), user.lastSignInMethod && t(`users.list.method.${user.lastSignInMethod}`)]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </time>
+                    ) : (
+                      t("users.list.neverSignedIn")
+                    )}
                   </TableCell>
                   <TableCell className="text-muted-foreground hidden text-right text-xs sm:table-cell">
                     {formatDate(user.createdAt, i18n.resolvedLanguage)}
@@ -136,6 +153,36 @@ function UsersScreen() {
         </Table>
       </div>
     </div>
+  );
+}
+
+/** "On everything" for an administrator; otherwise each role in a few words, e.g. "Editor · ananasik", "Viewer · 3 stacks". */
+function UserRoles({ user }: { user: User }) {
+  const { t } = useTranslation();
+  const pieces = rolePieces(user.roles ?? []);
+  if (!user.isActive) {
+    return <span className="text-muted-foreground text-[13px]">{pieces.length > 0 ? t("users.list.rolesKept", { count: pieces.length }) : "—"}</span>;
+  }
+
+  if (user.isAdmin) {
+    return <span className="text-[13px]">{t("users.list.everything")}</span>;
+  }
+
+  if (pieces.length === 0) {
+    return <span className="text-muted-foreground">—</span>;
+  }
+
+  return (
+    <span className="flex flex-wrap gap-1">
+      {pieces.map((piece) => {
+        const where = "environment" in piece ? piece.environment : "stack" in piece ? piece.stack : t("users.list.stacks", { count: piece.stacks });
+        return (
+          <span key={`${piece.role}:${where}`} className="bg-muted rounded-md px-1.5 py-0.5 text-xs whitespace-nowrap">
+            <span className="font-semibold">{t(`users.list.roleShort.${piece.role}`)}</span> · {where}
+          </span>
+        );
+      })}
+    </span>
   );
 }
 

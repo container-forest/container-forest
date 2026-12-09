@@ -141,6 +141,13 @@ public sealed partial class DockerDotNetGateway : IDockerGateway, IDockerMetrics
         }
     }
 
+    public Task<ContainerDetails> InspectContainerAsync(string containerId, CancellationToken cancellationToken) =>
+        CallAsync(
+            containerId,
+            RequestTimeout,
+            async ct => ContainerDetailsMapper.ToDetails(await client.Containers.InspectContainerAsync(containerId, ct)),
+            cancellationToken);
+
     public Task StartContainerAsync(string containerId, CancellationToken cancellationToken) =>
         CallAsync(
             containerId,

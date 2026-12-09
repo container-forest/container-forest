@@ -14,6 +14,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import {
   DEPLOYMENT_POLL_MS,
   type Deployment,
+  deploymentStarter,
   durationSeconds,
   hasUnfinished,
   isFinished,
@@ -122,6 +123,7 @@ function DeploymentHistoryScreen() {
                 </TableHead>
                 <TableHead>{t("deployments.columns.commit")}</TableHead>
                 <TableHead className="hidden md:table-cell">{t("deployments.columns.kind")}</TableHead>
+                <TableHead className="hidden lg:table-cell">{t("deployments.columns.who")}</TableHead>
                 <TableHead className="hidden lg:table-cell">{t("deployments.columns.duration")}</TableHead>
                 <TableHead className="hidden md:table-cell">{t("deployments.columns.endorsement")}</TableHead>
                 <TableHead className="text-right">{t("deployments.columns.when")}</TableHead>
@@ -131,6 +133,7 @@ function DeploymentHistoryScreen() {
               {shown.map((deployment) => {
                 const seconds = durationSeconds(deployment, now);
                 const running = !isFinished(deployment.status);
+                const starter = deploymentStarter(deployment.trigger, deployment.requestedBy, deployment.signedBy);
                 return (
                   <TableRow key={deployment.id} className={rowClass}>
                     <TableCell>
@@ -157,6 +160,15 @@ function DeploymentHistoryScreen() {
                     <TableCell className="hidden md:table-cell">
                       {t(`stack.header.by.${deployment.trigger}`)}
                       {deployment.pullPolicy === "Always" && <div className="text-muted-foreground text-xs">{t("deployments.withPull")}</div>}
+                    </TableCell>
+                    <TableCell className="hidden lg:table-cell">
+                      {starter === null ? (
+                        <span className="text-muted-foreground">—</span>
+                      ) : starter.kind === "aggregator" ? (
+                        <span className="text-muted-foreground">{t("deployments.who.aggregator")}</span>
+                      ) : (
+                        <span title={starter.kind === "signer" ? t("deployments.who.signer") : undefined}>{starter.name}</span>
+                      )}
                     </TableCell>
                     <TableCell className="hidden lg:table-cell">
                       {seconds === null ? (

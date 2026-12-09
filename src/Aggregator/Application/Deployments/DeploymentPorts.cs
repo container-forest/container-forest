@@ -151,7 +151,8 @@ public sealed record DeploymentSummary(
     string? SignerName = null,
     bool Unchanged = false,
     int Number = 0,
-    string? CommitSubject = null);
+    string? CommitSubject = null,
+    string? RequestedByName = null);
 
 /// <summary>Configuration section "Deployments" (env: CF_DEPLOYMENTS__...).</summary>
 public sealed class DeploymentOptions

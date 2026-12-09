@@ -27,6 +27,7 @@ internal sealed class DeploymentConfiguration : IEntityTypeConfiguration<Deploym
         builder.Property(d => d.Endorsement).HasConversion<string>().HasMaxLength(16);
         builder.Property(d => d.EndorsementProblem).HasConversion<string>().HasMaxLength(32);
         builder.Property(d => d.SignerName).HasMaxLength(User.MaxUserNameLength);
+        builder.Property(d => d.RequestedByName).HasMaxLength(User.MaxUserNameLength);
         builder.Property(d => d.SigningKeyFingerprint).HasMaxLength(SigningKeyConfiguration.FingerprintLength);
         builder.Property(d => d.CommitSubject).HasMaxLength(Deployment.MaxCommitSubjectLength);
 

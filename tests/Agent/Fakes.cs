@@ -39,6 +39,11 @@ internal sealed class FakeDockerGateway : IDockerGateway
     public Task RemoveContainerAsync(string containerId, CancellationToken cancellationToken) =>
         Run($"remove {containerId}", true);
 
+    public ContainerDetails Details { get; set; } = new();
+
+    public Task<ContainerDetails> InspectContainerAsync(string containerId, CancellationToken cancellationToken) =>
+        Run($"inspect {containerId}", Details);
+
     public Task<ContainerInfo?> FindContainerAsync(string containerId, CancellationToken cancellationToken) =>
         Run($"find {containerId}", Containers.FirstOrDefault(c => c.Id == containerId));
 

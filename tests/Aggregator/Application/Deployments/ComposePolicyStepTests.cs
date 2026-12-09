@@ -148,7 +148,7 @@ public class ComposePolicyStepTests
     public async Task Rehydrating_the_deployed_commit_is_not_checked_again()
     {
         var context = Bundled(ComposePolicyMode.Enforce);
-        var earlier = Deployment.QueueManual(context.Stack.Id, UserId.New(), ImagePullPolicy.Missing, Now);
+        var earlier = Deployment.QueueManual(context.Stack.Id, UserId.New(), "alice", ImagePullPolicy.Missing, Now);
         earlier.Start(Now);
         earlier.ResolveCommit(Commit);
         earlier.Succeed(Now);

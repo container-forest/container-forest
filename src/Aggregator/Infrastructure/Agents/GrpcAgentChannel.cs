@@ -78,6 +78,50 @@ internal sealed class GrpcAgentChannel(
             options.Value.CommandTimeout,
             cancellationToken));
 
+    public async Task<ContainerInspection> InspectContainerAsync(
+        EnvironmentId environmentId, string containerId, CancellationToken cancellationToken)
+    {
+        var result = await SendAsync(
+            environmentId,
+            new ControllerMessage { InspectContainer = new InspectContainer { ContainerId = containerId } },
+            options.Value.CommandTimeout,
+            cancellationToken);
+        if (result.PayloadCase != CommandResult.PayloadOneofCase.ContainerDetails)
+        {
+            throw new AgentCommandFailedException(environmentId, AgentErrorKind.Unsupported, "This agent version cannot inspect containers.");
+        }
+
+        var d = result.ContainerDetails;
+        return new ContainerInspection(
+            d.Id,
+            d.Image,
+            d.ImageId,
+            [.. d.Entrypoint],
+            [.. d.Command],
+            Empty(d.WorkingDir),
+            Empty(d.User),
+            Empty(d.Hostname),
+            d.RestartPolicy is { Length: > 0 } policy ? policy : "no",
+            d.RestartMaxRetries,
+            d.RestartCount,
+            Time(d.StartedUnixMs),
+            Time(d.FinishedUnixMs),
+            d.ExitCode,
+            [.. d.Ports.Select(p => new ContainerPort(p.ContainerPort, p.Protocol, Empty(p.HostIp), Empty(p.HostPort)))],
+            [.. d.Mounts.Select(m => new ContainerMountPoint(m.Type, Empty(m.Source), Empty(m.Name), m.Destination, m.ReadOnly))],
+            d.Labels.ToDictionary(),
+            [.. d.EnvNames],
+            [.. d.Networks.Select(n => new ContainerNetwork(n.Name, Empty(n.IpAddress), [.. n.Aliases]))],
+            d.Health is { } h
+                ? new ContainerHealthCheck(
+                    h.Status, h.FailingStreak, [.. h.Test], Time(h.LastCheckUnixMs),
+                    h.LastCheckUnixMs > 0 ? h.LastExitCode : null, Empty(h.LastOutput))
+                : null);
+
+        static string? Empty(string value) => value.Length > 0 ? value : null;
+        static DateTimeOffset? Time(long unixMs) => unixMs > 0 ? DateTimeOffset.FromUnixTimeMilliseconds(unixMs) : null;
+    }
+
     public async Task<IReadOnlyList<UnmanagedStackSnapshot>> ListUnmanagedStacksAsync(
         EnvironmentId environmentId, CancellationToken cancellationToken)
     {

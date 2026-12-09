@@ -29,6 +29,7 @@ internal sealed class TwoFactorSignIn(
     ISecretProtector protector,
     IHttpContextAccessor httpContext,
     IHostEnvironment environment,
+    SignInRecorder signIns,
     IAuditTrail audit,
     TimeProvider time)
 {
@@ -88,7 +89,8 @@ internal sealed class TwoFactorSignIn(
         var details = factor == SecondFactor.RecoveryCode
             ? $"{first} and a recovery code; {await Accounts.CountRecoveryCodesAsync(account)} left"
             : $"{first} and an authenticator app";
-        await PasswordSignIn.RecordSignInAsync(audit, user, details, cancellationToken);
+        await signIns.RecordAsync(
+            user, firstFactor == SignInMethods.Discord ? SignInMethod.Discord : SignInMethod.Password, details, cancellationToken);
         return user;
     }
 

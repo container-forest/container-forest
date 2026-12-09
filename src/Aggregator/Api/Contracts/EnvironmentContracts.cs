@@ -114,6 +114,45 @@ public sealed record UnmanagedStackResponse(
     bool CanRestart,
     bool CanDeploy);
 
+/// <summary>docker inspect of a container for the Details tab; environment variables by name only.</summary>
+/// <param name="Image">As configured, e.g. "redis:7".</param>
+/// <param name="ImageId">"sha256:…" of the image the container runs.</param>
+/// <param name="RestartPolicy">Docker's name: "no", "always", "unless-stopped", "on-failure".</param>
+/// <param name="EnvNames">Sorted; the values never leave the host.</param>
+public sealed record ContainerDetailsResponse(
+    string Id,
+    string Image,
+    string ImageId,
+    IReadOnlyList<string> Entrypoint,
+    IReadOnlyList<string> Command,
+    string? WorkingDir,
+    string? User,
+    string? Hostname,
+    string RestartPolicy,
+    int RestartMaxRetries,
+    int RestartCount,
+    DateTimeOffset? StartedAt,
+    DateTimeOffset? FinishedAt,
+    int ExitCode,
+    IReadOnlyList<ContainerPortResponse> Ports,
+    IReadOnlyList<ContainerMountResponse> Mounts,
+    IReadOnlyDictionary<string, string> Labels,
+    IReadOnlyList<string> EnvNames,
+    IReadOnlyList<ContainerNetworkResponse> Networks,
+    ContainerHealthResponse? Health);
+
+/// <param name="HostPort">Null for a port the image exposes but nothing publishes.</param>
+public sealed record ContainerPortResponse(int Port, string Protocol, string? HostIp, string? HostPort);
+
+/// <param name="Source">The host path of a bind mount; null for volumes and tmpfs.</param>
+public sealed record ContainerMountResponse(string Type, string? Source, string? Name, string Destination, bool ReadOnly);
+
+public sealed record ContainerNetworkResponse(string Name, string? IpAddress, IReadOnlyList<string> Aliases);
+
+/// <param name="Status">"starting", "healthy" or "unhealthy".</param>
+public sealed record ContainerHealthResponse(
+    string Status, int FailingStreak, IReadOnlyList<string> Test, DateTimeOffset? LastCheckAt, int? LastExitCode, string? LastOutput);
+
 /// <param name="Lines">Oldest first.</param>
 public sealed record ContainerLogsResponse(IReadOnlyList<ContainerLogLineResponse> Lines);
 

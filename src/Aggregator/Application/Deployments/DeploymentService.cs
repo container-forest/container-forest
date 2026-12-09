@@ -60,7 +60,7 @@ public sealed class DeploymentService(
     {
         var operation = pullPolicy == ImagePullPolicy.Always ? StackOperation.RedeployWithPull : StackOperation.Redeploy;
         await EnsureCanQueueAsync(actor, stack, environment, assignments, operation, cancellationToken);
-        var deployment = Deployment.QueueManual(stack.Id, actor.Id, pullPolicy, time.GetUtcNow(), approvedCommit);
+        var deployment = Deployment.QueueManual(stack.Id, actor.Id, actor.UserName, pullPolicy, time.GetUtcNow(), approvedCommit);
         deployments.Add(deployment);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
@@ -127,7 +127,7 @@ public sealed class DeploymentService(
                     $"Stack '{stack.Name}' never deployed commit {commit.Short} successfully; only such a commit can be rolled back to.");
             }
 
-            var deployment = Deployment.QueueRollback(stack.Id, actor.Id, commit, time.GetUtcNow(), approve ? commit : null);
+            var deployment = Deployment.QueueRollback(stack.Id, actor.Id, actor.UserName, commit, time.GetUtcNow(), approve ? commit : null);
             deployments.Add(deployment);
             await unitOfWork.SaveChangesAsync(cancellationToken);
 

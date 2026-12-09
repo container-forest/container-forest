@@ -37,6 +37,12 @@ public sealed partial class User : Entity<UserId>
 
     public DateTimeOffset CreatedAt { get; private init; }
 
+    /// <summary>The last successful sign-in to the panel, by any method; null if the user never signed in since it was recorded.</summary>
+    public DateTimeOffset? LastSignInAt { get; private set; }
+
+    /// <summary>How <see cref="LastSignInAt"/> began: the first factor, whether or not a code of the app followed.</summary>
+    public SignInMethod? LastSignInMethod { get; private set; }
+
     public static User Create(string userName, DateTimeOffset now) =>
         new(UserId.New(), NormalizeUserName(userName), isAdmin: false, now);
 
@@ -57,6 +63,12 @@ public sealed partial class User : Entity<UserId>
     public void Deactivate() => IsActive = false;
 
     public void Activate() => IsActive = true;
+
+    public void RecordSignIn(DateTimeOffset now, SignInMethod method)
+    {
+        LastSignInAt = now;
+        LastSignInMethod = method;
+    }
 
     private void EnsureActive()
     {
@@ -80,4 +92,12 @@ public sealed partial class User : Entity<UserId>
 
     [GeneratedRegex(@"^[A-Za-z0-9._-]+\z", RegexOptions.CultureInvariant)]
     private static partial Regex UserNamePattern();
+}
+
+/// <summary>The first factor of a sign-in to the panel.</summary>
+public enum SignInMethod
+{
+    Password,
+    Passkey,
+    Discord,
 }

@@ -128,7 +128,10 @@ internal static class UserEndpoints
         summary.User.IsActive,
         summary.User.CreatedAt,
         summary.LockedOutUntil,
-        summary.TwoFactorEnabled);
+        summary.TwoFactorEnabled,
+        summary.User.LastSignInAt,
+        summary.User.LastSignInMethod,
+        summary.Roles?.Select(ToResponse).ToList());
 
     private static RoleAssignmentResponse ToResponse(RoleAssignmentView view) => new(
         view.Id.Value,

@@ -100,6 +100,10 @@ public interface IAgentChannel
     /// <summary>Reads the end of a container's log without following it; returns once the agent has sent all of it.</summary>
     /// <param name="containerId">The container's full id.</param>
     /// <returns>Oldest first, at most <see cref="ContainerLogQuery.TailLines"/> lines.</returns>
+    /// <summary>What docker inspect says about the container, without the values of environment variables.</summary>
+    /// <exception cref="AgentCommandFailedException">With <see cref="AgentErrorKind.Unsupported"/> for an agent too old for it.</exception>
+    Task<ContainerInspection> InspectContainerAsync(EnvironmentId environmentId, string containerId, CancellationToken cancellationToken);
+
     Task<IReadOnlyList<ContainerLogLine>> ReadContainerLogsAsync(
         EnvironmentId environmentId, string containerId, ContainerLogQuery query, CancellationToken cancellationToken);
 
@@ -194,6 +198,50 @@ public sealed record ContainerSnapshot(
     DateTimeOffset? CreatedAt,
     bool IsSystem = false,
     bool Completed = false);
+
+/// <summary>
+/// docker inspect of one container, as the agent sends it; not stored. Environment variables come by name only: the
+/// agent never sends their values, which may be secrets.
+/// </summary>
+/// <param name="Image">As configured, e.g. "redis:7".</param>
+/// <param name="ImageId">"sha256:…" of the image the container runs.</param>
+/// <param name="RestartPolicy">Docker's name: "no", "always", "unless-stopped", "on-failure".</param>
+public sealed record ContainerInspection(
+    string Id,
+    string Image,
+    string ImageId,
+    IReadOnlyList<string> Entrypoint,
+    IReadOnlyList<string> Command,
+    string? WorkingDir,
+    string? User,
+    string? Hostname,
+    string RestartPolicy,
+    int RestartMaxRetries,
+    int RestartCount,
+    DateTimeOffset? StartedAt,
+    DateTimeOffset? FinishedAt,
+    int ExitCode,
+    IReadOnlyList<ContainerPort> Ports,
+    IReadOnlyList<ContainerMountPoint> Mounts,
+    IReadOnlyDictionary<string, string> Labels,
+    IReadOnlyList<string> EnvNames,
+    IReadOnlyList<ContainerNetwork> Networks,
+    ContainerHealthCheck? Health);
+
+/// <param name="HostPort">Null for a port the image exposes but nothing publishes.</param>
+public sealed record ContainerPort(int Port, string Protocol, string? HostIp, string? HostPort);
+
+/// <param name="Source">The host path of a bind mount; null for volumes and tmpfs.</param>
+/// <param name="Name">The volume's name.</param>
+public sealed record ContainerMountPoint(string Type, string? Source, string? Name, string Destination, bool ReadOnly);
+
+public sealed record ContainerNetwork(string Name, string? IpAddress, IReadOnlyList<string> Aliases);
+
+/// <param name="Status">"starting", "healthy" or "unhealthy".</param>
+/// <param name="Test">The check as configured, e.g. ["CMD-SHELL", "redis-cli ping"].</param>
+/// <param name="LastOutput">What the last check printed, cut by the agent.</param>
+public sealed record ContainerHealthCheck(
+    string Status, int FailingStreak, IReadOnlyList<string> Test, DateTimeOffset? LastCheckAt, int? LastExitCode, string? LastOutput);
 
 /// <summary>A compose project the host's administrator runs by hand, as the agent finds it (ADR-0016); not stored.</summary>
 /// <param name="Name">The compose project name; containers carry it as their stack name.</param>

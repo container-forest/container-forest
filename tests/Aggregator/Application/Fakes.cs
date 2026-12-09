@@ -189,6 +189,9 @@ internal sealed class InMemoryRoleAssignments : InMemoryRepository<RoleAssignmen
     public Task<IReadOnlyList<RoleAssignment>> ListForUserAsync(UserId userId, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<RoleAssignment>>(Items.Where(a => a.UserId == userId).ToList());
 
+    public Task<IReadOnlyList<RoleAssignment>> ListAllAsync(CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<RoleAssignment>>(Items.ToList());
+
     public Task<IReadOnlyList<RoleAssignment>> ListForEnvironmentAsync(EnvironmentId environmentId, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<RoleAssignment>>(Items.Where(a => a switch
         {
@@ -435,6 +438,14 @@ internal sealed class FakeAgentChannel : IAgentChannel
     public List<ContainerLogLine> LogLines { get; } = [];
 
     public ContainerLogQuery? LastLogQuery { get; private set; }
+
+    public ContainerInspection? Inspection { get; set; }
+
+    public Task<ContainerInspection> InspectContainerAsync(EnvironmentId environmentId, string containerId, CancellationToken cancellationToken)
+    {
+        Calls.Add($"inspect {containerId}");
+        return Task.FromResult(Inspection ?? throw new NotFoundException("Container", containerId));
+    }
 
     public Task<IReadOnlyList<ContainerLogLine>> ReadContainerLogsAsync(
         EnvironmentId environmentId, string containerId, ContainerLogQuery query, CancellationToken cancellationToken)

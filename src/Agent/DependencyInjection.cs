@@ -41,6 +41,7 @@ public static class DependencyInjection
         services.AddSingleton<IAgentCommandHandler, RestartContainerHandler>();
         services.AddSingleton<IAgentCommandHandler, StreamContainerLogsHandler>();
         services.AddSingleton<IAgentCommandHandler, RemoveContainerHandler>();
+        services.AddSingleton<IAgentCommandHandler, InspectContainerHandler>();
 
         services.AddSingleton<StackLocks>();
         services.AddSingleton<IStackFileStore, StackFileStore>();

@@ -5003,6 +5003,115 @@
         }
       }
     },
+    "/api/environments/{id}/containers/{containerId}/details": {
+      "get": {
+        "tags": [
+          "Environments"
+        ],
+        "operationId": "GetContainerDetails",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "containerId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContainerDetailsResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Bad Gateway",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Gateway Timeout",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/environments/{id}/containers/{containerId}/logs": {
       "get": {
         "tags": [
@@ -13697,6 +13806,205 @@
           }
         }
       },
+      "ContainerDetailsResponse": {
+        "required": [
+          "id",
+          "image",
+          "imageId",
+          "entrypoint",
+          "command",
+          "workingDir",
+          "user",
+          "hostname",
+          "restartPolicy",
+          "restartMaxRetries",
+          "restartCount",
+          "startedAt",
+          "finishedAt",
+          "exitCode",
+          "ports",
+          "mounts",
+          "labels",
+          "envNames",
+          "networks",
+          "health"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "image": {
+            "type": "string"
+          },
+          "imageId": {
+            "type": "string"
+          },
+          "entrypoint": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "command": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "workingDir": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "user": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "hostname": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "restartPolicy": {
+            "type": "string"
+          },
+          "restartMaxRetries": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "restartCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "startedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "finishedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "exitCode": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "ports": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ContainerPortResponse"
+            }
+          },
+          "mounts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ContainerMountResponse"
+            }
+          },
+          "labels": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "envNames": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "networks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ContainerNetworkResponse"
+            }
+          },
+          "health": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ContainerHealthResponse"
+              }
+            ]
+          }
+        }
+      },
+      "ContainerHealthResponse": {
+        "required": [
+          "status",
+          "failingStreak",
+          "test",
+          "lastCheckAt",
+          "lastExitCode",
+          "lastOutput"
+        ],
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string"
+          },
+          "failingStreak": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "test": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "lastCheckAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "lastExitCode": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "lastOutput": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "ContainerLogEventResponse": {
         "required": [
           "lines",
@@ -13783,6 +14091,98 @@
             "items": {
               "$ref": "#/components/schemas/DeploymentMarkerResponse"
             }
+          }
+        }
+      },
+      "ContainerMountResponse": {
+        "required": [
+          "type",
+          "source",
+          "name",
+          "destination",
+          "readOnly"
+        ],
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "source": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "destination": {
+            "type": "string"
+          },
+          "readOnly": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ContainerNetworkResponse": {
+        "required": [
+          "name",
+          "ipAddress",
+          "aliases"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "ipAddress": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "aliases": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "ContainerPortResponse": {
+        "required": [
+          "port",
+          "protocol",
+          "hostIp",
+          "hostPort"
+        ],
+        "type": "object",
+        "properties": {
+          "port": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "protocol": {
+            "type": "string"
+          },
+          "hostIp": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "hostPort": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -14856,6 +15256,12 @@
               "null",
               "string"
             ]
+          },
+          "requestedBy": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -15017,6 +15423,12 @@
             "default": 0
           },
           "commitSubject": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "requestedBy": {
             "type": [
               "null",
               "string"
@@ -16905,6 +17317,12 @@
               "null",
               "string"
             ]
+          },
+          "requestedBy": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -17948,6 +18366,14 @@
           }
         }
       },
+      "SignInMethod": {
+        "enum": [
+          "Password",
+          "Passkey",
+          "Discord",
+          null
+        ]
+      },
       "SignInMethodsResponse": {
         "required": [
           "password",
@@ -18969,6 +19395,32 @@
           "twoFactorEnabled": {
             "type": "boolean",
             "default": false
+          },
+          "lastSignInAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "lastSignInMethod": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SignInMethod"
+              }
+            ]
+          },
+          "roles": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/RoleAssignmentResponse"
+            }
           }
         }
       },

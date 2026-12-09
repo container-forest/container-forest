@@ -204,6 +204,7 @@ public sealed record EndorsementResponse(
 /// The commit only re-encrypted what was deployed (ADR-0024 point 7): nothing reached the agent, and the stack counts as
 /// running it.
 /// </param>
+/// <param name="RequestedBy">The name of the user who started it (a manual deployment, a rollback, a secret edit), as it was then.</param>
 public sealed record DeploymentResponse(
     Guid Id,
     DeploymentStatus Status,
@@ -218,7 +219,8 @@ public sealed record DeploymentResponse(
     string? SignedBy,
     bool Unchanged = false,
     int Number = 0,
-    string? CommitSubject = null);
+    string? CommitSubject = null,
+    string? RequestedBy = null);
 
 /// <summary>A deployment with its stack and environment, for lists across stacks.</summary>
 public sealed record PlacedDeploymentResponse(
@@ -234,7 +236,8 @@ public sealed record PlacedDeploymentResponse(
     DateTimeOffset? FinishedAt,
     string? Error,
     bool Unchanged,
-    string? CommitSubject = null);
+    string? CommitSubject = null,
+    string? RequestedBy = null);
 
 /// <param name="Recent">The newest deployments across the stacks the user sees, newest first.</param>
 /// <param name="Latest">The latest deployment of each such stack, newest first.</param>
@@ -256,7 +259,8 @@ public sealed record DeploymentDetailsResponse(
     EndorsementResponse Endorsement,
     bool Unchanged = false,
     int Number = 0,
-    string? CommitSubject = null);
+    string? CommitSubject = null,
+    string? RequestedBy = null);
 
 public sealed record DeploymentLogLineResponse(DateTimeOffset At, DeploymentLogLevel Level, string Text);
 

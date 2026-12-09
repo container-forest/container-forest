@@ -13,3 +13,15 @@ public sealed class ListContainersHandler(IDockerGateway docker, ILogger<ListCon
         return new CommandResult { Containers = new ContainerList { Items = { containers } } };
     }
 }
+
+/// <summary>docker inspect of one container for the panel's Details tab; environment values never leave the agent.</summary>
+public sealed class InspectContainerHandler(IDockerGateway docker, ILogger<InspectContainerHandler> logger)
+    : AgentCommandHandler<InspectContainer>(logger)
+{
+    protected override async Task<CommandResult> ExecuteAsync(
+        InspectContainer command, ICommandProgress progress, CancellationToken cancellationToken)
+    {
+        var containerId = ContainerIds.Validate(command.ContainerId);
+        return new CommandResult { ContainerDetails = await docker.InspectContainerAsync(containerId, cancellationToken) };
+    }
+}

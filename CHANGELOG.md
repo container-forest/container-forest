@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.22.0](https://github.com/container-forest/container-forest/compare/v0.21.1...v0.22.0) (2026-12-09)
+
+
+### Features
+
+* **agent:** pull and update system containers through a helper container ([#217](https://github.com/container-forest/container-forest/issues/217)) ([5ac2aa2](https://github.com/container-forest/container-forest/commit/5ac2aa20d1b27319036d566c874e573c88eb45de))
+* **aggregator:** self-update runs carried out by the agents' helpers ([#218](https://github.com/container-forest/container-forest/issues/218)) ([99a1799](https://github.com/container-forest/container-forest/commit/99a1799cbf69f704fa73f109f6b66443e03c6f2f))
+* **web:** self-update wizard in system settings ([#219](https://github.com/container-forest/container-forest/issues/219)) ([4b80d06](https://github.com/container-forest/container-forest/commit/4b80d06086dcc4a25d78d403a79fa09df948b784))
+
 ## [0.21.1](https://github.com/container-forest/container-forest/compare/v0.21.0...v0.21.1) (2026-12-09)
 
 

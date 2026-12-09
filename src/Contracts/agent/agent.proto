@@ -69,6 +69,10 @@ message ControllerMessage {
     // Sent only to an agent whose Hello has link_acks.
     LinkAck               link_ack                = 27;
     InspectContainer      inspect_container       = 28;
+    // Self-update (ADR-0027).
+    PullSystemImage        pull_system_image        = 29;
+    UpdateSystemContainers update_system_containers = 30;
+    GetSystemUpdate        get_system_update        = 31;
   }
 }
 
@@ -207,6 +211,13 @@ message ContainerInfo {
   // Caddy, an agent). The aggregator allows only starting it: stopping it would cut the connection commands use.
   bool system = 9;
   bool completed = 10;         // A Compose completion dependency that exited successfully.
+  // Self-update (ADR-0027). component: "aggregator", "web", "agent" or "discord-bot" for a container of
+  // container-forest itself (the com.container-forest.component label, or the image's title label), empty otherwise.
+  // image_revision and image_version: the image's org.opencontainers.image.revision and .version labels; empty when
+  // the image has none. Empty from agents without self-update.
+  string component = 11;
+  string image_revision = 12;
+  string image_version = 13;
 }
 
 enum ContainerState {
@@ -237,6 +248,7 @@ message CommandResult {
     UnmanagedStackList unmanaged_stacks = 12;
     TerminalStarted terminal_started = 13;
     ContainerDetails container_details = 14;
+    SystemUpdateStatus system_update = 15;
   }
 }
 
@@ -696,3 +708,51 @@ message TerminalResize {
 
 // Closes the process's stdin (end of input), not the session.
 message TerminalClose {}
+
+// Self-update (ADR-0027). Pulls <repository>:<tag>, where the repository is that of the image the container runs: the
+// aggregator names only the immutable tag, never another image. The container must be a container-forest component
+// (ContainerInfo.component). tag: a release version "X.Y.Z" or a 40-character commit SHA. Pull output comes as
+// CommandProgress.
+message PullSystemImage {
+  string container_id = 1;
+  string tag = 2;
+}
+
+// Self-update (ADR-0027). Starts a helper container from the agent's own image that updates the containers one by
+// one, in this order: it keeps the old image as <repository>:forest-rollback-<update>, tags <repository>:<tag> (pulled
+// before, see PullSystemImage) as the moving tag the container runs (main, latest or X.Y), runs docker compose up for
+// that one service and waits until it is healthy, putting the old image back if it is not. The result arrives once the
+// helper has started; GetSystemUpdate follows it. Each container must be a container-forest component of a compose
+// project running a moving tag of the tag's kind (main for a SHA, latest or X.Y for a version). A second update while
+// one runs is ERROR_CODE_BUSY.
+message UpdateSystemContainers {
+  // A UUID, chosen by the aggregator; names the helper and its status.
+  string update_id = 1;
+  repeated string container_ids = 2;
+  string tag = 3;
+  // How long the helper waits for each container to be healthy before putting its old image back; 0 = 180 seconds.
+  int32 health_timeout_seconds = 4;
+}
+
+// Self-update (ADR-0027): what the helper of an update has done so far. An unknown update is ERROR_CODE_NOT_FOUND.
+message GetSystemUpdate {
+  string update_id = 1;
+}
+
+message SystemUpdateStatus {
+  SystemUpdateState state = 1;
+  // The helper's log, oldest first, each line with its time.
+  repeated string log = 2;
+  // Ids of the containers the helper finished updating, in order.
+  repeated string updated_container_ids = 3;
+}
+
+enum SystemUpdateState {
+  SYSTEM_UPDATE_STATE_UNSPECIFIED = 0;
+  SYSTEM_UPDATE_STATE_RUNNING = 1;
+  SYSTEM_UPDATE_STATE_SUCCEEDED = 2;
+  // A container was not healthy in time and got its old image back; the containers after it were not touched.
+  SYSTEM_UPDATE_STATE_ROLLED_BACK = 3;
+  // The helper failed before or while rolling back; see the log.
+  SYSTEM_UPDATE_STATE_FAILED = 4;
+}

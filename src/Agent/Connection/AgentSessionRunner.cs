@@ -4,6 +4,7 @@ using ContainerForest.Agent.Docker;
 using ContainerForest.Agent.Enrollment;
 using ContainerForest.Agent.Metrics;
 using ContainerForest.Agent.Platform;
+using ContainerForest.Agent.SystemUpdates;
 using ContainerForest.Agent.Terminals;
 using ContainerForest.Contracts.Agent;
 using Grpc.Core;
@@ -28,6 +29,9 @@ public sealed class AgentSessionRunner(
     ILogger<AgentSessionRunner> logger)
 {
     public const string AgentIdHeader = "x-agent-id";
+
+    /// <summary>How long a session must last before the agent counts itself connected for the self-update's helper.</summary>
+    public static readonly TimeSpan ConnectedAfter = TimeSpan.FromSeconds(5);
     public const string AgentSecretHeader = "x-agent-secret";
 
     /// <summary>Returns when the aggregator ends the stream or the connection breaks.</summary>
@@ -85,6 +89,7 @@ public sealed class AgentSessionRunner(
             "Connected to {ControllerUrl} as agent {AgentId} (boot {BootId}, Docker {DockerVersion})",
             options.Value.ControllerUrl, credentials.AgentId, hello.BootId, hello.DockerVersion is "" ? "unavailable" : hello.DockerVersion);
 
+        var connectedMarker = MarkConnectedAsync(session.Token);
         var heartbeats = SendHeartbeatsAsync(writer, heartbeatStop.Token, session);
         // With a link, events, resource usage and commands belong to the link and outlive the session.
         var events = link is null ? containerEvents.RunAsync(writer, session.Token) : Task.CompletedTask;
@@ -116,6 +121,7 @@ public sealed class AgentSessionRunner(
             await heartbeats;
             await events;
             await samples;
+            await connectedMarker;
             await Task.WhenAll(commands);
         }
     }
@@ -174,6 +180,26 @@ public sealed class AgentSessionRunner(
         }
         catch (ObjectDisposedException)
         {
+        }
+    }
+
+    /// <summary>
+    /// Writes the marker the self-update's helper waits for (ADR-0027) once the session has lasted
+    /// <see cref="ConnectedAfter"/>: the aggregator rejects bad credentials at once, so a session that lasts was accepted.
+    /// </summary>
+    private async Task MarkConnectedAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            await Task.Delay(ConnectedAfter, time, cancellationToken);
+            new SystemUpdateStore(options.Value.DataDirectory).MarkConnected(time.GetUtcNow());
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            logger.LogWarning("Could not write the connected marker for the self-update: {Reason}", ex.Message);
         }
     }
 

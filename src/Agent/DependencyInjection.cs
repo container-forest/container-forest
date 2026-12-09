@@ -7,6 +7,7 @@ using ContainerForest.Agent.Enrollment;
 using ContainerForest.Agent.Metrics;
 using ContainerForest.Agent.Platform;
 using ContainerForest.Agent.Stacks;
+using ContainerForest.Agent.SystemUpdates;
 using ContainerForest.Agent.Terminals;
 
 namespace ContainerForest.Agent;
@@ -34,6 +35,9 @@ public static class DependencyInjection
         services.AddSingleton<DockerDotNetGateway>(_ => new DockerDotNetGateway());
         services.AddSingleton<IDockerGateway>(sp => sp.GetRequiredService<DockerDotNetGateway>());
         services.AddSingleton<IDockerMetricsGateway>(sp => sp.GetRequiredService<DockerDotNetGateway>());
+        services.AddSingleton<ISystemUpdateDocker>(sp => sp.GetRequiredService<DockerDotNetGateway>());
+        services.AddSingleton<SystemUpdateStore>();
+        services.AddSingleton<OwnContainerLocator>();
 
         services.AddSingleton<IAgentCommandHandler, ListContainersHandler>();
         services.AddSingleton<IAgentCommandHandler, StartContainerHandler>();
@@ -58,6 +62,9 @@ public static class DependencyInjection
         services.AddSingleton<TerminalConnector>();
         services.AddSingleton<ITerminalLink>(sp => sp.GetRequiredService<TerminalConnector>());
         services.AddSingleton<IAgentCommandHandler, OpenTerminalHandler>();
+        services.AddSingleton<IAgentCommandHandler, PullSystemImageHandler>();
+        services.AddSingleton<IAgentCommandHandler, UpdateSystemContainersHandler>();
+        services.AddSingleton<IAgentCommandHandler, GetSystemUpdateHandler>();
         services.AddSingleton<CommandDispatcher>();
 
         services.AddSingleton<CredentialStore>();

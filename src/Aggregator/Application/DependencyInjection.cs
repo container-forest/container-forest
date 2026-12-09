@@ -37,6 +37,10 @@ public static class DependencyInjection
         services.AddScoped<BackupRunner>();
         services.AddScoped<BackupService>();
         services.AddScoped<BackupSettingsService>();
+        services.AddSingleton<SystemUpdates.SystemUpdateGate>();
+        services.AddSingleton<SystemUpdates.SystemUpdateWorker>();
+        services.AddScoped<SystemUpdates.SystemComponentDiscovery>();
+        services.AddScoped<SystemUpdates.SystemUpdateService>();
         services.AddScoped<ISystemNotifier, SystemNotifier>();
         services.AddScoped<DiscordLinkService>();
         services.AddScoped<ApiTokenService>();

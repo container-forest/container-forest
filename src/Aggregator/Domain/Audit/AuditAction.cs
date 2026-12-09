@@ -101,6 +101,11 @@ public enum AuditAction
     GitPushCredentialChanged,
     AggregatorSigningKeyRotated,
     AggregatorSigningKeyTokenSigned,
+    SystemUpdateStarted,
+    SystemUpdateStepStarted,
+    SystemUpdateItemSkipped,
+    SystemUpdateCancelled,
+    SystemUpdateCompleted,
 }
 
 /// <summary>Groups of actions, for filtering the log.</summary>
@@ -162,7 +167,9 @@ public static class AuditActions
             or AuditAction.ReencryptionRun or AuditAction.ReencryptionCommitted or AuditAction.ReencryptionFailed => AuditCategory.Secrets,
         AuditAction.IdentityConfirmed or AuditAction.SettingsChanged or AuditAction.BackupRequested
             or AuditAction.GitPushCredentialChanged or AuditAction.AggregatorSigningKeyRotated
-            or AuditAction.AggregatorSigningKeyTokenSigned => AuditCategory.System,
+            or AuditAction.AggregatorSigningKeyTokenSigned or AuditAction.SystemUpdateStarted
+            or AuditAction.SystemUpdateStepStarted or AuditAction.SystemUpdateItemSkipped
+            or AuditAction.SystemUpdateCancelled or AuditAction.SystemUpdateCompleted => AuditCategory.System,
         _ => throw new ArgumentOutOfRangeException(nameof(action), action, "Unknown audit action."),
     };
 }

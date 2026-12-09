@@ -187,6 +187,12 @@ public sealed record BundleFile(StackFilePath Path, byte[] Content, int Mode, bo
 /// Labelled as a part of container-forest itself (the aggregator, the panel's Caddy, an agent) in its compose file.
 /// Such containers are deployed by hand, not as managed stacks, so the label is how the aggregator knows them.
 /// </param>
+/// <param name="Component">
+/// "aggregator", "web", "agent" or "discord-bot" for a part of container-forest an agent of ADR-0027 recognises by its
+/// image's labels; null otherwise and from older agents.
+/// </param>
+/// <param name="ImageRevision">The commit the component's image was built from, from its labels.</param>
+/// <param name="ImageVersion">The release the component's image was built for, or "main".</param>
 public sealed record ContainerSnapshot(
     string Id,
     string Name,
@@ -197,7 +203,10 @@ public sealed record ContainerSnapshot(
     string StatusText,
     DateTimeOffset? CreatedAt,
     bool IsSystem = false,
-    bool Completed = false);
+    bool Completed = false,
+    string? Component = null,
+    string? ImageRevision = null,
+    string? ImageVersion = null);
 
 /// <summary>
 /// docker inspect of one container, as the agent sends it; not stored. Environment variables come by name only: the

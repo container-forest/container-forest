@@ -10,6 +10,7 @@ Subsystem descriptions are in [docs/design/](../../docs/design/README.md); read 
 - A service method that changes the account itself or issues credentials gets the user through `CurrentActor.GetSignedInUserAsync` ([auth](../../docs/design/auth.md)).
 - A setting of an optional feature that is changed from the panel is a `SettingsSection`, not a new options field ([settings](../../docs/design/backup.md)).
 - An action that must show up in the log goes through `IAuditTrail` ([audit](../../docs/design/audit.md)). A new database record that must be visible live is a case in `LiveChanges.Collect` ([live updates](../../docs/design/live-updates.md)).
+- A system update run (ADR-0027) outlives the aggregator it replaces: `SystemUpdateWorker` keeps nothing in memory it can't start again, and saves the run before sending a command that may end the process ([self-update](../../docs/design/self-update.md)).
 
 ## Agent connections
 

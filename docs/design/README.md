@@ -17,6 +17,7 @@ How the implementation works: classes, rules and non-obvious decisions. The syst
 - [Unmanaged stacks](unmanaged-stacks.md): compose projects started by hand on a host: discovery, operations, permissions.
 - [Metrics](metrics.md): resource usage of containers, stacks and hosts: collection, storage, alerts, clients.
 - [Live updates](live-updates.md): SignalR.
+- [Self-update](self-update.md): update runs, the worker, what survives the aggregator's restart.
 - [Notifications](notifications.md): notifications and their buttons.
 - [Discord bot: gateway and menu](discord-bot.md): the bot gateway, its token, /dashboard.
 - [Panel screens](web-panel.md): individual panel screens.

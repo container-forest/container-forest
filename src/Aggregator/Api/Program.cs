@@ -75,6 +75,7 @@ app.MapUserEndpoints();
 app.MapAuditEndpoints();
 app.MapIdentityConfirmationEndpoints();
 app.MapBackupEndpoints();
+app.MapSystemUpdateEndpoints();
 app.MapEnvironmentEndpoints();
 app.MapTerminalEndpoints();
 app.MapAgeKeyEndpoints();

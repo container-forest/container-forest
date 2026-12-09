@@ -13,11 +13,15 @@ COPY src/Agent/ContainerForest.Agent.csproj src/Agent/
 RUN dotnet restore src/Agent/ContainerForest.Agent.csproj
 
 COPY src/Agent/ src/Agent/
+# The commit goes into the informational version ("0.22.0+<sha>"), which the component reports (ADR-0027).
+ARG SOURCE_REVISION=
 RUN dotnet publish src/Agent/ContainerForest.Agent.csproj \
-    --configuration Release --no-restore --output /app -p:UseAppHost=false
+    --configuration Release --no-restore --output /app -p:UseAppHost=false \
+    -p:SourceRevisionId=$SOURCE_REVISION
 
 FROM mcr.microsoft.com/dotnet/runtime:10.0
 LABEL org.opencontainers.image.title="container-forest-agent" \
+      com.container-forest.component="agent" \
       org.opencontainers.image.source="https://github.com/container-forest/container-forest"
 
 # Stacks are deployed with the docker CLI and its compose plugin, which talk to the host's daemon through the socket.

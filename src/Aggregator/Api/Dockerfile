@@ -17,8 +17,11 @@ RUN dotnet restore src/Aggregator/Api/ContainerForest.Aggregator.Api.csproj
 
 COPY src/Aggregator/ src/Aggregator/
 # The OpenAPI document is committed and checked by CI; generating it here would only start the host once more.
+# The commit goes into the informational version ("0.22.0+<sha>"), which the component reports (ADR-0027).
+ARG SOURCE_REVISION=
 RUN dotnet publish src/Aggregator/Api/ContainerForest.Aggregator.Api.csproj \
-    --configuration Release --no-restore --output /app -p:UseAppHost=false -p:OpenApiGenerateDocuments=false
+    --configuration Release --no-restore --output /app -p:UseAppHost=false \
+    -p:SourceRevisionId=$SOURCE_REVISION -p:OpenApiGenerateDocuments=false
 
 # sops, age-keygen and age for the target architecture: the aggregator decrypts SOPS files, creates age keys and
 # encrypts backups with them.
@@ -30,6 +33,7 @@ RUN /tmp/install-sops.sh /tools "$TARGETARCH"
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0
 LABEL org.opencontainers.image.title="container-forest-aggregator" \
+      com.container-forest.component="aggregator" \
       org.opencontainers.image.source="https://github.com/container-forest/container-forest"
 
 # The content root must be the application directory, or appsettings.json is not found.

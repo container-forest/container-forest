@@ -20,6 +20,8 @@ using ContainerForest.Aggregator.Domain.Notifications;
 using ContainerForest.Aggregator.Domain.Policies;
 using ContainerForest.Aggregator.Domain.Repositories;
 using ContainerForest.Aggregator.Domain.Stacks;
+using ContainerForest.Aggregator.Application.SystemUpdates;
+using ContainerForest.Aggregator.Domain.SystemUpdates;
 using Microsoft.EntityFrameworkCore;
 
 namespace ContainerForest.Aggregator.Infrastructure.Persistence;
@@ -292,6 +294,20 @@ internal sealed class BackupRunRepository(AggregatorDbContext db) : IBackupRunRe
             await db.BackupRuns.Where(r => expired.Contains(r.Id)).ExecuteDeleteAsync(cancellationToken);
         }
     }
+}
+
+internal sealed class UpdateRunRepository(AggregatorDbContext db) : IUpdateRunRepository
+{
+    public void Add(UpdateRun run) => db.UpdateRuns.Add(run);
+
+    public async Task<UpdateRun?> FindAsync(UpdateRunId id, CancellationToken cancellationToken) =>
+        await db.UpdateRuns.FindAsync([id], cancellationToken);
+
+    public Task<UpdateRun?> FindActiveAsync(CancellationToken cancellationToken) =>
+        db.UpdateRuns.Where(r => r.Status == UpdateRunStatus.Active).OrderByDescending(r => r.CreatedAt).FirstOrDefaultAsync(cancellationToken);
+
+    public Task<UpdateRun?> FindLatestAsync(CancellationToken cancellationToken) =>
+        db.UpdateRuns.OrderByDescending(r => r.CreatedAt).FirstOrDefaultAsync(cancellationToken);
 }
 
 internal sealed class RegistryCredentialRepository(AggregatorDbContext db)

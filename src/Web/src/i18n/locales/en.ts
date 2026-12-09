@@ -2664,6 +2664,11 @@ const en = {
       GitPushCredentialChanged: "Connection push token changed",
       AggregatorSigningKeyRotated: "New aggregator signing key",
       AggregatorSigningKeyTokenSigned: "Git server key verification signed",
+      SystemUpdateStarted: "System update planned",
+      SystemUpdateStepStarted: "System update step started",
+      SystemUpdateItemSkipped: "Container left out of a system update",
+      SystemUpdateCancelled: "System update cancelled",
+      SystemUpdateCompleted: "System update finished",
     },
   },
   jump: {

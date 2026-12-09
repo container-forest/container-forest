@@ -79,4 +79,5 @@ public sealed record SignInSettingsResponse(
 public sealed record ChangePasswordRequest(string CurrentPassword, string NewPassword);
 
 /// <param name="Version">The aggregator's version; the panel compares agents' versions with it.</param>
-public sealed record AggregatorInfoResponse(string Version);
+/// <param name="Revision">The commit the aggregator was built from; null for a build without one.</param>
+public sealed record AggregatorInfoResponse(string Version, string? Revision = null);

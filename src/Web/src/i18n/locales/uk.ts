@@ -2661,6 +2661,11 @@ const uk: Translation = {
       GitPushCredentialChanged: "Зміна токена запису підключення",
       AggregatorSigningKeyRotated: "Новий ключ підпису ЦА",
       AggregatorSigningKeyTokenSigned: "Підпис перевірки ключа ЦА для git-сервера",
+      SystemUpdateStarted: "Заплановано оновлення системи",
+      SystemUpdateStepStarted: "Почато крок оновлення системи",
+      SystemUpdateItemSkipped: "Контейнер пропущено в оновленні системи",
+      SystemUpdateCancelled: "Оновлення системи скасовано",
+      SystemUpdateCompleted: "Оновлення системи завершено",
     },
   },
   jump: {

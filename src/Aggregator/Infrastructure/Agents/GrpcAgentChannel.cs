@@ -18,7 +18,7 @@ namespace ContainerForest.Aggregator.Infrastructure.Agents;
 /// Adapter from <see cref="IAgentChannel"/> to the agent protocol. After a command that can change containers, open
 /// panels are told to reload them, whether the command succeeded or not: a failed compose may have changed some.
 /// </summary>
-internal sealed class GrpcAgentChannel(
+internal sealed partial class GrpcAgentChannel(
     AgentRegistry registry, TerminalBroker terminals, IOptions<AgentGatewayOptions> options, ILiveUpdates live)
     : IAgentChannel
 {
@@ -424,7 +424,10 @@ internal sealed class GrpcAgentChannel(
         info.StatusText,
         info.CreatedUnixMs > 0 ? DateTimeOffset.FromUnixTimeMilliseconds(info.CreatedUnixMs) : null,
         info.System,
-        info.Completed);
+        info.Completed,
+        NullIfEmpty(info.Component),
+        NullIfEmpty(info.ImageRevision),
+        NullIfEmpty(info.ImageVersion));
 
     private static ContainerState ToState(ProtoContainerState state) => state switch
     {

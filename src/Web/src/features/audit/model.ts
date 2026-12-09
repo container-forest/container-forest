@@ -94,6 +94,11 @@ export const auditActions = [
   "GitPushCredentialChanged",
   "AggregatorSigningKeyRotated",
   "AggregatorSigningKeyTokenSigned",
+  "SystemUpdateStarted",
+  "SystemUpdateStepStarted",
+  "SystemUpdateItemSkipped",
+  "SystemUpdateCancelled",
+  "SystemUpdateCompleted",
 ] as const satisfies readonly AuditAction[];
 
 export function isKnownAction(action: string): action is (typeof auditActions)[number] {

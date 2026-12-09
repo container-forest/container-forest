@@ -13,6 +13,7 @@ using ContainerForest.Aggregator.Domain.Repositories;
 using ContainerForest.Aggregator.Domain.Secrets;
 using ContainerForest.Aggregator.Domain.Settings;
 using ContainerForest.Aggregator.Domain.Stacks;
+using ContainerForest.Aggregator.Domain.SystemUpdates;
 using ContainerForest.Aggregator.Infrastructure.Accounts;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
@@ -83,6 +84,8 @@ public sealed class AggregatorDbContext : IdentityUserContext<AccountUser, Guid>
     public DbSet<StoredSetting> StoredSettings => Set<StoredSetting>();
 
     public DbSet<BackupRun> BackupRuns => Set<BackupRun>();
+
+    public DbSet<UpdateRun> UpdateRuns => Set<UpdateRun>();
 
     public DbSet<ImagePolicy> ImagePolicies => Set<ImagePolicy>();
 
@@ -170,6 +173,7 @@ public sealed class AggregatorDbContext : IdentityUserContext<AccountUser, Guid>
         configurationBuilder.AddStronglyTypedId<AuditEntryId>();
         configurationBuilder.AddStronglyTypedId<StoredSettingId>();
         configurationBuilder.AddStronglyTypedId<BackupRunId>();
+        configurationBuilder.AddStronglyTypedId<UpdateRunId>();
         configurationBuilder.AddStronglyTypedId<ImagePolicyId>();
         configurationBuilder.AddStronglyTypedId<ImageUpdateRecordId>();
         configurationBuilder.AddStronglyTypedId<AggregatorSigningKeyId>();

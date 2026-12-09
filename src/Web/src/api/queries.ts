@@ -170,6 +170,19 @@ export const containersQuery = (environmentId: string) =>
       unwrap(await api.GET("/api/environments/{id}/containers", { params: { path: { id: environmentId } }, signal })),
   });
 
+/** docker inspect of one container for its Details tab; environment variables by name only. */
+export const containerDetailsQuery = (environmentId: string, container: string) =>
+  queryOptions({
+    queryKey: ["environments", environmentId, "containers", container, "details"],
+    queryFn: async ({ signal }) =>
+      unwrap(
+        await api.GET("/api/environments/{id}/containers/{containerId}/details", {
+          params: { path: { id: environmentId, containerId: container } },
+          signal,
+        }),
+      ),
+  });
+
 /**
  * The end of a container's log, oldest first. The first load asks for the last `tail` lines; every refetch asks
  * only for lines since the newest one already loaded and appends them, so auto-refresh does not reload the tail.

@@ -57,6 +57,29 @@ internal static class EnvironmentEndpoints
             .WithAgentProblems();
 
         group.MapGet(
+                "/{id:guid}/containers/{containerId}/details",
+                async (Guid id, string containerId, ContainerInspectionService service, CancellationToken ct) =>
+                {
+                    var d = await service.InspectAsync(EnvironmentId.From(id), containerId, ct);
+                    return new ContainerDetailsResponse(
+                        d.Id, d.Image, d.ImageId, d.Entrypoint, d.Command, d.WorkingDir, d.User, d.Hostname, d.RestartPolicy,
+                        d.RestartMaxRetries, d.RestartCount, d.StartedAt, d.FinishedAt, d.ExitCode,
+                        d.Ports.Select(p => new ContainerPortResponse(p.Port, p.Protocol, p.HostIp, p.HostPort)).ToList(),
+                        d.Mounts.Select(m => new ContainerMountResponse(m.Type, m.Source, m.Name, m.Destination, m.ReadOnly)).ToList(),
+                        d.Labels,
+                        d.EnvNames,
+                        d.Networks.Select(n => new ContainerNetworkResponse(n.Name, n.IpAddress, n.Aliases)).ToList(),
+                        d.Health is { } h
+                            ? new ContainerHealthResponse(h.Status, h.FailingStreak, h.Test, h.LastCheckAt, h.LastExitCode, h.LastOutput)
+                            : null);
+                })
+            .WithName("GetContainerDetails")
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .WithAgentProblems();
+
+        group.MapGet(
                 "/{id:guid}/containers/{containerId}/logs",
                 async (Guid id, string containerId, int? tail, DateTimeOffset? since, ContainerLogService logs, CancellationToken ct) =>
                 {

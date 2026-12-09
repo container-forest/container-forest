@@ -73,6 +73,14 @@ Ending a session is a close handshake, never a cancelled socket call: on Kestrel
 
 **On the aggregator:** a `ContainerEvent` goes to `ContainerEventCoalescer`: at most one `ContainersChanged` per environment per 500 ms, since `compose up` produces a create and a start for every container and each reread is a `ListContainers` on the agent. `ContainerIncidentWatch` takes the event's content (action, container state) for notifications.
 
+## Details
+
+`GET /api/environments/{id}/containers/{container}/details` (`ContainerInspectionService`) is docker inspect for the panel's *Details* tab: image and image id, command and entrypoint, working directory, user, hostname, restart policy and count, start and stop times, exit code, ports, mounts, networks, labels, the health check with its last result, and the names of environment variables.
+
+- **The agent** (`InspectContainer` → `ContainerDetails`, `ContainerDetailsMapper`) drops the values of environment variables: they may be secrets, so they never leave the host. It cuts the health check's output to 2 KB. An older agent answers `ERROR_CODE_UNSUPPORTED` (501).
+- **Access** is as for logs: `ViewLogs` on the stack, or on the environment outside managed stacks. A command line, a label or a check's output can carry a secret the way a log can.
+- Nothing is stored; the panel keys the query by the container's id, state and health from the list, so it reloads when those change.
+
 ## Logs
 
 Logs are read once, or followed (ADR-0022).

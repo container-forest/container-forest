@@ -48,6 +48,14 @@ namespace ContainerForest.Cli.Api.Generated.Models
         public int? Number { get; set; }
         /// <summary>The queuedAt property</summary>
         public DateTimeOffset? QueuedAt { get; set; }
+        /// <summary>The requestedBy property</summary>
+#if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
+#nullable enable
+        public string? RequestedBy { get; set; }
+#nullable restore
+#else
+        public string RequestedBy { get; set; }
+#endif
         /// <summary>The stackId property</summary>
         public Guid? StackId { get; set; }
         /// <summary>The stackName property</summary>
@@ -97,6 +105,7 @@ namespace ContainerForest.Cli.Api.Generated.Models
                 { "id", n => { Id = n.GetGuidValue(); } },
                 { "number", n => { Number = n.GetIntValue(); } },
                 { "queuedAt", n => { QueuedAt = n.GetDateTimeOffsetValue(); } },
+                { "requestedBy", n => { RequestedBy = n.GetStringValue(); } },
                 { "stackId", n => { StackId = n.GetGuidValue(); } },
                 { "stackName", n => { StackName = n.GetStringValue(); } },
                 { "status", n => { Status = n.GetEnumValue<global::ContainerForest.Cli.Api.Generated.Models.DeploymentStatus>(); } },
@@ -119,6 +128,7 @@ namespace ContainerForest.Cli.Api.Generated.Models
             writer.WriteGuidValue("id", Id);
             writer.WriteIntValue("number", Number);
             writer.WriteDateTimeOffsetValue("queuedAt", QueuedAt);
+            writer.WriteStringValue("requestedBy", RequestedBy);
             writer.WriteGuidValue("stackId", StackId);
             writer.WriteStringValue("stackName", StackName);
             writer.WriteEnumValue<global::ContainerForest.Cli.Api.Generated.Models.DeploymentStatus>("status", Status);

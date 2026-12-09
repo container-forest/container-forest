@@ -141,6 +141,9 @@ internal sealed class RoleAssignmentRepository(AggregatorDbContext db)
     public async Task<IReadOnlyList<RoleAssignment>> ListForUserAsync(UserId userId, CancellationToken cancellationToken) =>
         await Set.Where(a => a.UserId == userId).ToListAsync(cancellationToken);
 
+    public async Task<IReadOnlyList<RoleAssignment>> ListAllAsync(CancellationToken cancellationToken) =>
+        await Set.ToListAsync(cancellationToken);
+
     public async Task<IReadOnlyList<RoleAssignment>> ListForEnvironmentAsync(EnvironmentId environmentId, CancellationToken cancellationToken)
     {
         var onEnvironment = await Db.Set<EnvironmentRoleAssignment>().Where(a => a.EnvironmentId == environmentId).ToListAsync(cancellationToken);
@@ -203,7 +206,7 @@ internal sealed class DeploymentRepository(AggregatorDbContext db)
             .Take(limit)
             .Select(d => new DeploymentSummary(
                 d.Id, d.Status, d.Trigger, d.PullPolicy, d.Commit, d.QueuedAt, d.StartedAt, d.FinishedAt, d.Error, d.Endorsement, d.SignerName,
-                d.Unchanged, d.Number, d.CommitSubject))
+                d.Unchanged, d.Number, d.CommitSubject, d.RequestedByName))
             .ToListAsync(cancellationToken);
 
     public async Task<IReadOnlyList<StackDeploymentSummary>> ListRecentAsync(
@@ -213,7 +216,7 @@ internal sealed class DeploymentRepository(AggregatorDbContext db)
             .Take(limit)
             .Select(d => new StackDeploymentSummary(d.StackId, new DeploymentSummary(
                 d.Id, d.Status, d.Trigger, d.PullPolicy, d.Commit, d.QueuedAt, d.StartedAt, d.FinishedAt, d.Error, d.Endorsement, d.SignerName,
-                d.Unchanged, d.Number, d.CommitSubject)))
+                d.Unchanged, d.Number, d.CommitSubject, d.RequestedByName)))
             .ToListAsync(cancellationToken);
 
     // Numbers grow within a stack (the unique index on StackId, Number), so the latest is the one with the highest.
@@ -223,7 +226,7 @@ internal sealed class DeploymentRepository(AggregatorDbContext db)
                 && d.Number == Set.Where(o => o.StackId == d.StackId).Max(o => o.Number))
             .Select(d => new StackDeploymentSummary(d.StackId, new DeploymentSummary(
                 d.Id, d.Status, d.Trigger, d.PullPolicy, d.Commit, d.QueuedAt, d.StartedAt, d.FinishedAt, d.Error, d.Endorsement, d.SignerName,
-                d.Unchanged, d.Number, d.CommitSubject)))
+                d.Unchanged, d.Number, d.CommitSubject, d.RequestedByName)))
             .ToListAsync(cancellationToken);
 }
 

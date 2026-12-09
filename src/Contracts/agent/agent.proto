@@ -68,6 +68,7 @@ message ControllerMessage {
     LinkTerminalDown      terminal_down           = 26;
     // Sent only to an agent whose Hello has link_acks.
     LinkAck               link_ack                = 27;
+    InspectContainer      inspect_container       = 28;
   }
 }
 
@@ -235,6 +236,7 @@ message CommandResult {
     RenderedStack rendered_stack = 11;
     UnmanagedStackList unmanaged_stacks = 12;
     TerminalStarted terminal_started = 13;
+    ContainerDetails container_details = 14;
   }
 }
 
@@ -279,6 +281,68 @@ message StopContainer {
 // docker rm without force and without the container's anonymous volumes: Docker refuses a running container.
 message RemoveContainer {
   string container_id = 1;
+}
+
+// What docker inspect says about one container, for the panel's Details tab. Read-only; a missing container is
+// ERROR_CODE_NOT_FOUND. An agent without a handler answers ERROR_CODE_UNSUPPORTED.
+message InspectContainer {
+  string container_id = 1;
+}
+
+// The answer to InspectContainer. Environment variables come by name only: their values may be secrets, so they never
+// leave the agent. Times are Unix milliseconds, 0 when Docker has none (a container that never started or stopped).
+message ContainerDetails {
+  string id = 1;
+  string image = 2;                     // As configured, e.g. "redis:7"
+  string image_id = 3;                  // "sha256:…" of the image the container runs
+  repeated string entrypoint = 4;
+  repeated string command = 5;
+  string working_dir = 6;
+  string user = 7;
+  string hostname = 8;
+  string restart_policy = 9;            // "no", "always", "unless-stopped", "on-failure"
+  int32 restart_max_retries = 10;
+  int32 restart_count = 11;
+  int64 started_unix_ms = 12;
+  int64 finished_unix_ms = 13;
+  int32 exit_code = 14;
+  repeated PortBinding ports = 15;
+  repeated ContainerMount mounts = 16;
+  map<string, string> labels = 17;
+  repeated string env_names = 18;       // Sorted; values are never sent
+  repeated NetworkAttachment networks = 19;
+  ContainerHealth health = 20;          // Absent without a health check
+}
+
+// A container port, and where it is published on the host; host_port is empty for an exposed, unpublished port.
+message PortBinding {
+  int32 container_port = 1;
+  string protocol = 2;                  // "tcp", "udp", "sctp"
+  string host_ip = 3;
+  string host_port = 4;
+}
+
+message ContainerMount {
+  string type = 1;                      // "bind", "volume", "tmpfs", ...
+  string source = 2;                    // Host path for a bind; empty for tmpfs
+  string name = 3;                      // Volume name
+  string destination = 4;
+  bool read_only = 5;
+}
+
+message NetworkAttachment {
+  string name = 1;
+  string ip_address = 2;
+  repeated string aliases = 3;
+}
+
+message ContainerHealth {
+  string status = 1;                    // "starting", "healthy", "unhealthy"
+  int32 failing_streak = 2;
+  repeated string test = 3;             // The check as configured, e.g. ["CMD-SHELL", "redis-cli ping"]
+  int64 last_check_unix_ms = 4;
+  int32 last_exit_code = 5;
+  string last_output = 6;               // Cut to 2 KB by the agent
 }
 
 // Covers both redeploy (PULL_POLICY_MISSING) and redeploy with pull (PULL_POLICY_ALWAYS).

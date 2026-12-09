@@ -13,7 +13,9 @@ namespace ContainerForest.Aggregator.Application.Access;
 
 /// <param name="LockedOutUntil">Set while the account is locked after too many failed sign-ins.</param>
 /// <param name="TwoFactorEnabled">A password sign-in asks for an authenticator code (ADR-0019).</param>
-public sealed record UserSummary(User User, DateTimeOffset? LockedOutUntil, bool TwoFactorEnabled = false);
+/// <param name="Roles">The user's roles, ordered as in <see cref="UserDetails"/>; filled only for the users list.</param>
+public sealed record UserSummary(
+    User User, DateTimeOffset? LockedOutUntil, bool TwoFactorEnabled = false, IReadOnlyList<RoleAssignmentView>? Roles = null);
 
 /// <param name="StackId">Null for a role on the whole environment.</param>
 public sealed record RoleAssignmentView(
@@ -49,9 +51,65 @@ public sealed class UserManagementService(
         await currentActor.GetAdministratorAsync(cancellationToken);
         var lockouts = await accounts.ListLockoutsAsync(time.GetUtcNow(), cancellationToken);
         var twoFactor = await accounts.ListTwoFactorAsync(cancellationToken);
+        var roles = await ListRoleViewsAsync(cancellationToken);
         return (await users.ListAsync(cancellationToken))
-            .Select(user => new UserSummary(user, lockouts.TryGetValue(user.Id, out var until) ? until : null, twoFactor.Contains(user.Id)))
+            .Select(user => new UserSummary(
+                user,
+                lockouts.TryGetValue(user.Id, out var until) ? until : null,
+                twoFactor.Contains(user.Id),
+                roles[user.Id].ToList()))
             .ToList();
+    }
+
+    /// <summary>Every user's roles with environment and stack names, read once for the whole list.</summary>
+    private async Task<ILookup<UserId, RoleAssignmentView>> ListRoleViewsAsync(CancellationToken cancellationToken)
+    {
+        var assignments = await roleAssignments.ListAllAsync(cancellationToken);
+        if (assignments.Count == 0)
+        {
+            return Array.Empty<RoleAssignmentView>().ToLookup(_ => default(UserId));
+        }
+
+        var environmentNames = new Dictionary<EnvironmentId, string>();
+        var stackNames = new Dictionary<StackId, string>();
+        foreach (var environment in await environments.ListAsync(cancellationToken))
+        {
+            environmentNames[environment.Id] = environment.Name;
+            if (assignments.OfType<StackRoleAssignment>().Any(a => a.EnvironmentId == environment.Id))
+            {
+                foreach (var stack in await stacks.ListByEnvironmentAsync(environment.Id, cancellationToken))
+                {
+                    stackNames[stack.Id] = stack.Name.Value;
+                }
+            }
+        }
+
+        var views = new List<(UserId User, RoleAssignmentView View)>();
+        foreach (var assignment in assignments)
+        {
+            var (environmentId, stackId) = assignment switch
+            {
+                StackRoleAssignment onStack => (onStack.EnvironmentId, (StackId?)onStack.StackId),
+                EnvironmentRoleAssignment onEnvironment => (onEnvironment.EnvironmentId, null),
+                _ => throw new InvalidOperationException($"Unknown role assignment {assignment.GetType().Name}."),
+            };
+
+            // Removing an environment or a stack removes its roles; one seen mid-removal is left out.
+            if (!environmentNames.TryGetValue(environmentId, out var environmentName)
+                || (stackId is { } id && !stackNames.ContainsKey(id)))
+            {
+                continue;
+            }
+
+            views.Add((assignment.UserId, new RoleAssignmentView(
+                assignment.Id, environmentId, environmentName, stackId, stackId is { } s ? stackNames[s] : null, assignment.Role,
+                assignment.GrantedAt)));
+        }
+
+        return views
+            .OrderBy(v => v.View.EnvironmentName, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(v => v.View.StackName, StringComparer.Ordinal)
+            .ToLookup(v => v.User, v => v.View);
     }
 
     public async Task<UserDetails> GetAsync(UserId id, CancellationToken cancellationToken)

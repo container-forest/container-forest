@@ -27,6 +27,7 @@ import {
   type Stack,
   canApproveCommit,
   canRollbackTo,
+  deploymentStarter,
   describeError,
   durationSeconds,
   isFinished,
@@ -73,6 +74,7 @@ function DeploymentScreen() {
   const environment = useQuery(environmentsQuery).data?.find((e) => e.slug === env);
   const language = i18n.resolvedLanguage;
   const seconds = durationSeconds(deployment, new Date());
+  const starter = deploymentStarter(deployment.trigger, deployment.requestedBy, deployment.endorsement.signedBy);
 
   const actions = stack.data && (
     <>
@@ -104,7 +106,9 @@ function DeploymentScreen() {
             </span>
             {stack.data && <span>{stack.data.branch}</span>}
             <span>
-              {[t(`stack.header.by.${deployment.trigger}`), seconds !== null && t("deployments.duration", splitDuration(seconds))].filter(Boolean).join(" · ")}
+              {[t(`stack.header.by.${deployment.trigger}`), deployment.requestedBy, seconds !== null && t("deployments.duration", splitDuration(seconds))]
+                .filter(Boolean)
+                .join(" · ")}
             </span>
             <span>#{deployment.number}</span>
           </>
@@ -128,6 +132,14 @@ function DeploymentScreen() {
                 {deployment.pullPolicy === "Always" && `, ${t("deployments.withPull")}`}
                 {deployment.unchanged && `, ${t("deployments.unchanged")}`}
               </dd>
+              {starter && (
+                <>
+                  <dt className="text-muted-foreground">{t("deployment.facts.startedBy")}</dt>
+                  <dd title={starter.kind === "signer" ? t("deployments.who.signer") : undefined}>
+                    {starter.kind === "aggregator" ? t("deployments.who.aggregator") : starter.name}
+                  </dd>
+                </>
+              )}
               <dt className="text-muted-foreground">{t("deployments.columns.commit")}</dt>
               <dd className="font-mono break-all" title={deployment.commit ?? undefined}>
                 {shortCommit(deployment.commit) ?? "—"}

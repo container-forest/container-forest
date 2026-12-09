@@ -50,6 +50,14 @@ namespace ContainerForest.Cli.Api.Generated.Models
         public global::ContainerForest.Cli.Api.Generated.Models.ImagePullPolicy? PullPolicy { get; set; }
         /// <summary>The queuedAt property</summary>
         public DateTimeOffset? QueuedAt { get; set; }
+        /// <summary>The requestedBy property</summary>
+#if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
+#nullable enable
+        public string? RequestedBy { get; set; }
+#nullable restore
+#else
+        public string RequestedBy { get; set; }
+#endif
         /// <summary>The signedBy property</summary>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
 #nullable enable
@@ -102,6 +110,7 @@ namespace ContainerForest.Cli.Api.Generated.Models
                 { "number", n => { Number = n.GetIntValue(); } },
                 { "pullPolicy", n => { PullPolicy = n.GetEnumValue<global::ContainerForest.Cli.Api.Generated.Models.ImagePullPolicy>(); } },
                 { "queuedAt", n => { QueuedAt = n.GetDateTimeOffsetValue(); } },
+                { "requestedBy", n => { RequestedBy = n.GetStringValue(); } },
                 { "signedBy", n => { SignedBy = n.GetStringValue(); } },
                 { "startedAt", n => { StartedAt = n.GetDateTimeOffsetValue(); } },
                 { "status", n => { Status = n.GetEnumValue<global::ContainerForest.Cli.Api.Generated.Models.DeploymentStatus>(); } },
@@ -125,6 +134,7 @@ namespace ContainerForest.Cli.Api.Generated.Models
             writer.WriteIntValue("number", Number);
             writer.WriteEnumValue<global::ContainerForest.Cli.Api.Generated.Models.ImagePullPolicy>("pullPolicy", PullPolicy);
             writer.WriteDateTimeOffsetValue("queuedAt", QueuedAt);
+            writer.WriteStringValue("requestedBy", RequestedBy);
             writer.WriteStringValue("signedBy", SignedBy);
             writer.WriteDateTimeOffsetValue("startedAt", StartedAt);
             writer.WriteEnumValue<global::ContainerForest.Cli.Api.Generated.Models.DeploymentStatus>("status", Status);

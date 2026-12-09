@@ -225,6 +225,28 @@ export function shortCommit(sha: string | null | undefined): string | null {
   return sha ? sha.slice(0, 7) : null;
 }
 
+/**
+ * Who is behind a deployment, for the "Who" column: the user who started it (by hand, a rollback, a secret edit), the
+ * aggregator for what it does on its own, or else whoever signed the pushed commit. Null when nobody is known.
+ */
+export type DeploymentStarter = { kind: "user" | "signer"; name: string } | { kind: "aggregator" };
+
+export function deploymentStarter(
+  trigger: Deployment["trigger"],
+  requestedBy: string | null | undefined,
+  signedBy: string | null | undefined,
+): DeploymentStarter | null {
+  if (requestedBy) {
+    return { kind: "user", name: requestedBy };
+  }
+
+  if (trigger === "ImageUpdate" || trigger === "Rehydrate") {
+    return { kind: "aggregator" };
+  }
+
+  return signedBy ? { kind: "signer", name: signedBy } : null;
+}
+
 /** Whole seconds from start to finish (or to now while running); null before it started. */
 export function durationSeconds(deployment: Pick<Deployment, "startedAt" | "finishedAt">, now: Date): number | null {
   if (!deployment.startedAt) {

@@ -313,7 +313,7 @@ public class VerifyCommitStepTests
         var context = Running();
         Update(context, Commit, Root, Before, After);
         inspector.Signatures[Root] = null;
-        var approved = Deployment.QueueManual(context.Stack.Id, alice.Id, ImagePullPolicy.Missing, Now.AddHours(-1), Root);
+        var approved = Deployment.QueueManual(context.Stack.Id, alice.Id, "alice", ImagePullPolicy.Missing, Now.AddHours(-1), Root);
         approved.Start(Now.AddHours(-1));
         approved.ResolveCommit(Root);
         approved.RecordApprovedUnsigned(EndorsementProblem.Unsigned);
@@ -434,7 +434,7 @@ public class VerifyCommitStepTests
         stack.SetRequireSignedCommits(true);
         if (deployed is not null)
         {
-            var previous = Deployment.QueueManual(stack.Id, UserId.New(), ImagePullPolicy.Missing, Now.AddHours(-1));
+            var previous = Deployment.QueueManual(stack.Id, UserId.New(), "alice", ImagePullPolicy.Missing, Now.AddHours(-1));
             previous.Start(Now.AddHours(-1));
             previous.ResolveCommit(deployed);
             previous.Succeed(Now.AddHours(-1));
@@ -443,7 +443,7 @@ public class VerifyCommitStepTests
 
         var deployment = trigger switch
         {
-            DeploymentTrigger.Manual => Deployment.QueueManual(stack.Id, UserId.New(), ImagePullPolicy.Missing, Now, approved),
+            DeploymentTrigger.Manual => Deployment.QueueManual(stack.Id, UserId.New(), "alice", ImagePullPolicy.Missing, Now, approved),
             DeploymentTrigger.Webhook => Deployment.QueueFromWebhook(stack.Id, Now),
             DeploymentTrigger.DeployHook => Deployment.QueueFromDeployHook(stack.Id, Now),
             _ => Deployment.QueueRehydrate(stack.Id, deployed!, Now),

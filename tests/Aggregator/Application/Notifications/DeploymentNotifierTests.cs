@@ -25,7 +25,7 @@ public class DeploymentNotifierTests
     [Fact]
     public async Task Succeeded_deployment_becomes_a_notification_with_its_commit()
     {
-        var deployment = Deployment.QueueManual(fixture.Stack.Id, UserId.New(), ImagePullPolicy.Always, Now);
+        var deployment = Deployment.QueueManual(fixture.Stack.Id, UserId.New(), "alice", ImagePullPolicy.Always, Now);
         deployment.Start(Now);
         deployment.ResolveCommit(DeployFixtures.Commit);
         deployment.Succeed(Now.AddMinutes(1));
@@ -46,7 +46,7 @@ public class DeploymentNotifierTests
     [Fact]
     public async Task Failed_deployment_is_summarized_on_one_line()
     {
-        var deployment = Deployment.QueueManual(fixture.Stack.Id, UserId.New(), ImagePullPolicy.Missing, Now);
+        var deployment = Deployment.QueueManual(fixture.Stack.Id, UserId.New(), "alice", ImagePullPolicy.Missing, Now);
         deployment.Start(Now);
         deployment.Fail("docker compose exited with code 1:\n  service \"db\" is unhealthy\r\n", Now);
 
@@ -63,7 +63,7 @@ public class DeploymentNotifierTests
     [Fact]
     public async Task Cancelled_deployment_is_not_notified_about()
     {
-        var deployment = Deployment.QueueManual(fixture.Stack.Id, UserId.New(), ImagePullPolicy.Missing, Now);
+        var deployment = Deployment.QueueManual(fixture.Stack.Id, UserId.New(), "alice", ImagePullPolicy.Missing, Now);
         deployment.Cancel(Now);
 
         await Notifier().DeploymentFinishedAsync(new DeploymentOutcome(deployment, fixture.Stack, fixture.Environment), Ct);
@@ -75,7 +75,7 @@ public class DeploymentNotifierTests
     public async Task Failure_to_notify_does_not_reach_the_pipeline()
     {
         fixture.Rules.Failure = new InvalidOperationException("database is locked");
-        var deployment = Deployment.QueueManual(fixture.Stack.Id, UserId.New(), ImagePullPolicy.Missing, Now);
+        var deployment = Deployment.QueueManual(fixture.Stack.Id, UserId.New(), "alice", ImagePullPolicy.Missing, Now);
         deployment.Fail("failed", Now);
 
         await Notifier().DeploymentFinishedAsync(new DeploymentOutcome(deployment, fixture.Stack, fixture.Environment), Ct);

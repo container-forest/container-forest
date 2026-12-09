@@ -1076,6 +1076,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/environments/{id}/containers/{containerId}/details": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetContainerDetails"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/environments/{id}/containers/{containerId}/logs": {
         parameters: {
             query?: never;
@@ -2482,6 +2498,46 @@ export interface components {
             password: string;
             code?: null | string;
         };
+        ContainerDetailsResponse: {
+            id: string;
+            image: string;
+            imageId: string;
+            entrypoint: string[];
+            command: string[];
+            workingDir: null | string;
+            user: null | string;
+            hostname: null | string;
+            restartPolicy: string;
+            /** Format: int32 */
+            restartMaxRetries: number | string;
+            /** Format: int32 */
+            restartCount: number | string;
+            /** Format: date-time */
+            startedAt: null | string;
+            /** Format: date-time */
+            finishedAt: null | string;
+            /** Format: int32 */
+            exitCode: number | string;
+            ports: components["schemas"]["ContainerPortResponse"][];
+            mounts: components["schemas"]["ContainerMountResponse"][];
+            labels: {
+                [key: string]: string;
+            };
+            envNames: string[];
+            networks: components["schemas"]["ContainerNetworkResponse"][];
+            health: null | components["schemas"]["ContainerHealthResponse"];
+        };
+        ContainerHealthResponse: {
+            status: string;
+            /** Format: int32 */
+            failingStreak: number | string;
+            test: string[];
+            /** Format: date-time */
+            lastCheckAt: null | string;
+            /** Format: int32 */
+            lastExitCode: null | number | string;
+            lastOutput: null | string;
+        };
         ContainerLogEventResponse: {
             lines: components["schemas"]["ContainerLogLineResponse"][];
             /** Format: int64 */
@@ -2500,6 +2556,25 @@ export interface components {
             window: components["schemas"]["MetricsWindowResponse"];
             series: null | components["schemas"]["ContainerSeriesResponse"];
             deployments: components["schemas"]["DeploymentMarkerResponse"][];
+        };
+        ContainerMountResponse: {
+            type: string;
+            source: null | string;
+            name: null | string;
+            destination: string;
+            readOnly: boolean;
+        };
+        ContainerNetworkResponse: {
+            name: string;
+            ipAddress: null | string;
+            aliases: string[];
+        };
+        ContainerPortResponse: {
+            /** Format: int32 */
+            port: number | string;
+            protocol: string;
+            hostIp: null | string;
+            hostPort: null | string;
         };
         ContainerResponse: {
             id: string;
@@ -2732,6 +2807,7 @@ export interface components {
              */
             number: number | string;
             commitSubject?: null | string;
+            requestedBy?: null | string;
         };
         /** @enum {unknown} */
         DeploymentLogLevel: "Info" | "Warning" | "Error";
@@ -2777,6 +2853,7 @@ export interface components {
              */
             number: number | string;
             commitSubject?: null | string;
+            requestedBy?: null | string;
         };
         /** @enum {unknown} */
         DeploymentStatus: "Queued" | "Running" | "Succeeded" | "Failed" | "Cancelled";
@@ -3220,6 +3297,7 @@ export interface components {
             error: null | string;
             unchanged: boolean;
             commitSubject?: null | string;
+            requestedBy?: null | string;
         };
         PolicyUnrestrictedRequest: {
             enabled: boolean;
@@ -3472,6 +3550,8 @@ export interface components {
             /** Format: date-time */
             lastUsedAt: null | string;
         };
+        /** @enum {unknown} */
+        SignInMethod: "Password" | "Passkey" | "Discord" | null;
         SignInMethodsResponse: {
             password: boolean;
             passkey: boolean;
@@ -3715,6 +3795,10 @@ export interface components {
             lockedOutUntil: null | string;
             /** @default false */
             twoFactorEnabled: boolean;
+            /** Format: date-time */
+            lastSignInAt?: null | string;
+            lastSignInMethod?: null | components["schemas"]["SignInMethod"];
+            roles?: null | components["schemas"]["RoleAssignmentResponse"][];
         };
         VolumeUsageResponse: {
             name: string;
@@ -7851,6 +7935,92 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Gateway Timeout */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetContainerDetails: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                containerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContainerDetailsResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

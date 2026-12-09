@@ -496,7 +496,7 @@ public sealed partial class StackSecretsService(
                 return null;
         }
 
-        var deployment = Deployment.QueueFromSecretEdit(stack.Id, commit, record.Id, record.EditedBy, time.GetUtcNow());
+        var deployment = Deployment.QueueFromSecretEdit(stack.Id, commit, record.Id, record.EditedBy, record.EditedByName, time.GetUtcNow());
         deployments.Add(deployment);
         await unitOfWork.SaveChangesAsync(cancellationToken);
         queue.Enqueue(deployment.Id);

@@ -240,3 +240,49 @@ export function uptimeOf(container: Pick<Container, "state" | "statusText">): st
   const match = /^Up (.+?)(?: \(.*\))?$/.exec(container.statusText);
   return match?.[1] ?? null;
 }
+
+export type ContainerDetails = components["schemas"]["ContainerDetailsResponse"];
+
+/** Words as a shell would read them back: an argument with spaces or quotes goes in single quotes. */
+export function shellJoin(words: readonly string[]): string {
+  return words.map((word) => (word !== "" && /^[\w@%+=:,./-]+$/u.test(word) ? word : `'${word.replaceAll("'", `'\\''`)}'`)).join(" ");
+}
+
+/** Compose's own labels (com.docker.compose.*) apart from the rest, each sorted by key. */
+export function splitLabels(labels: Readonly<Record<string, string>>): { own: [string, string][]; compose: [string, string][] } {
+  const entries = Object.entries(labels).sort(([a], [b]) => a.localeCompare(b));
+  return {
+    own: entries.filter(([key]) => !key.startsWith("com.docker.compose.")),
+    compose: entries.filter(([key]) => key.startsWith("com.docker.compose.")),
+  };
+}
+
+/**
+ * What changes a container's details: a new container (compose recreated it), a start or stop, a health change. The
+ * Details query is keyed by it, so it reloads when the list shows such a change, without polling.
+ */
+export function detailsVersion(container: Pick<Container, "id" | "state" | "statusText"> | undefined): string {
+  if (container === undefined) {
+    return "";
+  }
+
+  const health = /\((healthy|unhealthy|health: starting)\)/u.exec(container.statusText)?.[1] ?? "";
+  return `${container.id}:${container.state}:${health}`;
+}
+
+export function describeDetailsError(error: unknown): { key: MessageKey; detail?: string } {
+  if (error instanceof ApiError) {
+    switch (error.status) {
+      case 403:
+        return { key: "containerDetails.errors.forbidden" };
+      case 404:
+        return { key: "containerDetails.errors.notFound" };
+      case 501:
+        return { key: "containerDetails.errors.agentOutdated" };
+      case 503:
+        return { key: "containerDetails.errors.agentOffline" };
+    }
+  }
+
+  return describeError(error);
+}

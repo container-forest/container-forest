@@ -60,7 +60,7 @@ public class SecretRehydrationServiceTests
     public async Task Stack_with_a_deployment_in_progress_is_left_to_it()
     {
         var web = Deployed("web", Commit, withSecrets: true);
-        deployments.Add(Deployment.QueueManual(web.Id, UserId.New(), ImagePullPolicy.Missing, Now));
+        deployments.Add(Deployment.QueueManual(web.Id, UserId.New(), "alice", ImagePullPolicy.Missing, Now));
 
         Assert.Empty(await service.RehydrateAsync(environmentId, Ct));
         Assert.Empty(queue.Queued);
@@ -79,7 +79,7 @@ public class SecretRehydrationServiceTests
 
     private static void Record(Stack stack, CommitSha commit, bool withSecrets)
     {
-        var deployment = Deployment.QueueManual(stack.Id, UserId.New(), ImagePullPolicy.Missing, Now);
+        var deployment = Deployment.QueueManual(stack.Id, UserId.New(), "alice", ImagePullPolicy.Missing, Now);
         deployment.Start(Now);
         deployment.ResolveCommit(commit);
         deployment.Succeed(Now);

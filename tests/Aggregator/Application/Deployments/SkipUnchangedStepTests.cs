@@ -106,14 +106,14 @@ public class SkipUnchangedStepTests
     {
         var template = Context("app/compose.yaml");
         var stack = template.Stack;
-        var previous = Deployment.QueueManual(stack.Id, Domain.Common.UserId.New(), ImagePullPolicy.Missing, Now);
+        var previous = Deployment.QueueManual(stack.Id, Domain.Common.UserId.New(), "alice", ImagePullPolicy.Missing, Now);
         previous.Start(Now);
         previous.ResolveCommit(Deployed);
         previous.Succeed(Now);
         stack.RecordDeployment(previous, withSecrets: true);
 
         var deployment = manual
-            ? Deployment.QueueManual(stack.Id, Domain.Common.UserId.New(), ImagePullPolicy.Missing, Now)
+            ? Deployment.QueueManual(stack.Id, Domain.Common.UserId.New(), "alice", ImagePullPolicy.Missing, Now)
             : Deployment.QueueFromWebhook(stack.Id, Now);
         deployment.Start(Now);
         deployment.ResolveCommit(Commit);

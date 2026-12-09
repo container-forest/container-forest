@@ -35,7 +35,7 @@ internal static class DeployFixtures
             StackFilePath.Parse(composePath),
             isSystem,
             Now);
-        var deployment = Deployment.QueueManual(stack.Id, requestedBy ?? UserId.New(), pull, Now);
+        var deployment = Deployment.QueueManual(stack.Id, requestedBy ?? UserId.New(), "alice", pull, Now);
         var policy = ComposePolicy.Default(environment.Id);
         policy.Change(policyMode, ComposePolicy.DefaultDataRoot, ComposePolicy.DefaultSystemReadOnlyPaths, []);
         return new DeployContext(deployment, stack, environment, repository, new FixedTime(Now), connection, policy);
@@ -60,7 +60,7 @@ internal static class DeployFixtures
     /// <summary>Records a successful rollback of the stack to <paramref name="commit"/>, which holds the stack there.</summary>
     public static Deployment Hold(Stack stack, CommitSha commit)
     {
-        var rollback = Deployment.QueueRollback(stack.Id, UserId.New(), commit, Now);
+        var rollback = Deployment.QueueRollback(stack.Id, UserId.New(), "alice", commit, Now);
         rollback.Start(Now);
         rollback.ResolveCommit(commit);
         rollback.Succeed(Now);

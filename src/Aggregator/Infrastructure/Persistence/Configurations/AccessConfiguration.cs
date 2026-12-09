@@ -16,6 +16,7 @@ internal sealed class UserConfiguration : IEntityTypeConfiguration<User>
 
         builder.Property(u => u.UserName).HasMaxLength(User.MaxUserNameLength).UseCollation("NOCASE");
         builder.HasIndex(u => u.UserName).IsUnique();
+        builder.Property(u => u.LastSignInMethod).HasConversion<string>().HasMaxLength(16);
     }
 }
 

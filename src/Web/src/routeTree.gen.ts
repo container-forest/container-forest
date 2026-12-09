@@ -79,6 +79,7 @@ import { Route as AuthedEnvEnvStacksIndexRouteImport } from './routes/_authed/en
 import { Route as AuthedEnvEnvStacksStackRouteRouteImport } from './routes/_authed/env/$env/stacks/$stack/route'
 import { Route as AuthedEnvEnvUnmanagedStackNameRouteImport } from './routes/_authed/env/$env/unmanaged/$stackName'
 import { Route as AuthedStacksUnmanagedEnvironmentIdStackNameRouteImport } from './routes/_authed/stacks/unmanaged.$environmentId.$stackName'
+import { Route as AuthedEnvEnvContainersContainerDetailsRouteImport } from './routes/_authed/env/$env/containers/$container/details'
 import { Route as AuthedEnvEnvContainersContainerLogsRouteImport } from './routes/_authed/env/$env/containers/$container/logs'
 import { Route as AuthedEnvEnvContainersContainerMetricsRouteImport } from './routes/_authed/env/$env/containers/$container/metrics'
 import { Route as AuthedEnvEnvContainersContainerTerminalRouteImport } from './routes/_authed/env/$env/containers/$container/terminal'
@@ -470,6 +471,12 @@ const AuthedStacksUnmanagedEnvironmentIdStackNameRoute =
     path: '/stacks/unmanaged/$environmentId/$stackName',
     getParentRoute: () => AuthedRoute,
   } as any)
+const AuthedEnvEnvContainersContainerDetailsRoute =
+  AuthedEnvEnvContainersContainerDetailsRouteImport.update({
+    id: '/details',
+    path: '/details',
+    getParentRoute: () => AuthedEnvEnvContainersContainerRouteRoute,
+  } as any)
 const AuthedEnvEnvContainersContainerLogsRoute =
   AuthedEnvEnvContainersContainerLogsRouteImport.update({
     id: '/logs',
@@ -600,6 +607,7 @@ export interface FileRoutesByFullPath {
   '/env/$env/containers/': typeof AuthedEnvEnvContainersIndexRoute
   '/env/$env/keys/': typeof AuthedEnvEnvKeysIndexRoute
   '/env/$env/stacks/': typeof AuthedEnvEnvStacksIndexRoute
+  '/env/$env/containers/$container/details': typeof AuthedEnvEnvContainersContainerDetailsRoute
   '/env/$env/containers/$container/logs': typeof AuthedEnvEnvContainersContainerLogsRoute
   '/env/$env/containers/$container/metrics': typeof AuthedEnvEnvContainersContainerMetricsRoute
   '/env/$env/containers/$container/terminal': typeof AuthedEnvEnvContainersContainerTerminalRoute
@@ -671,6 +679,7 @@ export interface FileRoutesByTo {
   '/env/$env/containers': typeof AuthedEnvEnvContainersIndexRoute
   '/env/$env/keys': typeof AuthedEnvEnvKeysIndexRoute
   '/env/$env/stacks': typeof AuthedEnvEnvStacksIndexRoute
+  '/env/$env/containers/$container/details': typeof AuthedEnvEnvContainersContainerDetailsRoute
   '/env/$env/containers/$container/logs': typeof AuthedEnvEnvContainersContainerLogsRoute
   '/env/$env/containers/$container/metrics': typeof AuthedEnvEnvContainersContainerMetricsRoute
   '/env/$env/containers/$container/terminal': typeof AuthedEnvEnvContainersContainerTerminalRoute
@@ -754,6 +763,7 @@ export interface FileRoutesById {
   '/_authed/env/$env/containers/': typeof AuthedEnvEnvContainersIndexRoute
   '/_authed/env/$env/keys/': typeof AuthedEnvEnvKeysIndexRoute
   '/_authed/env/$env/stacks/': typeof AuthedEnvEnvStacksIndexRoute
+  '/_authed/env/$env/containers/$container/details': typeof AuthedEnvEnvContainersContainerDetailsRoute
   '/_authed/env/$env/containers/$container/logs': typeof AuthedEnvEnvContainersContainerLogsRoute
   '/_authed/env/$env/containers/$container/metrics': typeof AuthedEnvEnvContainersContainerMetricsRoute
   '/_authed/env/$env/containers/$container/terminal': typeof AuthedEnvEnvContainersContainerTerminalRoute
@@ -836,6 +846,7 @@ export interface FileRouteTypes {
     | '/env/$env/containers/'
     | '/env/$env/keys/'
     | '/env/$env/stacks/'
+    | '/env/$env/containers/$container/details'
     | '/env/$env/containers/$container/logs'
     | '/env/$env/containers/$container/metrics'
     | '/env/$env/containers/$container/terminal'
@@ -907,6 +918,7 @@ export interface FileRouteTypes {
     | '/env/$env/containers'
     | '/env/$env/keys'
     | '/env/$env/stacks'
+    | '/env/$env/containers/$container/details'
     | '/env/$env/containers/$container/logs'
     | '/env/$env/containers/$container/metrics'
     | '/env/$env/containers/$container/terminal'
@@ -989,6 +1001,7 @@ export interface FileRouteTypes {
     | '/_authed/env/$env/containers/'
     | '/_authed/env/$env/keys/'
     | '/_authed/env/$env/stacks/'
+    | '/_authed/env/$env/containers/$container/details'
     | '/_authed/env/$env/containers/$container/logs'
     | '/_authed/env/$env/containers/$container/metrics'
     | '/_authed/env/$env/containers/$container/terminal'
@@ -1498,6 +1511,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedStacksUnmanagedEnvironmentIdStackNameRouteImport
       parentRoute: typeof AuthedRoute
     }
+    '/_authed/env/$env/containers/$container/details': {
+      id: '/_authed/env/$env/containers/$container/details'
+      path: '/details'
+      fullPath: '/env/$env/containers/$container/details'
+      preLoaderRoute: typeof AuthedEnvEnvContainersContainerDetailsRouteImport
+      parentRoute: typeof AuthedEnvEnvContainersContainerRouteRoute
+    }
     '/_authed/env/$env/containers/$container/logs': {
       id: '/_authed/env/$env/containers/$container/logs'
       path: '/logs'
@@ -1704,6 +1724,7 @@ const AuthedEnvEnvSettingsRouteWithChildren =
   AuthedEnvEnvSettingsRoute._addFileChildren(AuthedEnvEnvSettingsRouteChildren)
 
 interface AuthedEnvEnvContainersContainerRouteRouteChildren {
+  AuthedEnvEnvContainersContainerDetailsRoute: typeof AuthedEnvEnvContainersContainerDetailsRoute
   AuthedEnvEnvContainersContainerLogsRoute: typeof AuthedEnvEnvContainersContainerLogsRoute
   AuthedEnvEnvContainersContainerMetricsRoute: typeof AuthedEnvEnvContainersContainerMetricsRoute
   AuthedEnvEnvContainersContainerTerminalRoute: typeof AuthedEnvEnvContainersContainerTerminalRoute
@@ -1711,6 +1732,8 @@ interface AuthedEnvEnvContainersContainerRouteRouteChildren {
 
 const AuthedEnvEnvContainersContainerRouteRouteChildren: AuthedEnvEnvContainersContainerRouteRouteChildren =
   {
+    AuthedEnvEnvContainersContainerDetailsRoute:
+      AuthedEnvEnvContainersContainerDetailsRoute,
     AuthedEnvEnvContainersContainerLogsRoute:
       AuthedEnvEnvContainersContainerLogsRoute,
     AuthedEnvEnvContainersContainerMetricsRoute:

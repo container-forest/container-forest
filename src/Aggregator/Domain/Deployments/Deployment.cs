@@ -148,11 +148,18 @@ public sealed class Deployment : Entity<DeploymentId>
         StackId stackId,
         DeploymentTrigger trigger,
         UserId? requestedBy,
+        string? requestedByName,
         ImagePullPolicy pullPolicy,
         DateTimeOffset queuedAt,
         CommitSha? approvedCommit = null)
         : base(id)
     {
+        if (requestedBy is not null && string.IsNullOrWhiteSpace(requestedByName))
+        {
+            throw new DomainValidationException("A deployment a user started needs the user's name.");
+        }
+
+        RequestedByName = requestedByName;
         ApprovedCommit = approvedCommit;
         StackId = stackId;
         Trigger = trigger;
@@ -193,6 +200,12 @@ public sealed class Deployment : Entity<DeploymentId>
 
     /// <summary>User who started a manual deployment or a rollback; null when no user did (webhook, deploy hook, rehydration).</summary>
     public UserId? RequestedBy { get; private init; }
+
+    /// <summary>
+    /// The name of <see cref="RequestedBy"/> at the time, so history reads correctly after the user is renamed or
+    /// removed; null when no user started it, and for deployments made before it was recorded whose user is gone.
+    /// </summary>
+    public string? RequestedByName { get; private init; }
 
     public ImagePullPolicy PullPolicy { get; private init; }
 
@@ -261,18 +274,23 @@ public sealed class Deployment : Entity<DeploymentId>
 
     /// <param name="approvedCommit">An unsigned commit the user approves for a stack that requires signed commits.</param>
     public static Deployment QueueManual(
-        StackId stackId, UserId requestedBy, ImagePullPolicy pullPolicy, DateTimeOffset now, CommitSha? approvedCommit = null) =>
-        new(DeploymentId.New(), stackId, DeploymentTrigger.Manual, requestedBy, pullPolicy, now, approvedCommit);
+        StackId stackId,
+        UserId requestedBy,
+        string requestedByName,
+        ImagePullPolicy pullPolicy,
+        DateTimeOffset now,
+        CommitSha? approvedCommit = null) =>
+        new(DeploymentId.New(), stackId, DeploymentTrigger.Manual, requestedBy, requestedByName, pullPolicy, now, approvedCommit);
 
     public static Deployment QueueFromWebhook(StackId stackId, DateTimeOffset now) =>
-        new(DeploymentId.New(), stackId, DeploymentTrigger.Webhook, requestedBy: null, ImagePullPolicy.Missing, now);
+        new(DeploymentId.New(), stackId, DeploymentTrigger.Webhook, requestedBy: null, requestedByName: null, ImagePullPolicy.Missing, now);
 
     /// <summary>
     /// Deploys the branch head and pulls every image again: CI has just pushed a new image under a moving tag, which
     /// a deployment pulling only missing images would not see.
     /// </summary>
     public static Deployment QueueFromDeployHook(StackId stackId, DateTimeOffset now) =>
-        new(DeploymentId.New(), stackId, DeploymentTrigger.DeployHook, requestedBy: null, ImagePullPolicy.Always, now);
+        new(DeploymentId.New(), stackId, DeploymentTrigger.DeployHook, requestedBy: null, requestedByName: null, ImagePullPolicy.Always, now);
 
     /// <summary>
     /// Re-deploys <paramref name="commit"/>, the one already running, after the host lost its file secrets in a reboot.
@@ -280,7 +298,7 @@ public sealed class Deployment : Entity<DeploymentId>
     /// anything nobody asked for. Images are pulled only when missing, as they normally are already there.
     /// </summary>
     public static Deployment QueueRehydrate(StackId stackId, CommitSha commit, DateTimeOffset now) =>
-        new(DeploymentId.New(), stackId, DeploymentTrigger.Rehydrate, requestedBy: null, ImagePullPolicy.Missing, now)
+        new(DeploymentId.New(), stackId, DeploymentTrigger.Rehydrate, requestedBy: null, requestedByName: null, ImagePullPolicy.Missing, now)
         {
             Commit = commit,
         };
@@ -290,7 +308,7 @@ public sealed class Deployment : Entity<DeploymentId>
     /// the time the deployment runs. Images are pulled when missing: the tag is new, so the image is.
     /// </summary>
     public static Deployment QueueFromImageUpdate(StackId stackId, CommitSha commit, ImageUpdateRecordId recordId, DateTimeOffset now) =>
-        new(DeploymentId.New(), stackId, DeploymentTrigger.ImageUpdate, requestedBy: null, ImagePullPolicy.Missing, now)
+        new(DeploymentId.New(), stackId, DeploymentTrigger.ImageUpdate, requestedBy: null, requestedByName: null, ImagePullPolicy.Missing, now)
         {
             Commit = commit,
             ImageUpdateId = recordId,
@@ -301,8 +319,8 @@ public sealed class Deployment : Entity<DeploymentId>
     /// to it as for an image update. Images are pulled only when missing: the edit changed a secret, not an image.
     /// </summary>
     public static Deployment QueueFromSecretEdit(
-        StackId stackId, CommitSha commit, SecretEditRecordId recordId, UserId editedBy, DateTimeOffset now) =>
-        new(DeploymentId.New(), stackId, DeploymentTrigger.SecretEdit, editedBy, ImagePullPolicy.Missing, now)
+        StackId stackId, CommitSha commit, SecretEditRecordId recordId, UserId editedBy, string editedByName, DateTimeOffset now) =>
+        new(DeploymentId.New(), stackId, DeploymentTrigger.SecretEdit, editedBy, editedByName, ImagePullPolicy.Missing, now)
         {
             Commit = commit,
             SecretEditId = recordId,
@@ -315,7 +333,7 @@ public sealed class Deployment : Entity<DeploymentId>
     /// <param name="approvedCommit">The commit itself, when the user approves it unsigned for a stack that requires signed commits.</param>
     /// <exception cref="DomainValidationException">An approved commit other than the one rolled back to.</exception>
     public static Deployment QueueRollback(
-        StackId stackId, UserId requestedBy, CommitSha commit, DateTimeOffset now, CommitSha? approvedCommit = null)
+        StackId stackId, UserId requestedBy, string requestedByName, CommitSha commit, DateTimeOffset now, CommitSha? approvedCommit = null)
     {
         if (approvedCommit is not null && approvedCommit != commit)
         {
@@ -323,7 +341,8 @@ public sealed class Deployment : Entity<DeploymentId>
                 $"A rollback to {commit.Short} can approve only that commit, not {approvedCommit.Short}.");
         }
 
-        return new(DeploymentId.New(), stackId, DeploymentTrigger.Rollback, requestedBy, ImagePullPolicy.Missing, now, approvedCommit)
+        return new(
+            DeploymentId.New(), stackId, DeploymentTrigger.Rollback, requestedBy, requestedByName, ImagePullPolicy.Missing, now, approvedCommit)
         {
             Commit = commit,
         };

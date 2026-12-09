@@ -79,3 +79,4 @@ export { default as TuneIcon } from "~icons/material-symbols/tune-rounded";
 export { default as BoltIcon } from "~icons/material-symbols/bolt-outline-rounded";
 export { default as CommitIcon } from "~icons/material-symbols/commit-rounded";
 export { default as BranchIcon } from "~icons/material-symbols/fork-right-rounded";
+export { default as UpgradeIcon } from "~icons/material-symbols/upgrade-rounded";

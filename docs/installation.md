@@ -166,6 +166,7 @@ docker compose pull && docker compose up -d
 - `:latest` is always the last release. To upgrade only when you choose, pin `:X.Y.Z` instead.
 - Read the [changelog](../CHANGELOG.md) first: it says which components changed, and before 1.0 a minor release may contain breaking changes.
 - The aggregator migrates its database on start and keeps `aggregator.db.before-migration` in its volume until the next migration.
+- From the version with self-update on (ADR-0027), an administrator can update everything from the panel instead: *System settings → Update* pulls the new images on every host, backs up the aggregator's data next to its database, replaces the aggregator and the panel, then the agents and the bot, and puts a container back when the new one isn't healthy. It works for `:main`, `:latest` and `:X.Y` tags (a `:X.Y.Z` pin is left alone) and needs the hosts to reach the registry and the aggregator to reach `api.github.com`. The update to that first version is done by hand as above, since older agents can't take part.
 - The CLI: download the new binary from the [releases](https://github.com/container-forest/container-forest/releases).
 
 ## The CLI

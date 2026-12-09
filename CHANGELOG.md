@@ -1,5 +1,32 @@
 # Changelog
 
+## [0.21.0](https://github.com/container-forest/container-forest/compare/v0.20.0...v0.21.0) (2026-12-09)
+
+
+### Features
+
+* **agent:** report completed Compose jobs in stack health ([cc5fcb9](https://github.com/container-forest/container-forest/commit/cc5fcb98d5deaeb4c28ed9392b370a4f32eccdbc))
+* **agent:** report completed Compose jobs in stack health ([ec19edd](https://github.com/container-forest/container-forest/commit/ec19edd2f06bfe2567ad8f871fdb59c23e142b96))
+* show who started deployments, users' roles and last sign-in, container details ([#213](https://github.com/container-forest/container-forest/issues/213)) ([581dead](https://github.com/container-forest/container-forest/commit/581deadaadc8e5cf2cef06ae9ad110743c495083))
+* **web:** audit log as in the redesign ([c49c72e](https://github.com/container-forest/container-forest/commit/c49c72ee31c3ba623e1f1460785d501152a4efea))
+* **web:** breadcrumbs, status colours, sidebar and stack overview as in the redesign ([e5568d4](https://github.com/container-forest/container-forest/commit/e5568d4751504e3f6335104c8c9ff76314308c72))
+* **web:** container page header and log toolbar as in the redesign ([b66968c](https://github.com/container-forest/container-forest/commit/b66968c5e2745aa5524a18e1f41f9a14de3a8614))
+* **web:** containers list as in the redesign ([ad305d1](https://github.com/container-forest/container-forest/commit/ad305d1339ac210cd8a18f7d1f89b9131a6f0139))
+* **web:** deployment page as in the redesign ([cf6c921](https://github.com/container-forest/container-forest/commit/cf6c9213eeebb14e44a9c55af7e8a1538ed11d43))
+* **web:** environment page as in the redesign ([acd5042](https://github.com/container-forest/container-forest/commit/acd5042a92b6148b6724e2c8cab066f4671cec19))
+* **web:** environments list as in the redesign ([99e6dec](https://github.com/container-forest/container-forest/commit/99e6decb04f1697676dbb5af7a3df86213fa2c8a))
+* **web:** finish the panel redesign ([80c2dbc](https://github.com/container-forest/container-forest/commit/80c2dbcfc285cceca1a6a48a53c978570b1a3c1f))
+* **web:** home page as in the redesign ([8e8a40c](https://github.com/container-forest/container-forest/commit/8e8a40c698f056df8e75f9a1cfa5eb6608903248))
+* **web:** my account and system settings as in the redesign ([1add0ec](https://github.com/container-forest/container-forest/commit/1add0ecde2a0ce08cd4d1c3ca86808078f7f3def))
+* **web:** notifications and SOPS keys as in the redesign ([4c9ace4](https://github.com/container-forest/container-forest/commit/4c9ace427e1b7d9a2c7527e707f0113c40432cce))
+* **web:** phone layout as in the redesign ([ec91cc5](https://github.com/container-forest/container-forest/commit/ec91cc579f4ae131ee35a106599d54e105ec453c))
+* **web:** repositories list as in the redesign ([1a7be51](https://github.com/container-forest/container-forest/commit/1a7be51934f40bbf33478dc7cd1651b5a465e2b8))
+* **web:** search and jump dialog as in the redesign ([ab6d2ea](https://github.com/container-forest/container-forest/commit/ab6d2ea58fb101044e59ddca96f1d33b1db45538))
+* **web:** stack deployments and automation tabs as in the redesign ([3e1bbb5](https://github.com/container-forest/container-forest/commit/3e1bbb545813605ef8736f18df07fd449074c4bc))
+* **web:** stacks list as in the redesign ([1d0a3c6](https://github.com/container-forest/container-forest/commit/1d0a3c65e87790f9c5f273ecd2f90ae273ccce8d))
+* **web:** unmanaged stack page as in the redesign ([64da1a2](https://github.com/container-forest/container-forest/commit/64da1a2a832175003d7428e80a3bc76cdabf4214))
+* **web:** users list and user header as in the redesign ([d603f93](https://github.com/container-forest/container-forest/commit/d603f931532afa3228d0dcfdb2948fb15b2dd1ac))
+
 ## [0.20.0](https://github.com/container-forest/container-forest/compare/v0.19.0...v0.20.0) (2026-12-08)
 
 

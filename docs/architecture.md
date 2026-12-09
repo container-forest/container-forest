@@ -146,6 +146,7 @@ If the aggregator runs on a host that is itself an environment of the system:
 - The aggregator, the panel and the agents are deployed by hand from `deploy/*.yaml`, not by the pipeline, so they aren't managed stacks. Their compose files therefore give the containers the label `com.container-forest.system: "true"`; the agent passes it to the aggregator (`ContainerInfo.system`), and such containers, like those of system stacks, can only be started: stop and restart would cut the connection commands travel on (a stopped agent or Caddy would cut the host off from the aggregator). If you install these services differently, add the label yourself.
 - A system stack can't be restarted or redeployed directly: an agent running `compose up` on its own container stops itself mid-command. Updates go through a one-off helper container that the agent starts and that survives the agent's restart.
 - The panel expects the connection to drop after the aggregator is upgraded and shows a *reconnecting* state rather than an error.
+- Self-update (ADR-0027, [self-update](design/self-update.md)): an administrator starts an update run from the panel. The aggregator keeps the run in its database, tells each agent to pull the immutable tag and retag it as the compose file's tag, and a helper container on the host recreates the system containers and rolls them back when the new ones aren't healthy. The aggregator replaces itself the same way and picks the run up again after its restart.
 
 ## Compose policy
 

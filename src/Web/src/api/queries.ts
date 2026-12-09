@@ -459,3 +459,29 @@ export const metricsSettingsQuery = queryOptions({
   queryKey: ["settings", "metrics"],
   queryFn: async ({ signal }) => unwrap(await api.GET("/api/settings/metrics", { signal })),
 });
+
+/** The parts of container-forest on every host and the current self-update run (ADR-0027). Administrators only. */
+export const systemUpdateQuery = queryOptions({
+  queryKey: ["system-update"],
+  queryFn: async ({ signal }) => unwrap(await api.GET("/api/system/update", { signal })),
+});
+
+/** What can be installed, from GitHub; the aggregator keeps it a few minutes. */
+export const systemReleasesQuery = queryOptions({
+  queryKey: ["system-update", "releases"],
+  queryFn: async ({ signal }) => unwrap(await api.GET("/api/system/update/releases", { signal })),
+  staleTime: 5 * 60_000,
+});
+
+/** The active self-update run, or the newest finished one; null before the first. */
+export const updateRunQuery = queryOptions({
+  queryKey: ["system-update", "run"],
+  queryFn: async ({ signal }) => {
+    const { data, error, response } = await api.GET("/api/system/update/run", { signal });
+    if (response.status === 404) {
+      return null;
+    }
+
+    return unwrap({ data, error, response });
+  },
+});

@@ -53,6 +53,7 @@ import { Route as AuthedAdminSettingsBackupRouteImport } from './routes/_authed/
 import { Route as AuthedAdminSettingsImageUpdatesRouteImport } from './routes/_authed/admin/settings/image-updates'
 import { Route as AuthedAdminSettingsResourceUsageRouteImport } from './routes/_authed/admin/settings/resource-usage'
 import { Route as AuthedAdminSettingsSignInRouteImport } from './routes/_authed/admin/settings/sign-in'
+import { Route as AuthedAdminSettingsUpdateRouteImport } from './routes/_authed/admin/settings/update'
 import { Route as AuthedEnvEnvSettingsRouteImport } from './routes/_authed/env/$env/_settings'
 import { Route as AuthedEnvEnvKeysRouteRouteImport } from './routes/_authed/env/$env/keys/route'
 import { Route as AuthedNotificationsChannelsIndexRouteImport } from './routes/_authed/notifications/channels/index'
@@ -323,6 +324,12 @@ const AuthedAdminSettingsSignInRoute =
     path: '/sign-in',
     getParentRoute: () => AuthedAdminSettingsRouteRoute,
   } as any)
+const AuthedAdminSettingsUpdateRoute =
+  AuthedAdminSettingsUpdateRouteImport.update({
+    id: '/update',
+    path: '/update',
+    getParentRoute: () => AuthedAdminSettingsRouteRoute,
+  } as any)
 const AuthedEnvEnvSettingsRoute = AuthedEnvEnvSettingsRouteImport.update({
   id: '/_settings',
   getParentRoute: () => AuthedEnvEnvRouteRoute,
@@ -582,6 +589,7 @@ export interface FileRoutesByFullPath {
   '/admin/settings/image-updates': typeof AuthedAdminSettingsImageUpdatesRoute
   '/admin/settings/resource-usage': typeof AuthedAdminSettingsResourceUsageRoute
   '/admin/settings/sign-in': typeof AuthedAdminSettingsSignInRoute
+  '/admin/settings/update': typeof AuthedAdminSettingsUpdateRoute
   '/notifications/channels/$channelId': typeof AuthedNotificationsChannelsChannelIdRoute
   '/stacks/$stackId/deployments': typeof AuthedStacksStackIdDeploymentsRoute
   '/users/$userId/roles': typeof AuthedUsersUserIdRolesRoute
@@ -656,6 +664,7 @@ export interface FileRoutesByTo {
   '/admin/settings/image-updates': typeof AuthedAdminSettingsImageUpdatesRoute
   '/admin/settings/resource-usage': typeof AuthedAdminSettingsResourceUsageRoute
   '/admin/settings/sign-in': typeof AuthedAdminSettingsSignInRoute
+  '/admin/settings/update': typeof AuthedAdminSettingsUpdateRoute
   '/notifications/channels/$channelId': typeof AuthedNotificationsChannelsChannelIdRoute
   '/stacks/$stackId/deployments': typeof AuthedStacksStackIdDeploymentsRoute
   '/users/$userId/roles': typeof AuthedUsersUserIdRolesRoute
@@ -737,6 +746,7 @@ export interface FileRoutesById {
   '/_authed/admin/settings/image-updates': typeof AuthedAdminSettingsImageUpdatesRoute
   '/_authed/admin/settings/resource-usage': typeof AuthedAdminSettingsResourceUsageRoute
   '/_authed/admin/settings/sign-in': typeof AuthedAdminSettingsSignInRoute
+  '/_authed/admin/settings/update': typeof AuthedAdminSettingsUpdateRoute
   '/_authed/env/$env/_settings': typeof AuthedEnvEnvSettingsRouteWithChildren
   '/_authed/notifications/channels/$channelId': typeof AuthedNotificationsChannelsChannelIdRoute
   '/_authed/stacks/$stackId/deployments': typeof AuthedStacksStackIdDeploymentsRoute
@@ -821,6 +831,7 @@ export interface FileRouteTypes {
     | '/admin/settings/image-updates'
     | '/admin/settings/resource-usage'
     | '/admin/settings/sign-in'
+    | '/admin/settings/update'
     | '/notifications/channels/$channelId'
     | '/stacks/$stackId/deployments'
     | '/users/$userId/roles'
@@ -895,6 +906,7 @@ export interface FileRouteTypes {
     | '/admin/settings/image-updates'
     | '/admin/settings/resource-usage'
     | '/admin/settings/sign-in'
+    | '/admin/settings/update'
     | '/notifications/channels/$channelId'
     | '/stacks/$stackId/deployments'
     | '/users/$userId/roles'
@@ -975,6 +987,7 @@ export interface FileRouteTypes {
     | '/_authed/admin/settings/image-updates'
     | '/_authed/admin/settings/resource-usage'
     | '/_authed/admin/settings/sign-in'
+    | '/_authed/admin/settings/update'
     | '/_authed/env/$env/_settings'
     | '/_authed/notifications/channels/$channelId'
     | '/_authed/stacks/$stackId/deployments'
@@ -1329,6 +1342,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedAdminSettingsSignInRouteImport
       parentRoute: typeof AuthedAdminSettingsRouteRoute
     }
+    '/_authed/admin/settings/update': {
+      id: '/_authed/admin/settings/update'
+      path: '/update'
+      fullPath: '/admin/settings/update'
+      preLoaderRoute: typeof AuthedAdminSettingsUpdateRouteImport
+      parentRoute: typeof AuthedAdminSettingsRouteRoute
+    }
     '/_authed/env/$env/_settings': {
       id: '/_authed/env/$env/_settings'
       path: ''
@@ -1671,6 +1691,7 @@ interface AuthedAdminSettingsRouteRouteChildren {
   AuthedAdminSettingsImageUpdatesRoute: typeof AuthedAdminSettingsImageUpdatesRoute
   AuthedAdminSettingsResourceUsageRoute: typeof AuthedAdminSettingsResourceUsageRoute
   AuthedAdminSettingsSignInRoute: typeof AuthedAdminSettingsSignInRoute
+  AuthedAdminSettingsUpdateRoute: typeof AuthedAdminSettingsUpdateRoute
   AuthedAdminSettingsIndexRoute: typeof AuthedAdminSettingsIndexRoute
 }
 
@@ -1681,6 +1702,7 @@ const AuthedAdminSettingsRouteRouteChildren: AuthedAdminSettingsRouteRouteChildr
     AuthedAdminSettingsResourceUsageRoute:
       AuthedAdminSettingsResourceUsageRoute,
     AuthedAdminSettingsSignInRoute: AuthedAdminSettingsSignInRoute,
+    AuthedAdminSettingsUpdateRoute: AuthedAdminSettingsUpdateRoute,
     AuthedAdminSettingsIndexRoute: AuthedAdminSettingsIndexRoute,
   }
 

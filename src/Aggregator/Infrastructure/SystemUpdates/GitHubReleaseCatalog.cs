@@ -83,7 +83,7 @@ internal sealed partial class GitHubReleaseCatalog : IReleaseCatalog, IDisposabl
         var total = 0;
         if (main is not null && fromRevision is not null && CommitPattern().IsMatch(fromRevision) && fromRevision != main.Commit)
         {
-            var compared = await TryAsync(ct => CompareAsync(fromRevision, main.Commit, ct), "the changes on main", problems, cancellationToken);
+            var compared = await TryAsync(ct => CompareAsync(fromRevision, main.Commit, ct), "changes on main", problems, cancellationToken);
             if (compared is not null)
             {
                 (changes, total) = (compared.Commits, compared.Total);

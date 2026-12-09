@@ -86,7 +86,7 @@ export function RecoveryKeysSection({ environment, isAdmin }: { environment: Env
             <TableRow>
               <TableHead>{t("keys.recovery.columns.name")}</TableHead>
               <TableHead>{t("keys.recovery.columns.scope")}</TableHead>
-              <TableHead className="hidden lg:table-cell">{t("keys.recovery.columns.registered")}</TableHead>
+              <TableHead className="hidden @4xl:table-cell">{t("keys.recovery.columns.registered")}</TableHead>
               <TableHead className="sr-only">{t("keys.columns.actions")}</TableHead>
             </TableRow>
           </TableHeader>
@@ -104,7 +104,7 @@ export function RecoveryKeysSection({ environment, isAdmin }: { environment: Env
                 <TableCell className="text-sm">
                   {key.environmentId ? t("keys.recovery.thisEnvironment", { name: key.environmentName ?? environment.name }) : t("keys.recovery.everyEnvironment")}
                 </TableCell>
-                <TableCell className="text-muted-foreground hidden text-sm lg:table-cell">
+                <TableCell className="text-muted-foreground hidden text-sm @4xl:table-cell">
                   <div className="whitespace-nowrap">{formatDateTime(key.createdAt, i18n.resolvedLanguage)}</div>
                   <div>{key.createdBy}</div>
                 </TableCell>

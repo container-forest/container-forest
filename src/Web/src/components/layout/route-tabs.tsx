@@ -15,12 +15,12 @@ export interface RouteTab {
 
 /**
  * Tabs of a detail page as links to its child routes: each tab is a URL, so a reload, a new tab or a shared link opens
- * it. Scrolls sideways on narrow screens rather than wrapping.
+ * it. Wraps to a second line on narrow screens rather than scrolling sideways.
  */
 export function RouteTabs({ label, tabs }: { label: string; tabs: RouteTab[] }) {
   return (
-    <nav aria-label={label} className="border-border -mx-1 overflow-x-auto border-b">
-      <div className="flex min-w-max gap-1 px-1">
+    <nav aria-label={label} className="border-border -mx-1 border-b">
+      <div className="flex flex-wrap gap-x-1 px-1">
         {tabs.map((tab) => (
           <Link
             key={tab.key}

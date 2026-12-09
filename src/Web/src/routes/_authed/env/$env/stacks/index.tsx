@@ -265,9 +265,9 @@ function ManagedStacks({
           <TableRow>
             <TableHead>{t("stacks.columns.stack")}</TableHead>
             <TableHead>{t("stacks.columns.containers")}</TableHead>
-            <TableHead className="hidden md:table-cell">{t("stacks.columns.source")}</TableHead>
-            <TableHead className="hidden sm:table-cell">{t("stacks.columns.deployed")}</TableHead>
-            <TableHead className="hidden lg:table-cell">{t("stacks.columns.automation")}</TableHead>
+            <TableHead className="hidden @2xl:table-cell">{t("stacks.columns.source")}</TableHead>
+            <TableHead className="hidden @lg:table-cell">{t("stacks.columns.deployed")}</TableHead>
+            <TableHead className="hidden @4xl:table-cell">{t("stacks.columns.automation")}</TableHead>
             <TableHead className="text-right">
               <span className="sr-only">{t("stacks.columns.actions")}</span>
             </TableHead>
@@ -299,13 +299,13 @@ function ManagedStacks({
                   <TableCell>
                     <ContainerBars containers={own} />
                   </TableCell>
-                  <TableCell className="text-muted-foreground hidden font-mono text-xs md:table-cell">
+                  <TableCell className="text-muted-foreground hidden font-mono text-xs @2xl:table-cell">
                     {stack.repositoryName ?? t("stacks.repositoryGone")} · {stack.branch} · {stack.composePath}
                   </TableCell>
-                  <TableCell className="hidden text-sm sm:table-cell">
+                  <TableCell className="hidden text-sm @lg:table-cell">
                     {stack.deployedCommit && stack.deployedAt ? (
                       <span title={formatDateTime(stack.deployedAt, i18n.resolvedLanguage)}>
-                        <span className="font-mono">{shortCommit(stack.deployedCommit)}</span>
+                        <span className="font-mono whitespace-nowrap">{shortCommit(stack.deployedCommit)}</span>
                         <span className="text-muted-foreground">
                           {trigger && ` · ${t(`deployments.trigger.${trigger}`)}`} · {formatAgo(stack.deployedAt, now, i18n.resolvedLanguage)}
                         </span>
@@ -314,7 +314,7 @@ function ManagedStacks({
                       <span className="text-muted-foreground">{t("stacks.notDeployed")}</span>
                     )}
                   </TableCell>
-                  <TableCell className="hidden lg:table-cell">
+                  <TableCell className="hidden @4xl:table-cell">
                     <Automation stack={stack} />
                   </TableCell>
                   <TableCell className={cn("text-right", rowActionsClass)}>
@@ -341,9 +341,9 @@ function ManagedStacks({
 /** Under Containers, Source, Deployed and Automation, with their classes. */
 const managedContainerColumns: ContainerColumn[] = [
   { show: "state" },
-  { show: "image", className: "hidden md:table-cell" },
-  { show: "status", className: "hidden sm:table-cell" },
-  { show: null, className: "hidden lg:table-cell" },
+  { show: "image", className: "hidden @2xl:table-cell" },
+  { show: "status", className: "hidden @lg:table-cell" },
+  { show: null, className: "hidden @4xl:table-cell" },
 ];
 
 /** Icons for what runs on its own: deploy on push, the CI deploy hook, the image hook, restart on file change. */

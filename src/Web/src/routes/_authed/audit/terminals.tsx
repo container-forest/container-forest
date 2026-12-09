@@ -48,8 +48,8 @@ function OpenTerminalsScreen() {
               <TableRow>
                 <TableHead>{t("openTerminals.columns.user")}</TableHead>
                 <TableHead>{t("openTerminals.columns.container")}</TableHead>
-                <TableHead className="hidden md:table-cell">{t("openTerminals.columns.kind")}</TableHead>
-                <TableHead className="hidden lg:table-cell">{t("openTerminals.columns.started")}</TableHead>
+                <TableHead className="hidden @2xl:table-cell">{t("openTerminals.columns.kind")}</TableHead>
+                <TableHead className="hidden @4xl:table-cell">{t("openTerminals.columns.started")}</TableHead>
                 <TableHead>{t("openTerminals.columns.length")}</TableHead>
                 <TableHead className="sr-only">{t("openTerminals.columns.actions")}</TableHead>
               </TableRow>
@@ -67,13 +67,13 @@ function OpenTerminalsScreen() {
                       <span className="text-muted-foreground text-xs">{terminal.environmentName}</span>
                     </div>
                   </TableCell>
-                  <TableCell className="hidden md:table-cell">
+                  <TableCell className="hidden @2xl:table-cell">
                     <div className="grid justify-items-start gap-1">
                       <Badge variant={terminal.input ? "secondary" : "outline"}>{t(sessionKindKey(terminal))}</Badge>
                       {terminal.kind === "exec" && <code className="text-muted-foreground font-mono text-xs">{terminal.details}</code>}
                     </div>
                   </TableCell>
-                  <TableCell className="hidden text-sm whitespace-nowrap lg:table-cell">
+                  <TableCell className="hidden text-sm whitespace-nowrap @4xl:table-cell">
                     {formatTimestamp(terminal.startedAt, i18n.resolvedLanguage)}
                   </TableCell>
                   <TableCell className="font-mono text-sm tabular-nums">{sessionLength(terminal.startedAt, now)}</TableCell>

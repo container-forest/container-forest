@@ -38,8 +38,8 @@ function ChannelsScreen() {
           <TableHeader>
             <TableRow>
               <TableHead>{t("notifications.channels.columns.name")}</TableHead>
-              <TableHead className="hidden md:table-cell">{t("notifications.channels.columns.discordId")}</TableHead>
-              <TableHead className="hidden lg:table-cell">{t("notifications.channels.columns.created")}</TableHead>
+              <TableHead className="hidden @2xl:table-cell">{t("notifications.channels.columns.discordId")}</TableHead>
+              <TableHead className="hidden @4xl:table-cell">{t("notifications.channels.columns.created")}</TableHead>
               <TableHead>{t("notifications.channels.columns.enabled")}</TableHead>
               <TableHead className="text-right">{t("notifications.channels.columns.actions")}</TableHead>
             </TableRow>
@@ -81,13 +81,13 @@ function ChannelRow({ channel }: { channel: NotificationChannel }) {
           </ErrorText>
         )}
       </TableCell>
-      <TableCell className={cn("hidden md:table-cell", rowActionsClass)}>
+      <TableCell className={cn("hidden @2xl:table-cell", rowActionsClass)}>
         <span className="flex items-center gap-1">
           <code className="font-mono text-sm">{channel.discordChannelId}</code>
           <CopyButton text={channel.discordChannelId} label={t("notifications.channels.copyId")} variant="ghost" />
         </span>
       </TableCell>
-      <TableCell className="text-muted-foreground hidden text-sm lg:table-cell">
+      <TableCell className="text-muted-foreground hidden text-sm @4xl:table-cell">
         {formatDate(channel.createdAt, i18n.resolvedLanguage)}
       </TableCell>
       <TableCell className={rowActionsClass}>

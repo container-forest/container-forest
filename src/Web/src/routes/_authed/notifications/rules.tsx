@@ -41,18 +41,18 @@ function RulesGrid() {
   return (
     <div className="grid grid-cols-1 gap-3">
       <p className="text-muted-foreground max-w-2xl text-sm">{t("notifications.grid.description")}</p>
-      <div className="bg-card overflow-x-auto rounded-[14px] border px-2 py-1">
+      <div className="bg-card rounded-[14px] border px-2 py-1">
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead className="min-w-48">{t("notifications.grid.event")}</TableHead>
+              <TableHead className="@2xl:min-w-48">{t("notifications.grid.event")}</TableHead>
               {channels.map((channel) => (
                 <TableHead key={channel.id} className="text-center">
-                  <span className="inline-flex items-center gap-1">
+                  <span className="inline-flex flex-wrap items-center justify-center gap-1">
                     <Link
                       to="/notifications/channels/$channelId"
                       params={{ channelId: channel.id }}
-                      className={cn("hover:underline", !channel.isEnabled && "text-muted-foreground line-through")}
+                      className={cn("wrap-anywhere hover:underline", !channel.isEnabled && "text-muted-foreground line-through")}
                     >
                       #{channel.name}
                     </Link>
@@ -124,7 +124,7 @@ function RuleCell({ kind, rules, loading }: { kind: NotificationEventKind; rules
                 type="button"
                 title={t("notifications.grid.editRule", { scope: label })}
                 className={cn(
-                  "focus-visible:ring-ring/50 rounded-md px-2 py-0.5 text-xs font-semibold outline-none focus-visible:ring-3",
+                  "focus-visible:ring-ring/50 rounded-md px-2 py-0.5 text-xs font-semibold wrap-anywhere outline-none focus-visible:ring-3",
                   problem ? "bg-bad/15 text-bad hover:bg-bad/25" : "bg-primary/20 hover:bg-primary/30",
                   !rule.isEnabled && "line-through opacity-50",
                 )}

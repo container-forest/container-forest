@@ -239,9 +239,9 @@ export function RolesCard({ user, assignments }: { user: User; assignments: Role
           <TableHeader>
             <TableRow>
               <TableHead>{t("user.roles.environment")}</TableHead>
-              <TableHead className="hidden sm:table-cell">{t("user.roles.stack")}</TableHead>
+              <TableHead className="hidden @lg:table-cell">{t("user.roles.stack")}</TableHead>
               <TableHead>{t("user.roles.role")}</TableHead>
-              <TableHead className="hidden md:table-cell">{t("user.roles.grantedAt")}</TableHead>
+              <TableHead className="hidden @2xl:table-cell">{t("user.roles.grantedAt")}</TableHead>
               <TableHead className="sr-only">{t("user.roles.actions")}</TableHead>
             </TableRow>
           </TableHeader>
@@ -258,12 +258,12 @@ export function RolesCard({ user, assignments }: { user: User; assignments: Role
                   <TableCell className="font-medium whitespace-normal break-words">
                     {assignment.environmentName}
                     {/* Narrow screens have no stack column: the stack goes under the environment. */}
-                    <span className="text-muted-foreground block text-xs font-normal sm:hidden">
+                    <span className="text-muted-foreground block text-xs font-normal @lg:hidden">
                       {assignment.stackName ?? t("user.roles.wholeEnvironment")}
                     </span>
                   </TableCell>
                   <TableCell
-                    className={cn("hidden sm:table-cell", assignment.stackName === null && "text-muted-foreground")}
+                    className={cn("hidden @lg:table-cell", assignment.stackName === null && "text-muted-foreground")}
                   >
                     {assignment.stackName ?? t("user.roles.wholeEnvironment")}
                   </TableCell>
@@ -288,7 +288,7 @@ export function RolesCard({ user, assignments }: { user: User; assignments: Role
                       </SelectContent>
                     </Select>
                   </TableCell>
-                  <TableCell className="text-muted-foreground hidden md:table-cell">{formatDate(assignment.grantedAt, i18n.resolvedLanguage)}</TableCell>
+                  <TableCell className="text-muted-foreground hidden @2xl:table-cell">{formatDate(assignment.grantedAt, i18n.resolvedLanguage)}</TableCell>
                   <TableCell className="text-right">
                     <ConfirmAction
                       variant="ghost"

@@ -375,7 +375,6 @@ const uk: Translation = {
     health: { healthy: "справний", unhealthy: "несправний", starting: "запускається" },
     openLogs: "Логи",
     openTerminal: "Термінал",
-    viewOnly: "лише перегляд",
     system: "системний",
     systemHint: "Частина самого container-forest (ЦА, панель або агент): його можна лише запустити, бо зупинка обірвала б з'єднання, яким ідуть команди.",
     actions: {

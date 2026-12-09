@@ -377,7 +377,6 @@ const en = {
     health: { healthy: "healthy", unhealthy: "unhealthy", starting: "starting" },
     openLogs: "Logs",
     openTerminal: "Terminal",
-    viewOnly: "view only",
     system: "system",
     systemHint: "Part of container-forest itself (the aggregator, the panel or an agent): it can only be started, since stopping it would cut the connection commands travel over.",
     actions: {

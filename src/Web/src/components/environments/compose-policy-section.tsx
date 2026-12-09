@@ -249,7 +249,7 @@ function ReportRow({ environmentId, policy, row }: { environmentId: string; poli
         <span className="font-medium">{row.stackName}</span>
         {row.unrestricted && <Badge variant="destructive">{t("composePolicy.report.unrestricted")}</Badge>}
         {!row.checked ? (
-          <Badge variant="outline">{t("composePolicy.report.notChecked")}</Badge>
+          <span className="text-muted-foreground text-sm">{t("composePolicy.report.notChecked")}</span>
         ) : row.violations.length === 0 ? (
           <Badge variant="secondary">{t("composePolicy.report.passes")}</Badge>
         ) : (

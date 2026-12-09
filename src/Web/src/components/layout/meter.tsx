@@ -12,12 +12,15 @@ export function Meter({
   ratio: number;
   warnAt?: number;
   className?: string;
-  /** The value left of a wider bar on one line (table rows), rather than above it. */
+  /**
+   * In a table row: the value left of a wider bar once the table is wide enough (a container query on the table),
+   * above a short bar while it is narrow.
+   */
   inline?: boolean;
 }) {
   const warn = warnAt !== undefined && ratio >= warnAt;
   return (
-    <span className={cn(inline ? "grid grid-cols-[3.25rem_5rem] items-center gap-2.5" : "grid w-20 gap-1", className)}>
+    <span className={cn(inline ? "grid w-16 gap-1 @4xl:w-auto @4xl:grid-cols-[3.25rem_5rem] @4xl:items-center @4xl:gap-2.5" : "grid w-20 gap-1", className)}>
       <span className={cn("text-xs tabular-nums", warn && "font-semibold text-warn")}>{text}</span>
       <span className="bg-muted h-1 overflow-hidden rounded-full" aria-hidden>
         <span

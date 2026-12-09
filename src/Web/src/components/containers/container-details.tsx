@@ -280,7 +280,7 @@ function NetworksCard({ details: d }: { details: ContainerDetails }) {
           <TableRow>
             <TableHead>{t("containerDetails.network")}</TableHead>
             <TableHead>{t("containerDetails.address")}</TableHead>
-            <TableHead className="hidden sm:table-cell">{t("containerDetails.aliases")}</TableHead>
+            <TableHead className="hidden @lg:table-cell">{t("containerDetails.aliases")}</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -288,7 +288,7 @@ function NetworksCard({ details: d }: { details: ContainerDetails }) {
             <TableRow key={n.name}>
               <TableCell className="font-semibold">{n.name}</TableCell>
               <TableCell className="font-mono text-xs">{n.ipAddress ?? "—"}</TableCell>
-              <TableCell className="text-muted-foreground hidden max-w-0 min-w-32 font-mono text-xs whitespace-normal sm:table-cell">
+              <TableCell className="text-muted-foreground hidden max-w-0 min-w-32 font-mono text-xs whitespace-normal @lg:table-cell">
                 {n.aliases.join(", ") || "—"}
               </TableCell>
             </TableRow>

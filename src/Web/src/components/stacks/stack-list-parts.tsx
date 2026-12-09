@@ -97,7 +97,7 @@ export function StackContainerRows({
           <Link
             {...containerLogsLink(env, container.name)}
             search={{ from }}
-            className="truncate font-mono text-sm hover:underline"
+            className="min-w-0 font-mono text-sm wrap-anywhere hover:underline"
           >
             {container.name}
           </Link>
@@ -106,7 +106,7 @@ export function StackContainerRows({
       {columns.map((column, i) => (
         <TableCell key={i} className={cn("text-muted-foreground text-xs whitespace-normal", column.className)}>
           {column.show === "state" && <span className="text-foreground">{t(container.completed ? "containers.states.Completed" : `containers.states.${container.state}`)}</span>}
-          {(column.show === "image" || column.show === "imageAndStatus") && <span className="font-mono break-all">{container.image}</span>}
+          {(column.show === "image" || column.show === "imageAndStatus") && <span className="font-mono wrap-anywhere">{container.image}</span>}
           {column.show === "imageAndStatus" && " · "}
           {(column.show === "status" || column.show === "imageAndStatus") && container.statusText}
         </TableCell>

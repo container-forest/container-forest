@@ -29,8 +29,8 @@ export function TokenTable({
         <TableRow>
           <TableHead>{t("tokens.columns.name")}</TableHead>
           <TableHead>{t("tokens.columns.access")}</TableHead>
-          <TableHead className="hidden md:table-cell">{t("tokens.columns.expires")}</TableHead>
-          <TableHead className="hidden lg:table-cell">{t("tokens.columns.lastUsed")}</TableHead>
+          <TableHead className="hidden @2xl:table-cell">{t("tokens.columns.expires")}</TableHead>
+          <TableHead className="hidden @4xl:table-cell">{t("tokens.columns.lastUsed")}</TableHead>
           <TableHead className="sr-only">{t("tokens.columns.actions")}</TableHead>
         </TableRow>
       </TableHeader>
@@ -45,7 +45,7 @@ export function TokenTable({
                   <span className="font-medium break-all">{token.name}</span>
                   <code className="text-muted-foreground font-mono text-xs">{token.hint}…</code>
                   {/* The expiry column is hidden on narrow screens, but when a token stops working still matters there. */}
-                  <div className="text-muted-foreground flex flex-wrap items-center gap-x-1 text-xs md:hidden">
+                  <div className="text-muted-foreground flex flex-wrap items-center gap-x-1 text-xs @2xl:hidden">
                     {token.expiresAt !== null && <span>{t("tokens.columns.expires")}</span>}
                     <TokenExpiry token={token} state={state} />
                   </div>
@@ -71,10 +71,10 @@ export function TokenTable({
                   )}
                 </div>
               </TableCell>
-              <TableCell className="hidden text-sm whitespace-nowrap md:table-cell">
+              <TableCell className="hidden text-sm whitespace-nowrap @2xl:table-cell">
                 <TokenExpiry token={token} state={state} />
               </TableCell>
-              <TableCell className="hidden text-sm whitespace-nowrap lg:table-cell">
+              <TableCell className="hidden text-sm whitespace-nowrap @4xl:table-cell">
                 {token.lastUsedAt === null ? t("tokens.neverUsed") : formatDateTime(token.lastUsedAt, i18n.resolvedLanguage)}
               </TableCell>
               <TableCell>

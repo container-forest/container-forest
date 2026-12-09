@@ -43,8 +43,8 @@ export function ImageUpdatesGroup({ stack }: { stack: Stack }) {
             <TableHeader>
               <TableRow>
                 <TableHead>{t("images.columns.image")}</TableHead>
-                <TableHead className="hidden sm:table-cell">{t("images.columns.follows")}</TableHead>
-                <TableHead className="hidden md:table-cell">{t("images.fields.latest")}</TableHead>
+                <TableHead className="hidden @lg:table-cell">{t("images.columns.follows")}</TableHead>
+                <TableHead className="hidden @2xl:table-cell">{t("images.fields.latest")}</TableHead>
                 <TableHead>{t("images.fields.checked")}</TableHead>
                 <TableHead className="w-10">
                   <span className="sr-only">{t("images.columns.actions")}</span>
@@ -144,13 +144,13 @@ function PolicyRow({ stack, policy, canChange }: { stack: Stack; policy: ImagePo
           {policy.image}
           {policy.services.length > 0 && <div className="text-muted-foreground font-normal">{policy.services.join(", ")}</div>}
         </TableCell>
-        <TableCell className="hidden sm:table-cell">
+        <TableCell className="hidden @lg:table-cell">
           <span title={t(`images.order.${policy.order}`)}>
             {policy.pinDigest ? t("images.follows.digest") : t("images.follows.tags")}{" "}
             <code className="font-mono text-xs">{policy.tagPattern}</code>
           </span>
         </TableCell>
-        <TableCell className="text-muted-foreground hidden font-mono text-xs md:table-cell">{policy.latestTag ?? "—"}</TableCell>
+        <TableCell className="text-muted-foreground hidden font-mono text-xs @2xl:table-cell">{policy.latestTag ?? "—"}</TableCell>
         <TableCell>
           {state === "pinned" || state === "failed" ? (
             <StatePill tone={state === "failed" ? "bad" : "warn"}>

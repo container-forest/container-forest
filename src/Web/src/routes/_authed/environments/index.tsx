@@ -149,15 +149,15 @@ function EnvironmentsScreen() {
         <p className="text-muted-foreground">{me.isAdmin ? t("environments.emptyAdmin") : t("environments.empty")}</p>
       ) : (
         <>
-          <div className="bg-card overflow-x-auto rounded-[14px] border px-2 py-1">
+          <div className="bg-card rounded-[14px] border px-2 py-1">
             <Table>
               <TableHeader>
                 <TableRow>
                   <TableHead>{t("environments.columns.name")}</TableHead>
-                  <TableHead className="hidden md:table-cell">{t("environments.columns.cpu")}</TableHead>
-                  <TableHead className="hidden md:table-cell">{t("environments.columns.memory")}</TableHead>
-                  <TableHead className="hidden sm:table-cell">{t("environments.columns.disk")}</TableHead>
-                  <TableHead className="hidden lg:table-cell">{t("environments.columns.stacks")}</TableHead>
+                  <TableHead className="hidden @2xl:table-cell">{t("environments.columns.cpu")}</TableHead>
+                  <TableHead className="hidden @2xl:table-cell">{t("environments.columns.memory")}</TableHead>
+                  <TableHead className="hidden @lg:table-cell">{t("environments.columns.disk")}</TableHead>
+                  <TableHead className="hidden @4xl:table-cell">{t("environments.columns.stacks")}</TableHead>
                   <TableHead>{t("environments.columns.status")}</TableHead>
                   {me.isAdmin && <TableHead className="w-0" />}
                 </TableRow>
@@ -279,10 +279,10 @@ function EnvironmentRow({
         </span>
         <span className="text-muted-foreground block pl-4 text-xs break-all">{environment.agentHostname ?? "—"}</span>
       </TableCell>
-      <UsageCell ratio={usage?.cpu} className="hidden md:table-cell" />
-      <UsageCell ratio={usage?.memory} className="hidden md:table-cell" />
-      <UsageCell ratio={usage?.disk} warnAt={DISK_FULL_RATIO} className="hidden sm:table-cell" />
-      <TableCell className="hidden lg:table-cell">
+      <UsageCell ratio={usage?.cpu} className="hidden @2xl:table-cell" />
+      <UsageCell ratio={usage?.memory} className="hidden @2xl:table-cell" />
+      <UsageCell ratio={usage?.disk} warnAt={DISK_FULL_RATIO} className="hidden @lg:table-cell" />
+      <TableCell className="hidden @4xl:table-cell">
         <div className="grid max-w-56 gap-1">
           <StackSquares stacks={stacks} />
           <SummaryText summary={summary} />

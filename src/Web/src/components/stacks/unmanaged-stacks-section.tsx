@@ -6,9 +6,10 @@ import { unmanagedStacksQuery } from "@/api/queries";
 import { useUnmanagedStackActionMutation } from "@/api/unmanaged-stacks";
 import { ConfirmAction } from "@/components/confirm-action";
 import { ErrorText } from "@/components/form-messages";
-import { ChevronRightIcon, DownloadIcon, Loader2Icon, PlayIcon, RotateCwIcon, SquareIcon } from "@/components/icons";
+import { ChevronRightIcon, DownloadIcon, Loader2Icon, MoreHorizontalIcon, PlayIcon, RotateCwIcon, SquareIcon } from "@/components/icons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { Container, Environment } from "@/features/containers/model";
 import { ContainerBars, ExpandButton, StackContainerRows } from "@/components/stacks/stack-list-parts";
@@ -38,7 +39,7 @@ const icons = { up: PlayIcon, pull: DownloadIcon, restart: RotateCwIcon, down: S
 
 /**
  * Compose projects the host's administrator runs by hand (ADR-0016), under the managed stacks. A row opens the
- * stack's page; its buttons are quick compose operations on the whole project. Shown only to users with a role on
+ * stack's page; its ⋯ menu has quick compose operations on the whole project. Shown only to users with a role on
  * the whole environment, and only when its agent finds such projects.
  */
 export function UnmanagedStacksSection({
@@ -122,7 +123,7 @@ export function UnmanagedStacksSection({
                   <TableRow>
                     <TableHead>{t("unmanagedStacks.columns.name")}</TableHead>
                     <TableHead>{t("unmanagedStacks.columns.containers")}</TableHead>
-                    <TableHead className="hidden md:table-cell">{t("unmanagedStacks.columns.directory")}</TableHead>
+                    <TableHead className="hidden @2xl:table-cell">{t("unmanagedStacks.columns.directory")}</TableHead>
                     <TableHead className="text-right">
                       <span className="sr-only">{t("unmanagedStacks.columns.actions")}</span>
                     </TableHead>
@@ -140,7 +141,7 @@ export function UnmanagedStacksSection({
                               <ExpandButton open={expanded} name={stack.name} onToggle={() => toggle(stack.name)} />
                               <Link
                                 {...unmanagedStackLink(environment.slug, stack.name)}
-                                className={cn("font-semibold whitespace-nowrap", rowLinkClass)}
+                                className={cn("font-semibold", rowLinkClass)}
                               >
                                 {stack.name}
                               </Link>
@@ -160,14 +161,14 @@ export function UnmanagedStacksSection({
                               <ContainerBars containers={own} />
                             )}
                           </TableCell>
-                          <TableCell className="hidden whitespace-normal md:table-cell">
+                          <TableCell className="hidden whitespace-normal @2xl:table-cell">
                             <div className="font-mono text-xs break-all">{stack.directory}</div>
                             <div className="text-muted-foreground font-mono text-xs">{shortConfigFiles(stack).join(", ")}</div>
                           </TableCell>
                           <TableCell className={cn("text-right", rowActionsClass)}>
                             <StackActions
                               stack={stack}
-                              busyAction={action.isPending && action.variables?.stack === stack.name ? action.variables.action : undefined}
+                              busy={action.isPending && action.variables?.stack === stack.name}
                               locked={action.isPending}
                               onAction={run}
                             />
@@ -177,7 +178,7 @@ export function UnmanagedStacksSection({
                           <StackContainerRows
                             env={environment.slug}
                             containers={own}
-                            columns={[{ show: "state" }, { show: "imageAndStatus", className: "hidden md:table-cell" }]}
+                            columns={[{ show: "state" }, { show: "imageAndStatus", className: "hidden @2xl:table-cell" }]}
                             from={originParam({ kind: "unmanaged", stackName: stack.name })}
                           />
                         )}
@@ -196,58 +197,61 @@ export function UnmanagedStacksSection({
 
 function StackActions({
   stack,
-  busyAction,
+  busy,
   locked,
   onAction,
 }: {
   stack: UnmanagedStack;
-  busyAction: UnmanagedStackAction | undefined;
+  busy: boolean;
   locked: boolean;
   onAction: (stack: UnmanagedStack, action: UnmanagedStackAction) => void;
 }) {
   const { t } = useTranslation();
+  const [confirm, setConfirm] = useState<"restart" | "down">();
   const allowed = unmanagedStackActions.filter((kind) => isUnmanagedActionAllowed(kind, stack));
   if (allowed.length === 0) {
-    return <span className="text-muted-foreground text-sm">{t("containers.viewOnly")}</span>;
+    return null;
   }
 
+  // The same ⋯ menu as a managed stack's row; restart and down ask first.
   return (
-    <div className="flex items-center justify-end gap-1">
-      {allowed.map((kind) => {
-        const Icon = icons[kind];
-        const label = t(`unmanagedStacks.actions.${kind}`);
-        const content = busyAction === kind ? <Loader2Icon className="animate-spin" /> : <Icon />;
-        const disabled = locked || !isUnmanagedActionEnabled(kind, stack);
-
-        return needsUnmanagedConfirmation(kind) ? (
-          <ConfirmAction
-            key={kind}
-            variant="ghost"
-            size="icon"
-            title={t(`unmanagedStacks.confirm.${kind as "restart" | "down"}Title`, { name: stack.name })}
-            description={t(`unmanagedStacks.confirm.${kind as "restart" | "down"}Description`)}
-            confirmLabel={label}
-            disabled={disabled}
-            label={`${label}: ${stack.name}`}
-            onConfirm={() => onAction(stack, kind)}
-          >
-            {content}
-          </ConfirmAction>
-        ) : (
-          <Button
-            key={kind}
-            variant="ghost"
-            size="icon"
-            title={label}
-            aria-label={`${label}: ${stack.name}`}
-            disabled={disabled}
-            onClick={() => onAction(stack, kind)}
-          >
-            {content}
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button variant="outline" size="icon-sm" aria-label={`${t("unmanagedStacks.columns.actions")}: ${stack.name}`} disabled={locked}>
+            {busy ? <Loader2Icon className="animate-spin" /> : <MoreHorizontalIcon />}
           </Button>
-        );
-      })}
-    </div>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          {allowed.map((kind) => {
+            const Icon = icons[kind];
+            return (
+              <DropdownMenuItem
+                key={kind}
+                variant={kind === "down" ? "destructive" : "default"}
+                disabled={!isUnmanagedActionEnabled(kind, stack)}
+                onSelect={() => (needsUnmanagedConfirmation(kind) ? setConfirm(kind as "restart" | "down") : onAction(stack, kind))}
+              >
+                <Icon />
+                {t(`unmanagedStacks.actions.${kind}`)}
+              </DropdownMenuItem>
+            );
+          })}
+        </DropdownMenuContent>
+      </DropdownMenu>
+      {(["restart", "down"] as const).map((kind) => (
+        <ConfirmAction
+          key={kind}
+          open={confirm === kind}
+          onOpenChange={(open) => !open && setConfirm(undefined)}
+          title={t(`unmanagedStacks.confirm.${kind}Title`, { name: stack.name })}
+          description={t(`unmanagedStacks.confirm.${kind}Description`)}
+          confirmLabel={t(`unmanagedStacks.actions.${kind}`)}
+          label={`${t(`unmanagedStacks.actions.${kind}`)}: ${stack.name}`}
+          onConfirm={() => onAction(stack, kind)}
+        />
+      ))}
+    </>
   );
 }
 

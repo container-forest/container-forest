@@ -89,8 +89,8 @@ function BackupScreen() {
               <TableRow>
                 <TableHead>{t("backup.runs.finished")}</TableHead>
                 <TableHead>{t("backup.runs.outcome")}</TableHead>
-                <TableHead className="hidden md:table-cell">{t("backup.runs.trigger")}</TableHead>
-                <TableHead className="hidden md:table-cell">{t("backup.runs.size")}</TableHead>
+                <TableHead className="hidden @2xl:table-cell">{t("backup.runs.trigger")}</TableHead>
+                <TableHead className="hidden @2xl:table-cell">{t("backup.runs.size")}</TableHead>
                 <TableHead>{t("backup.runs.result")}</TableHead>
               </TableRow>
             </TableHeader>
@@ -103,10 +103,10 @@ function BackupScreen() {
                       {t(entry.outcome === "Succeeded" ? "backup.runs.succeeded" : "backup.runs.failed")}
                     </Badge>
                   </TableCell>
-                  <TableCell className="hidden md:table-cell">
+                  <TableCell className="hidden @2xl:table-cell">
                     {t(entry.trigger === "Manual" ? "backup.runs.manual" : "backup.runs.scheduled")}
                   </TableCell>
-                  <TableCell className="hidden md:table-cell">{formatSize(entry.sizeBytes)}</TableCell>
+                  <TableCell className="hidden @2xl:table-cell">{formatSize(entry.sizeBytes)}</TableCell>
                   <TableCell className="break-all whitespace-normal">
                     {entry.error ?? <span className="font-mono text-sm">{entry.objectKey}</span>}
                   </TableCell>

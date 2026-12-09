@@ -117,15 +117,15 @@ function EnvironmentKeys({ environment }: { environment: Environment }) {
         {keys.data.length === 0 ? (
           <p className="text-muted-foreground">{t("keys.empty")}</p>
         ) : (
-          <div className="bg-card overflow-x-auto rounded-[14px] border px-2 py-1">
+          <div className="bg-card rounded-[14px] border px-2 py-1">
             <Table>
               <TableHeader>
                 <TableRow>
                   <TableHead>{t("keys.columns.scope")}</TableHead>
-                  <TableHead className="hidden md:table-cell">{t("keys.columns.recipient")}</TableHead>
+                  <TableHead className="hidden @2xl:table-cell">{t("keys.columns.recipient")}</TableHead>
                   <TableHead>{t("keys.columns.status")}</TableHead>
-                  <TableHead className="hidden sm:table-cell">{t("keys.columns.usedBy")}</TableHead>
-                  <TableHead className="hidden lg:table-cell">{t("keys.columns.createdAt")}</TableHead>
+                  <TableHead className="hidden @lg:table-cell">{t("keys.columns.usedBy")}</TableHead>
+                  <TableHead className="hidden @4xl:table-cell">{t("keys.columns.createdAt")}</TableHead>
                   <TableHead className="sr-only">{t("keys.columns.actions")}</TableHead>
                 </TableRow>
               </TableHeader>
@@ -145,7 +145,7 @@ function EnvironmentKeys({ environment }: { environment: Environment }) {
                           t("keys.wholeEnvironment")
                         )}
                       </TableCell>
-                      <TableCell className="hidden md:table-cell">
+                      <TableCell className="hidden @2xl:table-cell">
                         <code className="font-mono text-xs" title={key.recipient}>
                           {shortRecipient(key.recipient)}
                         </code>
@@ -153,7 +153,7 @@ function EnvironmentKeys({ environment }: { environment: Environment }) {
                       <TableCell>
                         {currentOne ? <StatePill tone="ok">{t("keys.current")}</StatePill> : <StatePill tone="idle">{t("keys.previous")}</StatePill>}
                       </TableCell>
-                      <TableCell className="hidden text-sm sm:table-cell">
+                      <TableCell className="hidden text-sm @lg:table-cell">
                         <UsedBy
                           usage={keyUsage(key.recipient, lists)}
                           loading={listsLoading}
@@ -161,7 +161,7 @@ function EnvironmentKeys({ environment }: { environment: Environment }) {
                           previous={!currentOne}
                         />
                       </TableCell>
-                      <TableCell className="text-muted-foreground hidden text-sm whitespace-nowrap lg:table-cell">
+                      <TableCell className="text-muted-foreground hidden text-sm whitespace-nowrap @4xl:table-cell">
                         {formatDate(key.createdAt, i18n.resolvedLanguage)}
                       </TableCell>
                       <TableCell>

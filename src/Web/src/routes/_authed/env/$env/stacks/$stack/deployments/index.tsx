@@ -122,10 +122,10 @@ function DeploymentHistoryScreen() {
                   <span className="sr-only">{t("deployments.columns.status")}</span>
                 </TableHead>
                 <TableHead>{t("deployments.columns.commit")}</TableHead>
-                <TableHead className="hidden md:table-cell">{t("deployments.columns.kind")}</TableHead>
-                <TableHead className="hidden lg:table-cell">{t("deployments.columns.who")}</TableHead>
-                <TableHead className="hidden lg:table-cell">{t("deployments.columns.duration")}</TableHead>
-                <TableHead className="hidden md:table-cell">{t("deployments.columns.endorsement")}</TableHead>
+                <TableHead className="hidden @2xl:table-cell">{t("deployments.columns.kind")}</TableHead>
+                <TableHead className="hidden @4xl:table-cell">{t("deployments.columns.who")}</TableHead>
+                <TableHead className="hidden @4xl:table-cell">{t("deployments.columns.duration")}</TableHead>
+                <TableHead className="hidden @2xl:table-cell">{t("deployments.columns.endorsement")}</TableHead>
                 <TableHead className="text-right">{t("deployments.columns.when")}</TableHead>
               </TableRow>
             </TableHeader>
@@ -157,11 +157,11 @@ function DeploymentHistoryScreen() {
                         </div>
                       )}
                     </TableCell>
-                    <TableCell className="hidden md:table-cell">
+                    <TableCell className="hidden @2xl:table-cell">
                       {t(`stack.header.by.${deployment.trigger}`)}
                       {deployment.pullPolicy === "Always" && <div className="text-muted-foreground text-xs">{t("deployments.withPull")}</div>}
                     </TableCell>
-                    <TableCell className="hidden lg:table-cell">
+                    <TableCell className="hidden @4xl:table-cell">
                       {starter === null ? (
                         <span className="text-muted-foreground">—</span>
                       ) : starter.kind === "aggregator" ? (
@@ -170,7 +170,7 @@ function DeploymentHistoryScreen() {
                         <span title={starter.kind === "signer" ? t("deployments.who.signer") : undefined}>{starter.name}</span>
                       )}
                     </TableCell>
-                    <TableCell className="hidden lg:table-cell">
+                    <TableCell className="hidden @4xl:table-cell">
                       {seconds === null ? (
                         <span className="text-muted-foreground">—</span>
                       ) : (
@@ -185,7 +185,7 @@ function DeploymentHistoryScreen() {
                         </span>
                       )}
                     </TableCell>
-                    <TableCell className="hidden md:table-cell">
+                    <TableCell className="hidden @2xl:table-cell">
                       {deployment.endorsement === "NotChecked" ? (
                         <span className="text-muted-foreground">—</span>
                       ) : (

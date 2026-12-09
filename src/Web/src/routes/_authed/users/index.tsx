@@ -95,11 +95,11 @@ function UsersScreen() {
             <TableRow>
               <TableHead>{t("users.columns.userName")}</TableHead>
               <TableHead>{t("users.columns.kind")}</TableHead>
-              <TableHead className="hidden sm:table-cell">{t("users.columns.twoFactor")}</TableHead>
-              <TableHead className="hidden lg:table-cell">{t("users.columns.roles")}</TableHead>
+              <TableHead className="hidden @lg:table-cell">{t("users.columns.twoFactor")}</TableHead>
+              <TableHead className="hidden @4xl:table-cell">{t("users.columns.roles")}</TableHead>
               <TableHead>{t("users.columns.status")}</TableHead>
-              <TableHead className="hidden md:table-cell">{t("users.columns.lastSignIn")}</TableHead>
-              <TableHead className="hidden text-right sm:table-cell">{t("users.columns.createdAt")}</TableHead>
+              <TableHead className="hidden @2xl:table-cell">{t("users.columns.lastSignIn")}</TableHead>
+              <TableHead className="hidden text-right @lg:table-cell">{t("users.columns.createdAt")}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -123,16 +123,16 @@ function UsersScreen() {
                   <TableCell>
                     <UserKindBadge user={user} />
                   </TableCell>
-                  <TableCell className="hidden sm:table-cell">
+                  <TableCell className="hidden @lg:table-cell">
                     <UserTwoFactorBadge user={user} />
                   </TableCell>
-                  <TableCell className="hidden max-w-72 whitespace-normal lg:table-cell">
+                  <TableCell className="hidden max-w-72 whitespace-normal @4xl:table-cell">
                     <UserRoles user={user} />
                   </TableCell>
                   <TableCell>
                     <UserStatusBadge user={user} now={now} />
                   </TableCell>
-                  <TableCell className="text-muted-foreground hidden text-[13px] md:table-cell">
+                  <TableCell className="text-muted-foreground hidden text-[13px] @2xl:table-cell">
                     {user.lastSignInAt ? (
                       <time dateTime={user.lastSignInAt} title={formatDateTime(user.lastSignInAt, i18n.resolvedLanguage)}>
                         {[formatAgo(user.lastSignInAt, now, i18n.resolvedLanguage), user.lastSignInMethod && t(`users.list.method.${user.lastSignInMethod}`)]
@@ -143,7 +143,7 @@ function UsersScreen() {
                       t("users.list.neverSignedIn")
                     )}
                   </TableCell>
-                  <TableCell className="text-muted-foreground hidden text-right text-xs sm:table-cell">
+                  <TableCell className="text-muted-foreground hidden text-right text-xs @lg:table-cell">
                     {formatDate(user.createdAt, i18n.resolvedLanguage)}
                   </TableCell>
                 </TableRow>

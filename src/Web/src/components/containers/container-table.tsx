@@ -163,12 +163,12 @@ export function ContainerTable({
         <TableHeader>
           <TableRow>
             <TableHead>{t(variant === "compact" ? "containers.columns.name" : "containers.columns.container")}</TableHead>
-            {showStack && !groupTitle && <TableHead className="hidden md:table-cell">{t("containers.columns.stack")}</TableHead>}
-            <TableHead className="hidden md:table-cell">{t("containers.columns.image")}</TableHead>
+            {showStack && !groupTitle && <TableHead className="hidden @2xl:table-cell">{t("containers.columns.stack")}</TableHead>}
+            <TableHead className="hidden @2xl:table-cell">{t("containers.columns.image")}</TableHead>
             <TableHead>{t("containers.columns.state")}</TableHead>
-            {variant === "list" && <TableHead className="hidden lg:table-cell">{t("containers.columns.up")}</TableHead>}
-            {usage && <TableHead className="hidden md:table-cell">{t("containers.columns.cpu")}</TableHead>}
-            {usage && <TableHead className="hidden md:table-cell">{t("containers.columns.memory")}</TableHead>}
+            {variant === "list" && <TableHead className="hidden @4xl:table-cell">{t("containers.columns.up")}</TableHead>}
+            {usage && <TableHead className="hidden @2xl:table-cell">{t("containers.columns.cpu")}</TableHead>}
+            {usage && <TableHead className="hidden @2xl:table-cell">{t("containers.columns.memory")}</TableHead>}
             <TableHead className="text-right">
               <span className="sr-only">{t("containers.columns.actions")}</span>
             </TableHead>
@@ -256,13 +256,13 @@ function ContainerRow({
 
   return (
     <TableRow className={rowClass}>
-      {/* Compose names can be long (project-service-index); they wrap at the hyphens instead of widening the table. */}
+      {/* Compose names can be long (project-service-index); they wrap instead of widening the table. */}
       <TableCell className="max-w-72 whitespace-normal">
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 font-semibold">
+        <div className="flex items-center gap-x-2 font-semibold">
           {!compact && <HealthDot health={containerHealth(container)} />}
           {/* Everyone who sees a container may read its log (Viewer and up). The name, not the id, keeps the link
               working after compose recreates the container. The link covers the whole row. */}
-          <Link {...containerLogsLink(env, container.name)} search={{ from }} className={rowLinkClass} title={container.id.slice(0, 12)}>
+          <Link {...containerLogsLink(env, container.name)} search={{ from }} className={cn("min-w-0 wrap-anywhere", rowLinkClass)} title={container.id.slice(0, 12)}>
             {container.name}
           </Link>
           {container.isSystem && (
@@ -272,17 +272,17 @@ function ContainerRow({
           )}
         </div>
         {/* Narrow screens have no image or stack column. */}
-        <div className="text-muted-foreground truncate font-mono text-xs md:hidden">
+        <div className="text-muted-foreground font-mono text-xs wrap-anywhere @2xl:hidden">
           {container.image}
           {showStack && container.stackName && <span> · {container.stackName}</span>}
         </div>
       </TableCell>
       {showStack && (
-        <TableCell className="hidden md:table-cell">
+        <TableCell className="hidden @2xl:table-cell">
           {container.stackName ?? <span className="text-muted-foreground">{t("containers.filters.noStack")}</span>}
         </TableCell>
       )}
-      <TableCell className="text-muted-foreground hidden max-w-52 truncate font-mono text-xs md:table-cell" title={container.image}>
+      <TableCell className="text-muted-foreground hidden max-w-52 font-mono text-xs wrap-anywhere @2xl:table-cell">
         {container.image}
       </TableCell>
       <TableCell>
@@ -290,7 +290,7 @@ function ContainerRow({
           {stateText}
         </StatePill>
       </TableCell>
-      {!compact && <TableCell className="text-muted-foreground hidden text-[13px] lg:table-cell">{uptimeOf(container) ?? "—"}</TableCell>}
+      {!compact && <TableCell className="text-muted-foreground hidden text-[13px] @4xl:table-cell">{uptimeOf(container) ?? "—"}</TableCell>}
       {usage && <UsageCells current={usage.byName.get(container.name)} usage={usage} compact={compact} />}
       <TableCell className={cn("text-right", rowActionsClass)}>
         <div className="flex items-center justify-end gap-1">
@@ -353,8 +353,8 @@ function UsageCells({ current, usage, compact }: { current: CurrentContainer | u
   if (current === undefined) {
     return (
       <>
-        <TableCell className="text-muted-foreground hidden md:table-cell">–</TableCell>
-        <TableCell className="text-muted-foreground hidden md:table-cell">–</TableCell>
+        <TableCell className="text-muted-foreground hidden @2xl:table-cell">–</TableCell>
+        <TableCell className="text-muted-foreground hidden @2xl:table-cell">–</TableCell>
       </>
     );
   }
@@ -364,18 +364,18 @@ function UsageCells({ current, usage, compact }: { current: CurrentContainer | u
   if (compact) {
     return (
       <>
-        <TableCell className="hidden text-right tabular-nums md:table-cell">{current.hasRates ? formatPercent(cpu) : "–"}</TableCell>
-        <TableCell className="hidden text-right tabular-nums md:table-cell">{formatBytes(memory)}</TableCell>
+        <TableCell className="hidden text-right tabular-nums @2xl:table-cell">{current.hasRates ? formatPercent(cpu) : "–"}</TableCell>
+        <TableCell className="hidden text-right tabular-nums @2xl:table-cell">{formatBytes(memory)}</TableCell>
       </>
     );
   }
 
   return (
     <>
-      <TableCell className="hidden md:table-cell">
+      <TableCell className="hidden @2xl:table-cell">
         <Meter inline text={current.hasRates ? formatPercent(cpu) : "–"} ratio={current.hasRates && usage.cpuCount > 0 ? cpu / usage.cpuCount : 0} />
       </TableCell>
-      <TableCell className="hidden md:table-cell">
+      <TableCell className="hidden @2xl:table-cell">
         <Meter inline text={formatBytes(memory)} ratio={usage.memoryBytes > 0 ? memory / usage.memoryBytes : 0} />
       </TableCell>
     </>

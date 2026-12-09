@@ -164,8 +164,8 @@ function HistoryScreen() {
           <TableHeader>
             <TableRow>
               <TableHead>{t("notifications.history.columns.occurred")}</TableHead>
-              <TableHead>{t("notifications.history.columns.channel")}</TableHead>
-              <TableHead>{t("notifications.history.columns.event")}</TableHead>
+              <TableHead className="hidden @2xl:table-cell">{t("notifications.history.columns.channel")}</TableHead>
+              <TableHead className="hidden @lg:table-cell">{t("notifications.history.columns.event")}</TableHead>
               <TableHead>{t("notifications.history.columns.summary")}</TableHead>
               <TableHead>{t("notifications.history.columns.status")}</TableHead>
             </TableRow>
@@ -173,24 +173,31 @@ function HistoryScreen() {
           <TableBody>
             {shown.map((n) => (
               <TableRow key={n.id}>
-                <TableCell className="text-sm whitespace-nowrap">{formatDateTime(n.occurredAt, i18n.resolvedLanguage)}</TableCell>
-                <TableCell className="text-sm">
+                <TableCell className="text-sm">{formatDateTime(n.occurredAt, i18n.resolvedLanguage)}</TableCell>
+                <TableCell className="hidden text-sm @2xl:table-cell">
                   {n.channelName ?? <span className="text-muted-foreground italic">{t("notifications.history.deletedChannel")}</span>}
                 </TableCell>
-                <TableCell>
+                <TableCell className="hidden @lg:table-cell">
                   <div className="flex flex-col items-start gap-1">
                     <span className="text-sm">{isKnownKind(n.kind) ? t(`notifications.events.${n.kind}`) : n.kind}</span>
                     <Badge variant={severityVariant(n.severity)}>{t(`notifications.severity.${n.severity}`)}</Badge>
                   </div>
                 </TableCell>
-                <TableCell className="max-w-md min-w-64 text-sm break-words whitespace-normal">{n.summary}</TableCell>
+                <TableCell className="max-w-md text-sm wrap-anywhere">
+                  {n.summary}
+                  {/* The hidden columns, under the summary on narrow screens. */}
+                  <div className="text-muted-foreground mt-1 text-xs @2xl:hidden">
+                    <span className="@lg:hidden">{isKnownKind(n.kind) ? t(`notifications.events.${n.kind}`) : n.kind} · </span>
+                    {n.channelName ?? t("notifications.history.deletedChannel")}
+                  </div>
+                </TableCell>
                 <TableCell className="text-sm">
                   <Badge variant={statusVariant(n.status)}>
                     {n.status === "Pending" && <Loader2Icon data-icon="inline-start" className="animate-spin" />}
                     {t(`notifications.status.${n.status}`)}
                   </Badge>
                   {n.finishedAt && (
-                    <div className="text-muted-foreground mt-1 text-xs whitespace-nowrap">
+                    <div className="text-muted-foreground mt-1 text-xs">
                       {formatDateTime(n.finishedAt, i18n.resolvedLanguage)}
                     </div>
                   )}

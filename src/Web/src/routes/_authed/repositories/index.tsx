@@ -97,9 +97,9 @@ function RepositoriesScreen() {
             <TableHeader>
               <TableRow>
                 <TableHead>{t("repositories.columns.repository")}</TableHead>
-                <TableHead className="hidden sm:table-cell">{t("repositories.columns.connection")}</TableHead>
-                <TableHead className="hidden md:table-cell">{t("repositories.columns.webhook")}</TableHead>
-                <TableHead className="hidden lg:table-cell">{t("repositories.columns.usedBy")}</TableHead>
+                <TableHead className="hidden @lg:table-cell">{t("repositories.columns.connection")}</TableHead>
+                <TableHead className="hidden @2xl:table-cell">{t("repositories.columns.webhook")}</TableHead>
+                <TableHead className="hidden @4xl:table-cell">{t("repositories.columns.usedBy")}</TableHead>
                 <TableHead className="sr-only">{t("repositories.columns.actions")}</TableHead>
               </TableRow>
             </TableHeader>
@@ -110,7 +110,7 @@ function RepositoriesScreen() {
                     <div className="font-semibold">{repository.name}</div>
                     <div className="text-muted-foreground font-mono text-xs break-all">{repository.url}</div>
                   </TableCell>
-                  <TableCell className="hidden text-sm sm:table-cell">
+                  <TableCell className="hidden text-sm @lg:table-cell">
                     {repository.connectionName ? (
                       <span className="inline-flex items-center gap-1.5" title={t("repositories.access.connectionHint")}>
                         <LockIcon className="text-muted-foreground size-3.5" aria-hidden />
@@ -123,7 +123,7 @@ function RepositoriesScreen() {
                       </span>
                     )}
                   </TableCell>
-                  <TableCell className="hidden md:table-cell">
+                  <TableCell className="hidden @2xl:table-cell">
                     {repository.hasWebhook ? (
                       <StatePill tone="ok">
                         <WebhookIcon className="size-3.5" aria-hidden />
@@ -138,7 +138,7 @@ function RepositoriesScreen() {
                       <StatePill tone="warn">{t("repositories.access.noWebhook")}</StatePill>
                     )}
                   </TableCell>
-                  <TableCell className="text-muted-foreground hidden text-xs lg:table-cell">
+                  <TableCell className="text-muted-foreground hidden text-xs @4xl:table-cell">
                     {repository.stackCount === null
                       ? "—"
                       : Number(repository.stackCount) === 0

@@ -33,18 +33,18 @@ export function SettingsLayout({
 }) {
   const groups = [...new Set(sections.map((s) => s.group))];
   return (
-    <div className="mx-auto grid w-full max-w-5xl gap-6">
+    <div className="@container mx-auto grid w-full max-w-5xl gap-6">
       <div className="grid gap-1">
         <h1 className="font-heading text-[26px] font-bold tracking-tight">{title}</h1>
         {meta && <div className="text-muted-foreground flex flex-wrap gap-x-3.5 text-[13px]">{meta}</div>}
       </div>
-      <div className="grid gap-6 md:grid-cols-[12.5rem_1fr]">
-        <nav aria-label={label} className="-mx-1 overflow-x-auto md:mx-0 md:overflow-visible">
-          <ul className="flex min-w-max gap-1 px-1 md:sticky md:top-6 md:min-w-0 md:flex-col md:gap-0.5 md:px-0">
+      <div className="grid gap-6 @3xl:grid-cols-[12.5rem_minmax(0,1fr)]">
+        <nav aria-label={label} className="-mx-1 @3xl:mx-0">
+          <ul className="flex flex-wrap gap-1 px-1 @3xl:sticky @3xl:top-6 @3xl:flex-nowrap @3xl:flex-col @3xl:gap-0.5 @3xl:px-0">
             {groups.map((group) => (
               <Fragment key={group ?? ""}>
                 {group && (
-                  <li className="text-muted-foreground hidden px-3 pt-4 pb-1 text-xs font-bold md:block" aria-hidden>
+                  <li className="text-muted-foreground hidden px-3 pt-4 pb-1 text-xs font-bold @3xl:block" aria-hidden>
                     {group}
                   </li>
                 )}

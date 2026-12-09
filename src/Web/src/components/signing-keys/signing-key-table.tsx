@@ -29,8 +29,8 @@ export function SigningKeyTable({
       <TableHeader>
         <TableRow>
           <TableHead>{t("signingKeys.columns.name")}</TableHead>
-          <TableHead className="hidden md:table-cell">{t("signingKeys.columns.environments")}</TableHead>
-          <TableHead className="hidden lg:table-cell">{t("signingKeys.columns.lastUsed")}</TableHead>
+          <TableHead className="hidden @2xl:table-cell">{t("signingKeys.columns.environments")}</TableHead>
+          <TableHead className="hidden @4xl:table-cell">{t("signingKeys.columns.lastUsed")}</TableHead>
           <TableHead className="sr-only">{t("signingKeys.columns.actions")}</TableHead>
         </TableRow>
       </TableHeader>
@@ -51,10 +51,10 @@ export function SigningKeyTable({
                   </code>
                 </div>
               </TableCell>
-              <TableCell className="hidden text-sm whitespace-normal md:table-cell">
+              <TableCell className="hidden text-sm whitespace-normal @2xl:table-cell">
                 {scope === null ? t("signingKeys.allEnvironments") : scope.join(", ") || "—"}
               </TableCell>
-              <TableCell className="hidden text-sm whitespace-nowrap lg:table-cell">
+              <TableCell className="hidden text-sm whitespace-nowrap @4xl:table-cell">
                 {key.lastUsedAt ? formatDateTime(key.lastUsedAt, i18n.resolvedLanguage) : t("signingKeys.neverUsed")}
               </TableCell>
               <TableCell>

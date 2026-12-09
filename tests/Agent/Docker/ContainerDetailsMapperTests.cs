@@ -95,7 +95,7 @@ public class ContainerDetailsMapperTests
     public void Long_health_output_is_cut()
     {
         var inspect = Inspect();
-        inspect.State.Health.Log[0].Output = new string('я', 5000);
+        inspect.State!.Health!.Log![0].Output = new string('я', 5000);
 
         var output = ContainerDetailsMapper.ToDetails(inspect).Health.LastOutput;
 
@@ -107,7 +107,7 @@ public class ContainerDetailsMapperTests
     public void No_health_check_means_no_health()
     {
         var inspect = Inspect();
-        inspect.Config.Healthcheck = new HealthcheckConfig { Test = ["NONE"] };
+        inspect.Config!.Healthcheck = new HealthcheckConfig { Test = ["NONE"] };
 
         Assert.Null(ContainerDetailsMapper.ToDetails(inspect).Health);
     }

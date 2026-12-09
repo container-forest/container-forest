@@ -60,7 +60,7 @@ A pass and an administrator's request never change the run at the same time (`Sy
 
 ## Settings
 
-`SystemUpdates` in the aggregator's configuration (`CF_SYSTEMUPDATES__*`):
+`SystemUpdates` in the aggregator's configuration (environment variables such as `CF_SYSTEMUPDATES__HEALTHTIMEOUTSECONDS`):
 
 | Setting | Default | Meaning |
 |---|---|---|

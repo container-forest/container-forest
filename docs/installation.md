@@ -167,11 +167,29 @@ docker compose pull && docker compose up -d
 - Read the [changelog](../CHANGELOG.md) first: it says which components changed, and before 1.0 a minor release may contain breaking changes.
 - The aggregator migrates its database on start and keeps `aggregator.db.before-migration` in its volume until the next migration.
 - From the version with self-update on (ADR-0027), an administrator can update everything from the panel instead: *System settings → Update* pulls the new images on every host, backs up the aggregator's data next to its database, replaces the aggregator and the panel, then the agents and the bot, and puts a container back when the new one isn't healthy. It works for `:main`, `:latest` and `:X.Y` tags (a `:X.Y.Z` pin is left alone) and needs the hosts to reach the registry and the aggregator to reach `api.github.com`. The update to that first version is done by hand as above, since older agents can't take part.
-- The CLI: download the new binary from the [releases](https://github.com/container-forest/container-forest/releases).
+- The CLI: `forest cli update` (ADR-0029), or download the new binary from the [releases](https://github.com/container-forest/container-forest/releases). The command is there from 0.24.0; earlier versions update by hand once.
 
 ## The CLI
 
-Every release attaches `forest` binaries for Linux x64 and arm64, macOS arm64 and Windows x64 (with `SHA256SUMS`). Then `forest login https://forest.example.com`.
+Every release attaches `forest` binaries for Linux x64 and arm64, macOS arm64 and Windows x64, with `SHA256SUMS` and its signature `SHA256SUMS.sig`. Then `forest login https://forest.example.com`.
+
+**Updating.** `forest cli update` installs the latest release over the binary it runs from (ADR-0029):
+
+```sh
+forest cli update --check          # is there a newer release?
+forest cli update                  # install it; the old binary stays as forest.prev
+forest cli update --match-server   # the version of the aggregator you're signed in to
+forest cli update --to 0.24.0      # a given release, older ones too
+forest cli update --rollback       # put forest.prev back
+forest cli version                 # this CLI's version, and the aggregator's
+```
+
+It installs a binary only when `SHA256SUMS.sig` is a valid signature by the key built into the CLI and the binary matches `SHA256SUMS`. It needs to write to the binary's directory (`sudo forest cli update` for `/usr/local/bin`), reaches `api.github.com` and `github.com`, and uses `GITHUB_TOKEN` for GitHub's rate limit if it's set. A binary from Nix is updated through Nix. To check a download by hand:
+
+```sh
+curl -fsSLO https://raw.githubusercontent.com/container-forest/container-forest/main/src/Cli/Updates/cli-release-key.pem
+openssl dgst -sha256 -verify cli-release-key.pem -signature SHA256SUMS.sig SHA256SUMS && sha256sum -c --ignore-missing SHA256SUMS
+```
 
 **Nix.** The repository is a flake with the CLI as `packages.<system>.forest` (also `default`, and `overlays.default` adds `pkgs.forest`) for `x86_64-linux`, `aarch64-linux` and `aarch64-darwin`, built from source as the same NativeAOT binary:
 

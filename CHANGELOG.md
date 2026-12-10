@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.24.0](https://github.com/container-forest/container-forest/compare/v0.23.2...v0.24.0) (2026-12-10)
+
+
+### Features
+
+* **cli:** forest cli update and forest cli version ([#232](https://github.com/container-forest/container-forest/issues/232)) ([0b030c9](https://github.com/container-forest/container-forest/commit/0b030c92ae8208ad49f6d148ba5c3226842b9984))
+* **web:** searchable repository picker for stacks ([#230](https://github.com/container-forest/container-forest/issues/230)) ([4a5767a](https://github.com/container-forest/container-forest/commit/4a5767aeeb82620cad2eb2529164f216b30c546d))
+
 ## [0.23.2](https://github.com/container-forest/container-forest/compare/v0.23.1...v0.23.2) (2026-12-10)
 
 

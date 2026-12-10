@@ -1,10 +1,10 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
-import { repositoriesQuery } from "@/api/queries";
+import { repositoriesQuery, stacksQuery } from "@/api/queries";
 import { useCreateStackMutation } from "@/api/stacks";
 import { ErrorText, FieldError } from "@/components/form-messages";
 import { Loader2Icon, PlusIcon } from "@/components/icons";
@@ -20,8 +20,15 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { type CreateStackForm, createStackSchema, describeError } from "@/features/stacks/model";
+import { RepositoryPicker } from "@/components/stacks/repository-picker";
+import {
+  type CreateStackForm,
+  type Repository,
+  createStackSchema,
+  describeError,
+  stackNameFrom,
+  usualComposePath,
+} from "@/features/stacks/model";
 import { stackLink } from "@/features/navigation/paths";
 import { useEnvironmentSlug } from "@/components/navigation/use-environment-slug";
 
@@ -34,18 +41,43 @@ export function CreateStackDialog({ environmentId }: { environmentId: string }) 
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const repositories = useQuery({ ...repositoriesQuery, enabled: open });
+  // The environment's stacks (the list's own query) suggest the compose path.
+  const stacks = useQuery({ ...stacksQuery(environmentId), enabled: open });
   const create = useCreateStackMutation(environmentId);
   const {
     register,
     control,
     handleSubmit,
     reset,
+    getValues,
+    setValue,
     formState: { errors },
   } = useForm<CreateStackForm>({ resolver: zodResolver(createStackSchema), defaultValues: emptyForm });
+
+  // What choosing a repository last filled in: a field still holding it (or its default) follows the next choice.
+  const filled = useRef<Partial<CreateStackForm>>({});
+
+  const onRepositoryChosen = (repository: Repository) => {
+    const follows = (field: "name" | "composePath") => {
+      const value = getValues(field).trim();
+      return value === emptyForm[field] || value === filled.current[field];
+    };
+    const name = stackNameFrom(repository.name);
+    if (name !== undefined && follows("name")) {
+      setValue("name", name, { shouldValidate: errors.name !== undefined });
+      filled.current.name = name;
+    }
+    const composePath = usualComposePath(stacks.data ?? []);
+    if (composePath !== undefined && follows("composePath")) {
+      setValue("composePath", composePath, { shouldValidate: errors.composePath !== undefined });
+      filled.current.composePath = composePath;
+    }
+  };
 
   const onOpenChange = (next: boolean) => {
     setOpen(next);
     if (!next) {
+      filled.current = {};
       reset(emptyForm);
       create.reset();
     }
@@ -101,23 +133,18 @@ export function CreateStackDialog({ environmentId }: { environmentId: string }) 
               control={control}
               name="repositoryId"
               render={({ field }) => (
-                <Select value={field.value} onValueChange={(value) => value !== "" && field.onChange(value)}>
-                  <SelectTrigger
-                    id="stack-repository"
-                    aria-invalid={errors.repositoryId ? true : undefined}
-                    aria-describedby={errors.repositoryId ? "stack-repository-error" : undefined}
-                  >
-                    <SelectValue placeholder={repositories.isPending ? t("stacks.form.loadingRepositories") : t("stacks.form.chooseRepository")} />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {(repositories.data ?? []).map((repository) => (
-                      <SelectItem key={repository.id} value={repository.id}>
-                        {/* Names need not be unique (ADR-0006): the address tells them apart. */}
-                        {repository.name} — {repository.url}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <RepositoryPicker
+                  id="stack-repository"
+                  value={field.value}
+                  repositories={repositories.data}
+                  placeholder={repositories.isPending ? t("stacks.form.loadingRepositories") : t("stacks.form.chooseRepository")}
+                  invalid={errors.repositoryId !== undefined}
+                  describedBy={errors.repositoryId ? "stack-repository-error" : undefined}
+                  onChange={(repository) => {
+                    field.onChange(repository.id);
+                    onRepositoryChosen(repository);
+                  }}
+                />
               )}
             />
             <FieldError id="stack-repository-error" message={errors.repositoryId?.message} />

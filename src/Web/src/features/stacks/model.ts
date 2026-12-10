@@ -391,3 +391,81 @@ export function visibleStackTabs(
   const policy = stack.canDeploy || stack.canAdministerEnvironment || stack.policyAllowances.length > 0 || stack.policyUnrestricted;
   return stackTabs.filter((tab) => tab !== "policy" || policy);
 }
+
+/** Where a repository lives, short: host and owner ("gitea.example.com/deployments"), without the scheme and ".git". */
+export function repositorySource(url: string): string {
+  const parsed = parseGitUrl(url);
+  if (!parsed) {
+    return url;
+  }
+
+  const owner = parsed.pathname.split("/").filter((segment) => segment !== "").slice(0, -1);
+  return [parsed.host, ...owner].join("/");
+}
+
+export interface RepositoryOption {
+  repository: Repository;
+  /** The repository's address, short (repositorySource). */
+  source: string;
+  /** Where the query occurs in the name, to underline it. */
+  match: [number, number] | undefined;
+}
+
+export interface RepositoryGroup {
+  /** "unused": no stack deploys it yet; "used": some do; "all": stack counts unknown. */
+  kind: "unused" | "used" | "all";
+  options: RepositoryOption[];
+}
+
+/**
+ * The repository picker's list: repositories with no stacks first (a new stack usually comes from a new repository),
+ * by name; the query (any case) filters by name or address.
+ */
+export function repositoryGroups(repositories: readonly Repository[], query: string): RepositoryGroup[] {
+  const needle = query.trim().toLowerCase();
+  const options = repositories
+    .map((repository): RepositoryOption | undefined => {
+      const at = needle === "" ? -1 : repository.name.toLowerCase().indexOf(needle);
+      if (needle !== "" && at < 0 && !repository.url.toLowerCase().includes(needle)) {
+        return undefined;
+      }
+      return { repository, source: repositorySource(repository.url), match: at < 0 ? undefined : [at, at + needle.length] };
+    })
+    .filter((option) => option !== undefined)
+    .sort((a, b) => a.repository.name.localeCompare(b.repository.name) || a.source.localeCompare(b.source));
+
+  if (repositories.every((repository) => repositoryStackCount(repository) === undefined)) {
+    return [{ kind: "all", options }];
+  }
+
+  return [
+    { kind: "unused" as const, options: options.filter((option) => !repositoryStackCount(option.repository)) },
+    { kind: "used" as const, options: options.filter((option) => (repositoryStackCount(option.repository) ?? 0) > 0) },
+  ].filter((group) => group.options.length > 0);
+}
+
+/** How many stacks deploy the repository; undefined when the aggregator doesn't say. */
+export function repositoryStackCount(repository: Repository): number | undefined {
+  const count = Number(repository.stackCount ?? Number.NaN);
+  return Number.isFinite(count) ? count : undefined;
+}
+
+/** A stack name from a repository's name, or undefined when it can't be one ("My App" → "my-app"). */
+export function stackNameFrom(repositoryName: string): string | undefined {
+  const name = repositoryName.trim().toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^[-_]+|-+$/g, "");
+  return stackNamePattern.test(name) ? name : undefined;
+}
+
+/**
+ * The compose file a new stack in this environment probably uses: the path more of its stacks have than any other
+ * (deployment repositories with a directory per environment: "l1/compose.yaml"); undefined on a tie or with no stacks.
+ */
+export function usualComposePath(stacks: readonly Pick<Stack, "composePath">[]): string | undefined {
+  const counts = new Map<string, number>();
+  for (const { composePath } of stacks) {
+    counts.set(composePath, (counts.get(composePath) ?? 0) + 1);
+  }
+
+  const [first, second] = [...counts].sort((a, b) => b[1] - a[1]);
+  return first && (!second || first[1] > second[1]) ? first[0] : undefined;
+}

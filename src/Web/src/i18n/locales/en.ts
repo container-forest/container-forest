@@ -1600,6 +1600,13 @@ const en = {
       loadingRepositories: "Loading…",
       noRepositories: "There are no repositories yet: an administrator adds them.",
       repositoriesFailed: "Could not load the repositories.",
+      searchRepositories: "Search by name or address",
+      noRepositoryMatches: "No repository matches “{{query}}”.",
+      repositoryStacks: "stacks: {{count}}",
+      repositoryGroups: {
+        unused: "Not used by any stack",
+        used: "Used by stacks",
+      },
       repositoryRequired: "Choose a repository.",
       branch: "Branch",
       branchInvalid: "Enter a branch name without spaces.",

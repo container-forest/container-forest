@@ -1598,6 +1598,13 @@ const uk: Translation = {
       loadingRepositories: "Завантаження…",
       noRepositories: "Репозиторіїв ще немає: їх додає адміністратор.",
       repositoriesFailed: "Не вдалося завантажити репозиторії.",
+      searchRepositories: "Пошук за назвою або адресою",
+      noRepositoryMatches: "Немає репозиторію, що відповідає «{{query}}».",
+      repositoryStacks: "стеків: {{count}}",
+      repositoryGroups: {
+        unused: "Не використовується жодним стеком",
+        used: "Використовується стеками",
+      },
       repositoryRequired: "Оберіть репозиторій.",
       branch: "Гілка",
       branchInvalid: "Введіть назву гілки без пробілів.",

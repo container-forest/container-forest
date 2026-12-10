@@ -14,6 +14,9 @@ public sealed class CliUpdaterTests : IDisposable
 {
     private const string Repository = "container-forest/container-forest";
 
+    // The running CLI's own version: the release PR bumps it, so tests never name it.
+    private static readonly string Current = CliVersion.Current;
+
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private readonly string directory = Directory.CreateTempSubdirectory("forest-update-").FullName;
@@ -23,7 +26,7 @@ public sealed class CliUpdaterTests : IDisposable
 
     public CliUpdaterTests()
     {
-        File.WriteAllText(ExecutablePath, "0.23.2");
+        File.WriteAllText(ExecutablePath, Current);
         github.Publish("v9.0.0", BinaryFor("9.0.0"), key, assetName);
     }
 
@@ -56,7 +59,7 @@ public sealed class CliUpdaterTests : IDisposable
         await updater.InstallAsync(await updater.GetLatestAsync(Ct), Ct);
 
         Assert.Equal(BinaryFor("9.0.0"), File.ReadAllBytes(ExecutablePath));
-        Assert.Equal("0.23.2", File.ReadAllText(PreviousPath));
+        Assert.Equal(Current, File.ReadAllText(PreviousPath));
         Assert.Equal(["forest", "forest.prev"], Files());
     }
 
@@ -153,7 +156,7 @@ public sealed class CliUpdaterTests : IDisposable
 
         updater.Installation.RollBack();
 
-        Assert.Equal("0.23.2", File.ReadAllText(ExecutablePath));
+        Assert.Equal(Current, File.ReadAllText(ExecutablePath));
         Assert.False(File.Exists(PreviousPath));
     }
 
@@ -189,7 +192,7 @@ public sealed class CliUpdaterTests : IDisposable
         var (code, output, _) = await RunAsync("cli", "update", "--check", "-o", "json");
 
         Assert.Equal(0, code);
-        Assert.Equal("""{"current":"0.23.2","target":"9.0.0","updateAvailable":true,"server":null}""", output.Trim());
+        Assert.Equal($$"""{"current":"{{Current}}","target":"9.0.0","updateAvailable":true,"server":null}""", output.Trim());
         AssertUnchanged();
     }
 
@@ -199,7 +202,7 @@ public sealed class CliUpdaterTests : IDisposable
         var (code, output, _) = await RunAsync("cli", "update");
 
         Assert.Equal(0, code);
-        Assert.Contains("0.23.2 → 9.0.0", output);
+        Assert.Contains($"{Current} → 9.0.0", output);
         Assert.Contains("--rollback", output);
         Assert.Equal(BinaryFor("9.0.0"), File.ReadAllBytes(ExecutablePath));
     }
@@ -207,7 +210,7 @@ public sealed class CliUpdaterTests : IDisposable
     [Fact]
     public async Task Update_does_nothing_when_the_latest_release_is_installed()
     {
-        github.Publish("v0.23.2", BinaryFor("0.23.2"), key, assetName);
+        github.Publish($"v{Current}", BinaryFor(Current), key, assetName);
 
         var (code, output, _) = await RunAsync("cli", "update");
 
@@ -219,12 +222,12 @@ public sealed class CliUpdaterTests : IDisposable
     [Fact]
     public async Task Update_to_an_older_release_downgrades()
     {
-        github.Publish("v0.20.0", BinaryFor("0.20.0"), key, assetName);
+        github.Publish("v0.0.1", BinaryFor("0.0.1"), key, assetName);
 
-        var (code, _, _) = await RunAsync("cli", "update", "--to", "0.20.0");
+        var (code, _, _) = await RunAsync("cli", "update", "--to", "0.0.1");
 
         Assert.Equal(0, code);
-        Assert.Equal(BinaryFor("0.20.0"), File.ReadAllBytes(ExecutablePath));
+        Assert.Equal(BinaryFor("0.0.1"), File.ReadAllBytes(ExecutablePath));
     }
 
     [Fact]
@@ -235,8 +238,8 @@ public sealed class CliUpdaterTests : IDisposable
         var (code, output, _) = await RunAsync("cli", "update", "--rollback");
 
         Assert.Equal(0, code);
-        Assert.Contains("→ 0.23.2 (", output);
-        Assert.Equal("0.23.2", File.ReadAllText(ExecutablePath));
+        Assert.Contains($"→ {Current} (", output);
+        Assert.Equal(Current, File.ReadAllText(ExecutablePath));
     }
 
     [Theory]
@@ -291,7 +294,7 @@ public sealed class CliUpdaterTests : IDisposable
 
     private void AssertUnchanged()
     {
-        Assert.Equal("0.23.2", File.ReadAllText(ExecutablePath));
+        Assert.Equal(Current, File.ReadAllText(ExecutablePath));
         Assert.Equal(["forest"], Files());
     }
 

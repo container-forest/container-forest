@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.23.0](https://github.com/container-forest/container-forest/compare/v0.22.0...v0.23.0) (2026-12-10)
+
+
+### Features
+
+* Compose tab with the stack's files, changes and mounts ([#224](https://github.com/container-forest/container-forest/issues/224)) ([0fb04de](https://github.com/container-forest/container-forest/commit/0fb04de73c982e8c7ee9efe0d2c870416ee994ec))
+* edit stack files in the Compose tab (ADR-0028) ([#225](https://github.com/container-forest/container-forest/issues/225)) ([d818b06](https://github.com/container-forest/container-forest/commit/d818b0634a663fd3615e72df62056e9a263bcb91))
+
+
+### Bug Fixes
+
+* **agent:** don't report the link a former secret file left before deploy ([#221](https://github.com/container-forest/container-forest/issues/221)) ([33db0e7](https://github.com/container-forest/container-forest/commit/33db0e7f73a826ce1b559eabf00b60ff366389f6))
+
 ## [0.22.0](https://github.com/container-forest/container-forest/compare/v0.21.1...v0.22.0) (2026-12-09)
 
 

@@ -176,7 +176,7 @@ public class StackFilesTests
         });
         var unsupported = (await old)!;
         Assert.False(unsupported.Checked);
-        Assert.Contains("too old", unsupported.Unavailable, StringComparison.Ordinal);
+        Assert.Equal("AgentTooOld", unsupported.Unavailable);
     }
 
     private static StackFileHash Hash(string path, string content) =>
@@ -249,5 +249,5 @@ public class StackFilesTests
 
     private sealed record DriftFileView(string Path, string State);
 
-    private sealed record DriftView(string? Commit, bool Checked, string? Unavailable, int FilesChecked, DriftFileView[] Files);
+    private sealed record DriftView(string? Commit, bool Checked, string? Unavailable, string? Detail, int FilesChecked, DriftFileView[] Files);
 }

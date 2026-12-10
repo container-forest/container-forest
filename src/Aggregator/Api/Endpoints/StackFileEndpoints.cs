@@ -48,7 +48,7 @@ internal static class StackFileEndpoints
                 {
                     var drift = await service.DriftAsync(StackId.From(id), ct);
                     return new StackDriftResponse(
-                        drift.Commit?.Value, drift.Checked, drift.Unavailable, drift.FilesChecked,
+                        drift.Commit?.Value, drift.Checked, drift.Unavailable, drift.Detail, drift.FilesChecked,
                         drift.Files.Select(f => new StackDriftFileResponse(f.Path, f.State)).ToList());
                 })
             .WithName("GetStackFileDrift");

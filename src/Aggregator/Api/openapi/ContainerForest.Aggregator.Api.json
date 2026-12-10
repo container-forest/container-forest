@@ -19783,6 +19783,7 @@
           "commit",
           "checked",
           "unavailable",
+          "detail",
           "filesChecked",
           "files"
         ],
@@ -19798,6 +19799,16 @@
             "type": "boolean"
           },
           "unavailable": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/StackDriftUnavailable"
+              }
+            ]
+          },
+          "detail": {
             "type": [
               "null",
               "string"
@@ -19825,6 +19836,17 @@
           "Missing",
           "NotAFile",
           "NotInCommit"
+        ]
+      },
+      "StackDriftUnavailable": {
+        "enum": [
+          "NotDeployed",
+          "Offline",
+          "AgentTooOld",
+          "AgentFailed",
+          "NotOnHost",
+          "CommitUnreadable",
+          null
         ]
       },
       "StackFileChangeKind": {

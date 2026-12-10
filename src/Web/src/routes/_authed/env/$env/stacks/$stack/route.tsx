@@ -38,6 +38,7 @@ export const Route = createFileRoute("/_authed/env/$env/stacks/$stack")({
 const tabPaths = {
   overview: "/env/$env/stacks/$stack",
   deployments: "/env/$env/stacks/$stack/deployments",
+  compose: "/env/$env/stacks/$stack/compose",
   secrets: "/env/$env/stacks/$stack/secrets",
   automation: "/env/$env/stacks/$stack/automation",
   policy: "/env/$env/stacks/$stack/policy",

@@ -180,8 +180,21 @@ public enum StackDriftState
 public sealed record StackDriftFile(string Path, StackDriftState State);
 
 /// <param name="Commit">The deployed commit the host is compared with; null when nothing was deployed.</param>
-/// <param name="Unavailable">Why nothing was compared: the agent is offline or too old; null when it was.</param>
-public sealed record StackDrift(CommitSha? Commit, bool Checked, string? Unavailable, int FilesChecked, IReadOnlyList<StackDriftFile> Files);
+/// <summary>Why the files on the host were not compared.</summary>
+public enum StackDriftUnavailable
+{
+    NotDeployed,
+    Offline,
+    AgentTooOld,
+    AgentFailed,
+    NotOnHost,
+    CommitUnreadable,
+}
+
+/// <param name="Unavailable">Why nothing was compared; null when it was.</param>
+/// <param name="Detail">The error behind <see cref="StackDriftUnavailable.AgentFailed"/> or <see cref="StackDriftUnavailable.CommitUnreadable"/>.</param>
+public sealed record StackDrift(
+    CommitSha? Commit, bool Checked, StackDriftUnavailable? Unavailable, string? Detail, int FilesChecked, IReadOnlyList<StackDriftFile> Files);
 
 /// <summary>
 /// The stack's Compose tab: its files in git at the deployed commit (or another of its branch), the compose file's
@@ -308,12 +321,12 @@ public sealed class StackFilesService(
         var loaded = await LoadAsync(stackId, cancellationToken);
         if (loaded.Stack.DeployedCommit is not { } deployed)
         {
-            return new StackDrift(null, false, "The stack has not been deployed yet.", 0, []);
+            return new StackDrift(null, false, StackDriftUnavailable.NotDeployed, null, 0, []);
         }
 
         if (!agents.IsOnline(loaded.Stack.EnvironmentId))
         {
-            return new StackDrift(deployed, false, "The environment's agent is offline.", 0, []);
+            return new StackDrift(deployed, false, StackDriftUnavailable.Offline, null, 0, []);
         }
 
         IReadOnlyList<HostStackFile>? host;
@@ -323,16 +336,16 @@ public sealed class StackFilesService(
         }
         catch (AgentCommandFailedException ex) when (ex.Kind == AgentErrorKind.Unsupported)
         {
-            return new StackDrift(deployed, false, "The environment's agent is too old to check stack files; update it.", 0, []);
+            return new StackDrift(deployed, false, StackDriftUnavailable.AgentTooOld, null, 0, []);
         }
         catch (AgentException ex)
         {
-            return new StackDrift(deployed, false, ex.Message, 0, []);
+            return new StackDrift(deployed, false, StackDriftUnavailable.AgentFailed, ex.Message, 0, []);
         }
 
         if (host is null)
         {
-            return new StackDrift(deployed, false, "The stack's files are not on the host.", 0, []);
+            return new StackDrift(deployed, false, StackDriftUnavailable.NotOnHost, null, 0, []);
         }
 
         GitSnapshot snapshot;
@@ -342,7 +355,7 @@ public sealed class StackFilesService(
         }
         catch (DeploymentFailedException ex)
         {
-            return new StackDrift(deployed, false, $"The deployed commit cannot be read: {ex.Message}", 0, []);
+            return new StackDrift(deployed, false, StackDriftUnavailable.CommitUnreadable, ex.Message, 0, []);
         }
 
         // As the bundle has them: the compose file is compose.yaml, and sops files are secrets the agent does not hash.
@@ -381,7 +394,7 @@ public sealed class StackFilesService(
 
         drifted.AddRange(expected.Keys.Where(p => !seen.Contains(p)).Select(p => new StackDriftFile(Shown(p), StackDriftState.Missing)));
         return new StackDrift(
-            deployed, true, null, expected.Count,
+            deployed, true, null, null, expected.Count,
             drifted.OrderBy(d => d.Path, StringComparer.Ordinal).ToList());
     }
 

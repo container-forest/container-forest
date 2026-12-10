@@ -1,5 +1,5 @@
 {
-  "descriptionHash": "FBD1925A5D7C637F76DB1033048BCBCC864D4F370BB2616D4E81F9F5C053AAF6E5AD69AB6CF8A7F844B60295529F1C4213DE561C13D3BDD688725FC8EC96891A",
+  "descriptionHash": "AB20E43095C0CF2ECCC2CD2F31A2FEF74ED2C2F73212D20D7F03831F9D8800A32213B7CCA6F7C286EEB345554D1DD4E33329989F2807713320DC666115764903",
   "descriptionLocation": "../../../Aggregator/Api/openapi/ContainerForest.Aggregator.Api.json",
   "lockFileVersion": "1.0.0",
   "kiotaVersion": "1.35.0",
@@ -38,6 +38,8 @@
     "/api/settings/**",
     "/api/stacks/{id}/secrets",
     "/api/stacks/{id}/secrets/**",
+    "/api/stacks/{id}/files",
+    "/api/stacks/{id}/files/**",
     "/api/environments/{id}/metrics",
     "/api/stacks/{id}/metrics",
     "/api/environments/{id}/unmanaged-stacks/{name}/metrics",

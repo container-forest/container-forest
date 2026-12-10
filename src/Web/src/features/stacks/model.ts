@@ -378,7 +378,7 @@ export function stackStatusOf(
 }
 
 /** The tabs of a managed stack's page; a system stack has only Overview, Deployments and Settings, as before. */
-export const stackTabs = ["overview", "deployments", "secrets", "automation", "policy", "settings"] as const;
+export const stackTabs = ["overview", "deployments", "compose", "secrets", "automation", "policy", "settings"] as const;
 export type StackTab = (typeof stackTabs)[number];
 
 export function visibleStackTabs(

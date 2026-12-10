@@ -82,4 +82,5 @@ public sealed record StackChangesResponse(
 
 public sealed record StackDriftFileResponse(string Path, StackDriftState State);
 
-public sealed record StackDriftResponse(string? Commit, bool Checked, string? Unavailable, int FilesChecked, IReadOnlyList<StackDriftFileResponse> Files);
+public sealed record StackDriftResponse(
+    string? Commit, bool Checked, StackDriftUnavailable? Unavailable, string? Detail, int FilesChecked, IReadOnlyList<StackDriftFileResponse> Files);

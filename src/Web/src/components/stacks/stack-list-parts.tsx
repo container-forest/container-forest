@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { HealthDot, healthColor } from "@/components/home/home-cards";
@@ -20,13 +21,14 @@ export function ContainerBars({ containers }: { containers: readonly Container[]
 
   const running = expected.filter((c) => c.state === "Running").length;
   return (
-    <span className="inline-flex items-center gap-2 whitespace-nowrap">
-      <span className="flex gap-0.5" aria-hidden>
+    // The bars and the count wrap in a narrow column, so a stack with many containers doesn't widen the table.
+    <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
+      <span className="flex flex-wrap gap-0.5" aria-hidden>
         {expected.slice(0, 12).map((c) => (
           <span key={c.id} className={cn("h-3.5 w-1.5 rounded-[2px]", healthColor[containerHealth(c)])} />
         ))}
       </span>
-      <span className="text-sm tabular-nums" aria-label={t("home.pinned.running", { running, total: expected.length })}>
+      <span className="text-sm whitespace-nowrap tabular-nums" aria-label={t("home.pinned.running", { running, total: expected.length })}>
         {running}/{expected.length}
       </span>
     </span>
@@ -60,6 +62,14 @@ export interface ContainerColumn {
 }
 
 /**
+ * A container row's cell content: as wide as the column the stack rows set, never wider, so opening a stack doesn't
+ * resize the table (long container names and images wrap instead).
+ */
+function Unsized({ className, children }: { className?: string; children: ReactNode }) {
+  return <div className={cn("w-0 min-w-full", className)}>{children}</div>;
+}
+
+/**
  * A stack's containers under its row: name with its health, then state, image and Docker's status under the
  * table's middle columns (`columns`, with the same responsive classes, so hidden columns stay hidden), and links to the
  * log, the metrics and, where allowed, the terminal.
@@ -80,7 +90,9 @@ export function StackContainerRows({
   if (containers === undefined || containers.length === 0) {
     return (
       <TableRow className="bg-muted/30 hover:bg-muted/30">
-        <TableCell className="text-muted-foreground pl-10 text-sm">{t("stacks.noContainers")}</TableCell>
+        <TableCell className="text-muted-foreground pl-10 text-sm">
+          <Unsized>{t("stacks.noContainers")}</Unsized>
+        </TableCell>
         {columns.map((column, i) => (
           <TableCell key={i} className={column.className} />
         ))}
@@ -92,7 +104,7 @@ export function StackContainerRows({
   return containers.map((container) => (
     <TableRow key={container.id} className="bg-muted/30 hover:bg-muted/50">
       <TableCell className="pl-10">
-        <span className="flex items-center gap-2">
+        <Unsized className="flex items-center gap-2">
           <HealthDot health={containerHealth(container)} />
           <Link
             {...containerLogsLink(env, container.name)}
@@ -101,18 +113,21 @@ export function StackContainerRows({
           >
             {container.name}
           </Link>
-        </span>
+        </Unsized>
       </TableCell>
       {columns.map((column, i) => (
         <TableCell key={i} className={cn("text-muted-foreground text-xs whitespace-normal", column.className)}>
+          <Unsized>
           {column.show === "state" && <span className="text-foreground">{t(container.completed ? "containers.states.Completed" : `containers.states.${container.state}`)}</span>}
           {(column.show === "image" || column.show === "imageAndStatus") && <span className="font-mono wrap-anywhere">{container.image}</span>}
           {column.show === "imageAndStatus" && " · "}
           {(column.show === "status" || column.show === "imageAndStatus") && container.statusText}
+          </Unsized>
         </TableCell>
       ))}
       <TableCell className="text-right">
-        <span className="flex justify-end gap-0.5">
+        {/* Wider than the row menu above it: it runs left into the stack's last column, which these rows leave empty. */}
+        <Unsized className="flex justify-end gap-0.5">
           <Button asChild variant="ghost" size="icon-sm" title={t("metrics.tabs.logs")}>
             <Link {...containerLogsLink(env, container.name)} search={{ from }} aria-label={`${t("metrics.tabs.logs")}: ${container.name}`}>
               <ScrollTextIcon />
@@ -134,7 +149,7 @@ export function StackContainerRows({
               </Link>
             </Button>
           )}
-        </span>
+        </Unsized>
       </TableCell>
     </TableRow>
   ));

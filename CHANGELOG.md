@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.23.2](https://github.com/container-forest/container-forest/compare/v0.23.1...v0.23.2) (2026-12-10)
+
+
+### Bug Fixes
+
+* **web:** full role names and stable stack table widths; retake README screenshots ([#228](https://github.com/container-forest/container-forest/issues/228)) ([226f335](https://github.com/container-forest/container-forest/commit/226f335ea348d65e4c67ccafce718e01b10810c6))
+
 ## [0.23.1](https://github.com/container-forest/container-forest/compare/v0.23.0...v0.23.1) (2026-12-10)
 
 

@@ -8,7 +8,8 @@ import {
   type StackFileKind,
   type Token,
   type TreeDirectory,
-  highlightYaml,
+  type CodeLanguage,
+  highlightLine,
   mountTone,
 } from "@/features/compose/model";
 import type { DraftState } from "@/features/compose/draft";
@@ -125,17 +126,17 @@ const tokenClass: Record<Token["kind"], string> = {
 };
 
 /**
- * A text file with line numbers. Lines wrap instead of scrolling sideways; YAML gets colours, and the compose file's
+ * A text file with line numbers. Lines wrap instead of scrolling sideways; YAML and JSON get colours, and the compose file's
  * lines get notes: what a line mounts (linked to the file in the repository) and the host names it serves.
  */
 export function CodeView({
   text,
-  yaml,
+  language,
   notes,
   noteLink,
 }: {
   text: string;
-  yaml: boolean;
+  language: CodeLanguage | undefined;
   notes?: Map<number, LineNote[]>;
   noteLink?: (note: LineNote) => ReturnType<FileLink> | undefined;
 }) {
@@ -156,8 +157,8 @@ export function CodeView({
               <tr key={index} id={`L${number}`} className={cn(lineNotes && "bg-primary/[0.06]")}>
                 <td className="text-muted-foreground/70 py-0 pr-3 text-right align-top tabular-nums select-none">{number}</td>
                 <td className="py-0 pr-3 align-top whitespace-pre-wrap break-all">
-                  {yaml
-                    ? highlightYaml(line.replace(/\r$/, "")).map((token, at) => (
+                  {language
+                    ? highlightLine(line.replace(/\r$/, ""), language).map((token, at) => (
                         <span key={at} className={tokenClass[token.kind]}>
                           {token.text}
                         </span>

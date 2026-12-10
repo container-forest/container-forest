@@ -1830,6 +1830,7 @@ const en = {
       atDeployed: "Deployed commit {{commit}}",
       atHead: "Branch head {{commit}}, not deployed",
       atCommit: "Commit {{commit}}",
+      directory: "stack directory",
       commit: "Commit",
       choice: { deployed: "Deployed · {{commit}}", head: "Branch head · {{commit}}", other: "Commit · {{commit}}" },
       neverDeployed: "The stack has not been deployed yet: this is its branch head.",

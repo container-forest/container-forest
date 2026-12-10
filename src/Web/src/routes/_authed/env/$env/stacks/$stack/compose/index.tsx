@@ -31,11 +31,11 @@ import {
   type LineNote,
   type StackFile,
   type StackFileTree,
+  codeLanguage,
   composeLineNotes,
   defaultFile,
   fileTree,
   filesUnder,
-  isYaml,
 } from "@/features/compose/model";
 import { describeError, shortCommit } from "@/features/stacks/model";
 import { formatDateTime } from "@/lib/format";
@@ -108,7 +108,8 @@ function ComposeFiles() {
             commit: shortCommit(data.commit),
           })}
           {data.subject ? <span className="text-foreground"> · {data.subject}</span> : null}
-          <span className="font-mono"> · {data.directory || "."}</span>
+          <span> · {t("compose.files.directory")} </span>
+          <span className="font-mono">{data.directory ? `${data.directory}/` : "./"}</span>
         </p>
         {choices.length > 1 && (
           <Select
@@ -361,7 +362,7 @@ function FileViewer({
       {text && state !== "deleted" && editing && (inGit ? content.data?.text != null : true) ? (
         <LazyCodeEditor
           ariaLabel={file.path}
-          yaml={isYaml(file.path)}
+          language={codeLanguage(file.path)}
           autoFocus
           value={drafted?.content ?? content.data?.text ?? ""}
           onChange={(next) => set(base, file.path, inGit ? (content.data?.text ?? "") : null, next)}
@@ -369,7 +370,7 @@ function FileViewer({
       ) : (
         text &&
         state !== "deleted" &&
-        content.data?.text != null && <CodeView text={content.data.text} yaml={isYaml(file.path)} notes={notes} noteLink={noteLink} />
+        content.data?.text != null && <CodeView text={content.data.text} language={codeLanguage(file.path)} notes={notes} noteLink={noteLink} />
       )}
       {file.kind === "Encrypted" && <EncryptedFile stack={stack} tree={tree} file={file} />}
       {file.kind === "Unencrypted" && (

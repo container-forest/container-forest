@@ -150,6 +150,37 @@ public sealed class RenderStackHandlerTests : IDisposable
     }
 
     [Fact]
+    public async Task The_agents_link_left_for_a_file_that_was_a_secret_is_not_reported()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        // The previous deploy had app.conf as a secret; in this bundle it is a plain file, which the write puts in place
+        // of the link.
+        var stack = Path.Combine(options.StacksRoot, "web");
+        var link = Path.Combine(stack, "app.conf");
+        var other = Path.Combine(stack, "other.conf");
+        Directory.CreateDirectory(stack);
+        File.CreateSymbolicLink(link, Path.Combine(options.SecretsDirectory, "web", "app.conf"));
+        File.CreateSymbolicLink(other, Path.Combine(options.SecretsDirectory, "web", "other.conf"));
+        compose.Captured = """
+            {"services":{"web":{"volumes":[
+              {"type":"bind","source":"LINK","target":"/cfg/app.conf","read_only":true},
+              {"type":"bind","source":"OTHER","target":"/cfg/other.conf","read_only":true}]}}}
+            """.Replace("LINK", link, StringComparison.Ordinal).Replace("OTHER", other, StringComparison.Ordinal);
+        var command = Command();
+        command.Files.Add(new StackFile { Path = "app.conf", Content = ByteString.CopyFromUtf8("a=1"), Mode = 0b110_100_100 });
+
+        var result = await Handler().HandleAsync(Message(command), progress, Ct);
+
+        // other.conf is not in the bundle: nothing replaces its link.
+        var path = Assert.Single(result.RenderedStack.InspectedPaths);
+        Assert.Equal((other, other), (path.Path, path.Link));
+    }
+
+    [Fact]
     public async Task A_secret_files_link_pointing_elsewhere_is_reported()
     {
         if (OperatingSystem.IsWindows())

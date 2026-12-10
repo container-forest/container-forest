@@ -27,7 +27,7 @@ Code: `Domain/Policies`, `Application/Policies`, `Application/Deployments/Steps/
 ## Agent
 
 - `RenderStackHandler`, `ComposeInvocation.Config`, `IComposeRunner.CaptureAsync` (stderr is progress), `RenderedModel` (what's dropped from the model is in the ADR).
-- `HostPathInspector` looks for links along the path's components through `Agent:HostRoot`; without it, only in the agent's own directories. A link the agent itself puts in the stack directory in place of a bundle's secret file (`HostPathInspector.SecretLinks`) is skipped only if it points exactly at that file's tmpfs copy.
+- `HostPathInspector` looks for links along the path's components through `Agent:HostRoot`; without it, only in the agent's own directories. A link the agent itself puts in the stack directory in place of a bundle's secret file (`HostPathInspector.SecretLinks`) is skipped only if it points exactly at that file's tmpfs copy. The check before deployment (`RenderStack`) runs before the bundle is written, so it also skips such a link at the path of a bundle's plain file (`HostPathInspector.LinksBeforeWrite`): a file that was a secret in the previous deploy, which the write replaces with the file.
 - Tests with a real compose (`RealComposeRenderTests`) are required in CI (`CF_TEST_REQUIRE_DOCKER_COMPOSE=1`).
 
 ## Panel and stack keys

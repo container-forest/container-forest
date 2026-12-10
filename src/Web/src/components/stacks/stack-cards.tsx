@@ -22,7 +22,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { RepositoryPicker } from "@/components/stacks/repository-picker";
 import { Switch } from "@/components/ui/switch";
 import { SettingRow } from "@/components/layout/setting-rows";
 import { originParam } from "@/features/navigation/back";
@@ -123,19 +123,16 @@ export function SourceCard({ stack }: { stack: Stack }) {
               control={control}
               name="repositoryId"
               render={({ field }) => (
-                <Select value={field.value} onValueChange={(value) => value !== "" && field.onChange(value)}>
-                  <SelectTrigger id="source-repository" className="w-full max-w-sm">
-                    <SelectValue placeholder={stack.repositoryName ?? t("stacks.repositoryGone")} />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {(repositories.data ?? []).map((repository) => (
-                      <SelectItem key={repository.id} value={repository.id}>
-                        {/* Names need not be unique (ADR-0006): the address tells them apart. */}
-                        {repository.name} — {repository.url}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <RepositoryPicker
+                  id="source-repository"
+                  className="max-w-sm"
+                  value={field.value}
+                  repositories={repositories.data}
+                  placeholder={stack.repositoryName ?? t("stacks.repositoryGone")}
+                  invalid={errors.repositoryId !== undefined}
+                  describedBy={errors.repositoryId ? "source-repository-error" : undefined}
+                  onChange={(repository) => field.onChange(repository.id)}
+                />
               )}
             />
             <FieldError id="source-repository-error" message={errors.repositoryId?.message} />

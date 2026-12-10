@@ -167,7 +167,7 @@ export function RepositoryPicker({
           ) : (
             groups.map((group) => (
               <div key={group.kind} role="group" aria-label={group.kind === "all" ? undefined : t(`stacks.form.repositoryGroups.${group.kind}`)}>
-                {groups.length > 1 && (
+                {group.kind !== "all" && groups.length > 1 && (
                   <p className="text-muted-foreground px-2 pt-2 pb-1 text-xs font-semibold" aria-hidden>
                     {t(`stacks.form.repositoryGroups.${group.kind}`)}
                   </p>

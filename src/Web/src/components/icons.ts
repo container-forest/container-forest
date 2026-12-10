@@ -41,7 +41,9 @@ export { default as MenuIcon } from "~icons/material-symbols/menu-rounded";
 export { default as MessageCircleIcon } from "~icons/material-symbols/chat-rounded";
 export { default as MinusIcon } from "~icons/material-symbols/remove-rounded";
 export { default as MoreHorizontalIcon } from "~icons/material-symbols/more-horiz";
+export { default as FilePlusIcon } from "~icons/material-symbols/note-add-outline-rounded";
 export { default as PencilIcon } from "~icons/material-symbols/edit-outline-rounded";
+export { default as ReviewIcon } from "~icons/material-symbols/rate-review-outline-rounded";
 export { default as PlayIcon } from "~icons/material-symbols/play-arrow-rounded";
 export { default as PlusIcon } from "~icons/material-symbols/add-rounded";
 export { default as PaletteIcon } from "~icons/material-symbols/palette-outline-rounded";
@@ -59,6 +61,7 @@ export { default as ShieldIcon } from "~icons/material-symbols/verified-user-out
 export { default as SquareIcon } from "~icons/material-symbols/stop-rounded";
 export { default as TerminalIcon } from "~icons/material-symbols/terminal-rounded";
 export { default as TokenIcon } from "~icons/material-symbols/token-outline-rounded";
+export { default as TrashIcon } from "~icons/material-symbols/delete-outline-rounded";
 export { default as UndoIcon } from "~icons/material-symbols/undo-rounded";
 export { default as Trash2Icon } from "~icons/material-symbols/delete-outline-rounded";
 export { default as UnlinkIcon } from "~icons/material-symbols/link-off-rounded";

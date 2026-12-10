@@ -1582,7 +1582,7 @@ export interface paths {
             cookie?: never;
         };
         get: operations["ListStackFiles"];
-        put?: never;
+        put: operations["EditStackFiles"];
         post?: never;
         delete?: never;
         options?: never;
@@ -2574,7 +2574,7 @@ export interface components {
             exec: boolean;
         };
         /** @enum {unknown} */
-        AuditAction: "SignedIn" | "SignInFailed" | "SignedOut" | "PasswordChanged" | "DiscordLinked" | "DiscordUnlinked" | "TwoFactorEnabled" | "TwoFactorDisabled" | "RecoveryCodesGenerated" | "UserCreated" | "UserRenamed" | "UserDeactivated" | "UserActivated" | "AdminGranted" | "AdminRevoked" | "PasswordReset" | "UserUnlocked" | "TwoFactorReset" | "RoleGranted" | "RoleChanged" | "RoleRevoked" | "ApiTokenCreated" | "ApiTokenRevoked" | "SigningKeyAdded" | "SigningKeyChanged" | "SigningKeyRemoved" | "EnvironmentCreated" | "EnvironmentUpdated" | "ComposePolicyChanged" | "EnvironmentRemoved" | "EnrollmentTokenIssued" | "AgentRevoked" | "StackCreated" | "StackRemoved" | "StackSourceChanged" | "DeployHookCreated" | "DeployHookRemoved" | "StackRestarted" | "StackTakenDown" | "StackEndorsementChanged" | "StackPolicyAllowancesChanged" | "StackPolicyUnrestrictedChanged" | "StackHoldReleased" | "ImagePolicyAdded" | "ImagePolicyChanged" | "ImagePolicyRemoved" | "ImagePinned" | "ImageUnpinned" | "ImageHookCreated" | "ImageHookRemoved" | "UnmanagedStackStarted" | "UnmanagedStackPulled" | "UnmanagedStackRestarted" | "UnmanagedStackTakenDown" | "DeploymentQueued" | "ContainerStarted" | "ContainerStopped" | "ContainerRestarted" | "ContainerRemoved" | "ContainerExecStarted" | "ContainerExecEnded" | "ContainerAttachStarted" | "ContainerAttachEnded" | "ContainerTerminalClosed" | "SecretsDecrypted" | "SecretRevealed" | "SecretRevealedUnverified" | "SecretEdited" | "RecoveryKeyRegistered" | "RecoveryKeyRemoved" | "ReencryptionRun" | "ReencryptionCommitted" | "ReencryptionFailed" | "IdentityConfirmed" | "SettingsChanged" | "BackupRequested" | "GitPushCredentialChanged" | "AggregatorSigningKeyRotated" | "AggregatorSigningKeyTokenSigned" | "SystemUpdateStarted" | "SystemUpdateStepStarted" | "SystemUpdateItemSkipped" | "SystemUpdateCancelled" | "SystemUpdateCompleted";
+        AuditAction: "SignedIn" | "SignInFailed" | "SignedOut" | "PasswordChanged" | "DiscordLinked" | "DiscordUnlinked" | "TwoFactorEnabled" | "TwoFactorDisabled" | "RecoveryCodesGenerated" | "UserCreated" | "UserRenamed" | "UserDeactivated" | "UserActivated" | "AdminGranted" | "AdminRevoked" | "PasswordReset" | "UserUnlocked" | "TwoFactorReset" | "RoleGranted" | "RoleChanged" | "RoleRevoked" | "ApiTokenCreated" | "ApiTokenRevoked" | "SigningKeyAdded" | "SigningKeyChanged" | "SigningKeyRemoved" | "EnvironmentCreated" | "EnvironmentUpdated" | "ComposePolicyChanged" | "EnvironmentRemoved" | "EnrollmentTokenIssued" | "AgentRevoked" | "StackCreated" | "StackRemoved" | "StackSourceChanged" | "DeployHookCreated" | "DeployHookRemoved" | "StackRestarted" | "StackTakenDown" | "StackEndorsementChanged" | "StackPolicyAllowancesChanged" | "StackPolicyUnrestrictedChanged" | "StackFilesEdited" | "StackHoldReleased" | "ImagePolicyAdded" | "ImagePolicyChanged" | "ImagePolicyRemoved" | "ImagePinned" | "ImageUnpinned" | "ImageHookCreated" | "ImageHookRemoved" | "UnmanagedStackStarted" | "UnmanagedStackPulled" | "UnmanagedStackRestarted" | "UnmanagedStackTakenDown" | "DeploymentQueued" | "ContainerStarted" | "ContainerStopped" | "ContainerRestarted" | "ContainerRemoved" | "ContainerExecStarted" | "ContainerExecEnded" | "ContainerAttachStarted" | "ContainerAttachEnded" | "ContainerTerminalClosed" | "SecretsDecrypted" | "SecretRevealed" | "SecretRevealedUnverified" | "SecretEdited" | "RecoveryKeyRegistered" | "RecoveryKeyRemoved" | "ReencryptionRun" | "ReencryptionCommitted" | "ReencryptionFailed" | "IdentityConfirmed" | "SettingsChanged" | "BackupRequested" | "GitPushCredentialChanged" | "AggregatorSigningKeyRotated" | "AggregatorSigningKeyTokenSigned" | "SystemUpdateStarted" | "SystemUpdateStepStarted" | "SystemUpdateItemSkipped" | "SystemUpdateCancelled" | "SystemUpdateCompleted";
         /** @enum {unknown} */
         AuditCategory: "Account" | "Users" | "Tokens" | "Environments" | "Stacks" | "Deployments" | "Containers" | "Secrets" | "System";
         /** @enum {unknown} */
@@ -2705,7 +2705,7 @@ export interface components {
             userName: null | string;
         };
         /** @enum {unknown} */
-        CommitEndorsement: "NotChecked" | "Signed" | "ApprovedUnsigned" | "ImageUpdate" | "SecretEdit" | "Reencryption" | "AlreadyDeployed" | "Rejected";
+        CommitEndorsement: "NotChecked" | "Signed" | "ApprovedUnsigned" | "ImageUpdate" | "SecretEdit" | "Reencryption" | "AlreadyDeployed" | "Rejected" | "FileEdit";
         CommitSummaryResponse: {
             commit: string;
             subject: string;
@@ -3090,7 +3090,7 @@ export interface components {
         /** @enum {unknown} */
         DeploymentStatus: "Queued" | "Running" | "Succeeded" | "Failed" | "Cancelled";
         /** @enum {unknown} */
-        DeploymentTrigger: "Manual" | "Webhook" | "Rehydrate" | "DeployHook" | "ImageUpdate" | "Rollback" | "SecretEdit";
+        DeploymentTrigger: "Manual" | "Webhook" | "Rehydrate" | "DeployHook" | "ImageUpdate" | "Rollback" | "SecretEdit" | "FileEdit";
         DeployOnPushRequest: {
             enabled: boolean;
         };
@@ -3137,11 +3137,19 @@ export interface components {
             dryRun: boolean;
             confirmation?: null | string;
         };
+        EditStackFilesRequest: {
+            baseCommit: string;
+            files: components["schemas"]["FileEditItem"][];
+            message?: null | string;
+            /** @default false */
+            dryRun: boolean;
+            confirmation?: null | string;
+        };
         EnableTwoFactorRequest: {
             code: string;
         };
         /** @enum {unknown} */
-        EndorsementProblem: "Unsigned" | "UnsupportedSignature" | "UnknownKey" | "InvalidSignature" | "KeyOutsideScope" | "SignerMayNotDeploy" | "NotDescendant" | "ApprovalOutdated" | "ImageUpdateMismatch" | "SecretEditMismatch" | "ReencryptionMismatch" | null;
+        EndorsementProblem: "Unsigned" | "UnsupportedSignature" | "UnknownKey" | "InvalidSignature" | "KeyOutsideScope" | "SignerMayNotDeploy" | "NotDescendant" | "ApprovalOutdated" | "ImageUpdateMismatch" | "SecretEditMismatch" | "ReencryptionMismatch" | "FileEditMismatch" | null;
         EndorsementResponse: {
             status: components["schemas"]["CommitEndorsement"];
             problem: null | components["schemas"]["EndorsementProblem"];
@@ -3154,6 +3162,8 @@ export interface components {
             secretEditId?: null | string;
             /** Format: uuid */
             reencryptionId?: null | string;
+            /** Format: uuid */
+            fileEditId?: null | string;
         };
         EnrollmentTokenResponse: {
             enrollmentToken: string;
@@ -3217,6 +3227,10 @@ export interface components {
             /** Format: date-time */
             when: string;
             subject: string;
+        };
+        FileEditItem: {
+            path: string;
+            content: null | string;
         };
         FilesystemSeriesResponse: {
             mountPoint: string;
@@ -3908,6 +3922,11 @@ export interface components {
             text: null | string;
             lastCommit: null | components["schemas"]["FileCommitResponse"];
         };
+        StackFileEditingResponse: {
+            canEdit: boolean;
+            unavailable: null | string;
+            needsConfirmation: boolean;
+        };
         /** @enum {unknown} */
         StackFileKind: "Text" | "Binary" | "Encrypted" | "Unencrypted" | "TooLarge";
         StackFileResponse: {
@@ -3917,6 +3936,19 @@ export interface components {
             size: number | string;
             kind: components["schemas"]["StackFileKind"];
             isExecutable: boolean;
+        };
+        StackFilesEditResponse: {
+            committed: boolean;
+            head: string;
+            commit: null | string;
+            /** Format: uuid */
+            deploymentId: null | string;
+            /** Format: int32 */
+            deploymentNumber: null | number | string;
+            files: components["schemas"]["StackFileChangeResponse"][];
+            effects: components["schemas"]["StackChangeEffectResponse"][];
+            newVolumes: string[];
+            effectsPartial: boolean;
         };
         StackFileTreeResponse: {
             commit: string;
@@ -3931,6 +3963,7 @@ export interface components {
             files: components["schemas"]["StackFileResponse"][];
             skipped: string[];
             compose: null | components["schemas"]["StackComposeResponse"];
+            editing: components["schemas"]["StackFileEditingResponse"];
         };
         StackHostResponse: {
             host: string;
@@ -10857,6 +10890,86 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    EditStackFiles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EditStackFilesRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StackFilesEditResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

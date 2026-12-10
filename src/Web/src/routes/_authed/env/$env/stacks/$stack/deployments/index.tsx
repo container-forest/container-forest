@@ -28,7 +28,7 @@ import { useLiveStatus } from "@/components/live/hub-provider";
 import { pollingInterval } from "@/features/live/model";
 
 /** The chips over the history: by outcome, or by what started the deployment. */
-const filters = ["all", "unfinished", "Failed", "Rollback", "Webhook", "ImageUpdate", "DeployHook", "Manual", "SecretEdit", "Rehydrate"] as const;
+const filters = ["all", "unfinished", "Failed", "Rollback", "Webhook", "ImageUpdate", "DeployHook", "Manual", "SecretEdit", "FileEdit", "Rehydrate"] as const;
 type Filter = (typeof filters)[number];
 
 const searchSchema = z.object({
@@ -65,6 +65,7 @@ const endorsementTone: Record<Deployment["endorsement"], PillTone> = {
   ApprovedUnsigned: "warn",
   ImageUpdate: "ok",
   SecretEdit: "ok",
+  FileEdit: "ok",
   Reencryption: "ok",
   AlreadyDeployed: "idle",
   Rejected: "bad",

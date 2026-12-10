@@ -11,6 +11,7 @@ import {
   highlightYaml,
   mountTone,
 } from "@/features/compose/model";
+import type { DraftState } from "@/features/compose/draft";
 import { cn } from "@/lib/utils";
 
 /** A link to a file of the Files view at the same commit. */
@@ -29,22 +30,36 @@ export function FileKindPill({ kind }: { kind: StackFileKind }) {
   return <StatePill tone={kindTones[kind]}>{t(`compose.kind.${kind}`)}</StatePill>;
 }
 
+/** How a file differs in the editor's draft, shown as a mark in the tree. */
+export type FileMark = (path: string) => DraftState | undefined;
+
+interface TreeProps {
+  selected: string | undefined;
+  link: FileLink;
+  mark?: FileMark;
+}
+
+const markTones: Record<DraftState, string> = { modified: "text-warn", added: "text-ok", deleted: "text-bad" };
+
 /** The stack directory as a tree; directories open on click, the open file's directories start open. */
-export function FileTree({ root, selected, link }: { root: TreeDirectory; selected: string | undefined; link: FileLink }) {
+export function FileTree({ root, ...props }: TreeProps & { root: TreeDirectory }) {
   return (
     <ul className="grid gap-px text-[13px]">
-      <DirectoryItems directory={root} depth={0} selected={selected} link={link} />
+      <DirectoryItems directory={root} depth={0} {...props} />
     </ul>
   );
 }
 
-function DirectoryItems({ directory, depth, selected, link }: { directory: TreeDirectory; depth: number; selected: string | undefined; link: FileLink }) {
+function DirectoryItems({ directory, depth, selected, link, mark }: TreeProps & { directory: TreeDirectory; depth: number }) {
+  const { t } = useTranslation();
   return (
     <>
       {directory.directories.map((child) => (
-        <DirectoryItem key={child.path} directory={child} depth={depth} selected={selected} link={link} />
+        <DirectoryItem key={child.path} directory={child} depth={depth} selected={selected} link={link} mark={mark} />
       ))}
-      {directory.files.map((file) => (
+      {directory.files.map((file) => {
+        const state = mark?.(file.path);
+        return (
         <li key={file.path}>
           <Link
             {...link(file.path)}
@@ -60,15 +75,23 @@ function DirectoryItems({ directory, depth, selected, link }: { directory: TreeD
             ) : (
               <FileIcon className="size-4 shrink-0" />
             )}
-            <span className="wrap-anywhere">{file.path.slice(file.path.lastIndexOf("/") + 1)}</span>
+            <span className={cn("min-w-0 flex-1 wrap-anywhere", state === "deleted" && "line-through")}>
+              {file.path.slice(file.path.lastIndexOf("/") + 1)}
+            </span>
+            {state && (
+              <span className={cn("shrink-0 font-sans text-[11px] font-bold", markTones[state])} title={t(`compose.edit.state.${state}`)}>
+                {t(`compose.edit.mark.${state}`)}
+              </span>
+            )}
           </Link>
         </li>
-      ))}
+        );
+      })}
     </>
   );
 }
 
-function DirectoryItem({ directory, depth, selected, link }: { directory: TreeDirectory; depth: number; selected: string | undefined; link: FileLink }) {
+function DirectoryItem({ directory, depth, selected, link, mark }: TreeProps & { directory: TreeDirectory; depth: number }) {
   const [open, setOpen] = useState(() => selected === undefined || selected.startsWith(`${directory.path}/`) || depth === 0);
   return (
     <li>
@@ -85,7 +108,7 @@ function DirectoryItem({ directory, depth, selected, link }: { directory: TreeDi
       </button>
       {open && (
         <ul className="grid gap-px">
-          <DirectoryItems directory={directory} depth={depth + 1} selected={selected} link={link} />
+          <DirectoryItems directory={directory} depth={depth + 1} selected={selected} link={link} mark={mark} />
         </ul>
       )}
     </li>

@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.23.1](https://github.com/container-forest/container-forest/compare/v0.23.0...v0.23.1) (2026-12-10)
+
+
+### Bug Fixes
+
+* **web:** colour JSON files in the Compose tab and name the stack directory ([#226](https://github.com/container-forest/container-forest/issues/226)) ([7bf5064](https://github.com/container-forest/container-forest/commit/7bf5064c1a550a9948660a7e8fd3252e194dbc00))
+
 ## [0.23.0](https://github.com/container-forest/container-forest/compare/v0.22.0...v0.23.0) (2026-12-10)
 
 

@@ -8,7 +8,7 @@ cd "$(dirname "$0")/.."
 # password, passkeys, one's own signing keys (ADR-0011) and two-factor authentication (ADR-0019), the Discord link and the
 # approval of a CLI login need a session in the panel, which the CLI never has. So do the system's settings, which also
 # ask for a fresh password or passkey (ADR-0013), and so does a stack's secrets page (ADR-0020), for which the CLI has the git
-# filter. A stack's files (the Compose tab) are for the panel's viewer. Resource usage series are for the panel's graphs; the CLI shows only the current usage.
+# filter. A stack's files (the Compose tab) are for the panel's viewer and editor. Resource usage series are for the panel's graphs; the CLI shows only the current usage.
 dotnet kiota generate \
   --language CSharp \
   --openapi src/Aggregator/Api/openapi/ContainerForest.Aggregator.Api.json \

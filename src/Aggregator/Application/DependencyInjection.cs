@@ -73,6 +73,7 @@ public static class DependencyInjection
         services.AddScoped<StackService>();
         services.AddScoped<StackBranchService>();
         services.AddScoped<StackFilesService>();
+        services.AddScoped<StackFileEditService>();
         services.AddScoped<StackCommandService>();
         services.AddScoped<UnmanagedStackService>();
         services.AddScoped<DeploymentService>();

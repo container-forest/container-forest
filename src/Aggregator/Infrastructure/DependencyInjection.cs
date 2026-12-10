@@ -82,6 +82,7 @@ public static class DependencyInjection
         services.AddScoped<ISecretEditRecordRepository, SecretEditRecordRepository>();
         services.AddScoped<IRecoveryKeyRepository, RecoveryKeyRepository>();
         services.AddScoped<IReencryptionRecordRepository, ReencryptionRecordRepository>();
+        services.AddScoped<IFileEditRecordRepository, FileEditRecordRepository>();
         services.AddScoped<Application.Images.IImageTagCache, ImageTagCache>();
         services.AddScoped<Application.Images.IAggregatorSigningKeyRepository, AggregatorSigningKeyRepository>();
         services.AddScoped<IRegistryCredentialRepository, RegistryCredentialRepository>();

@@ -190,6 +190,7 @@ public sealed record RollbackRequest(string Commit, bool Approve = false);
 /// <param name="ImageUpdateId">The aggregator's image update that endorsed the commit or queued the deployment (ADR-0015).</param>
 /// <param name="SecretEditId">The secret edit in the panel that endorsed the commit or queued the deployment (ADR-0020).</param>
 /// <param name="ReencryptionId">The re-encryption commit of the aggregator that endorsed the commit (ADR-0024).</param>
+/// <param name="FileEditId">The file edit in the panel that endorsed the commit or queued the deployment (ADR-0028).</param>
 public sealed record EndorsementResponse(
     CommitEndorsement Status,
     EndorsementProblem? Problem,
@@ -198,7 +199,8 @@ public sealed record EndorsementResponse(
     string? ApprovedCommit,
     Guid? ImageUpdateId = null,
     Guid? SecretEditId = null,
-    Guid? ReencryptionId = null);
+    Guid? ReencryptionId = null,
+    Guid? FileEditId = null);
 
 /// <param name="Unchanged">
 /// The commit only re-encrypted what was deployed (ADR-0024 point 7): nothing reached the agent, and the stack counts as

@@ -3,6 +3,7 @@ using ContainerForest.Aggregator.Application.Access;
 using ContainerForest.Aggregator.Application.Common;
 using ContainerForest.Aggregator.Application.Images;
 using ContainerForest.Aggregator.Application.Secrets;
+using ContainerForest.Aggregator.Application.Stacks;
 using ContainerForest.Aggregator.Domain.Access;
 using ContainerForest.Aggregator.Domain.Common;
 using ContainerForest.Aggregator.Domain.Deployments;
@@ -25,6 +26,7 @@ public sealed record CommitSigner(UserId UserId, string UserName, string Fingerp
 /// <param name="ApprovedRoot">The content under the aggregator's commits was approved by its SHA rather than signed.</param>
 /// <param name="SecretEdit">The record of a secret edit commit (ADR-0020); null for any other.</param>
 /// <param name="Reencryption">The record of a re-encryption commit (ADR-0024); null for any other.</param>
+/// <param name="FileEdit">The record of a file edit commit (ADR-0028); null for any other.</param>
 public sealed record CommitEndorsementResult(
     EndorsementProblem? Problem,
     string Detail,
@@ -32,7 +34,8 @@ public sealed record CommitEndorsementResult(
     ImageUpdateRecord? Update = null,
     bool ApprovedRoot = false,
     SecretEditRecord? SecretEdit = null,
-    ReencryptionRecord? Reencryption = null)
+    ReencryptionRecord? Reencryption = null,
+    FileEditRecord? FileEdit = null)
 {
     public bool IsEndorsed => Problem is null;
 }
@@ -40,7 +43,7 @@ public sealed record CommitEndorsementResult(
 /// <summary>
 /// Decides whether someone who may deploy the stack endorsed a commit (ADR-0011): a signature with their key within its
 /// environments or, for a commit of the aggregator, a matching record on top of endorsed content: an image update
-/// (ADR-0015) or a secret edit (ADR-0020), in any order, up to <see cref="MaxUpdateChain"/> in a row.
+/// (ADR-0015), a secret edit (ADR-0020), a re-encryption (ADR-0024) or a file edit (ADR-0028), in any order, up to <see cref="MaxUpdateChain"/> in a row.
 /// Used by <see cref="Steps.VerifyCommitStep"/> before decrypting secrets, and by the aggregator before committing on a head.
 /// </summary>
 public sealed class CommitEndorsementService(
@@ -57,7 +60,8 @@ public sealed class CommitEndorsementService(
     IAgeKeyRepository ageKeys,
     ISecretProtector protector,
     ISopsDecryptor sops,
-    ISopsConfigReader configs)
+    ISopsConfigReader configs,
+    IFileEditRecordRepository fileEdits)
 {
     /// <summary>Aggregator's commits in a row before the content under them must be endorsed by a person again.</summary>
     public const int MaxUpdateChain = 100;
@@ -69,6 +73,7 @@ public sealed class CommitEndorsementService(
     public async Task<IAggregatorCommitRecord?> FindRecordAsync(Stack stack, CommitSha commit, CancellationToken cancellationToken) =>
         (IAggregatorCommitRecord?)await updates.FindByCommitAsync(stack.Id, commit, cancellationToken)
         ?? (IAggregatorCommitRecord?)await secretEdits.FindByCommitAsync(stack.Id, commit, cancellationToken)
+        ?? (IAggregatorCommitRecord?)await fileEdits.FindByCommitAsync(stack.Id, commit, cancellationToken)
         ?? await reencryptions.FindByCommitAsync(stack.RepositoryId, commit, cancellationToken);
 
     /// <summary>
@@ -135,6 +140,7 @@ public sealed class CommitEndorsementService(
                 ImageUpdateRecord update => await CheckDiffAsync(repository, update, cancellationToken),
                 SecretEditRecord edit => await CheckSecretEditAsync(repository, environment, stack, edit, operation, cancellationToken),
                 ReencryptionRecord reencryption => await CheckReencryptionAsync(repository, stack, reencryption, cancellationToken),
+                FileEditRecord edit => await CheckFileEditAsync(repository, environment, stack, edit, operation, cancellationToken),
                 _ => $"commit {record.Commit.Short} has a record of an unknown kind",
             };
             if (mismatch is not null)
@@ -172,12 +178,13 @@ public sealed class CommitEndorsementService(
 
     private static CommitEndorsementResult Endorsed(
         IAggregatorCommitRecord first, string detail, CommitSigner? signer = null, bool approvedRoot = false) =>
-        new(null, detail, signer, first as ImageUpdateRecord, approvedRoot, first as SecretEditRecord, first as ReencryptionRecord);
+        new(null, detail, signer, first as ImageUpdateRecord, approvedRoot, first as SecretEditRecord, first as ReencryptionRecord, first as FileEditRecord);
 
     private static EndorsementProblem ProblemOf(IAggregatorCommitRecord record) => record switch
     {
         SecretEditRecord => EndorsementProblem.SecretEditMismatch,
         ReencryptionRecord => EndorsementProblem.ReencryptionMismatch,
+        FileEditRecord => EndorsementProblem.FileEditMismatch,
         _ => EndorsementProblem.ImageUpdateMismatch,
     };
 
@@ -185,6 +192,9 @@ public sealed class CommitEndorsementService(
     {
         SecretEditRecord edit => $"a secret edit of {edit.Path} by {edit.EditedByName}",
         ReencryptionRecord reencryption => $"a re-encryption asked for by {reencryption.RequestedByName}",
+        FileEditRecord edit => edit.Files.Count == 1
+            ? $"a file edit of {edit.Files[0].Path} by {edit.EditedByName}"
+            : $"a file edit of {edit.Files.Count} files by {edit.EditedByName}",
         _ => "an image update",
     };
 
@@ -314,6 +324,57 @@ public sealed class CommitEndorsementService(
         return AccessPolicy.CanPerform(Actor.FromUser(editor), environment, stack, assignments, operation)
             ? null
             : $"commit {record.Commit.Short} is a secret edit by {editor.UserName}, who may no longer deploy the stack";
+    }
+
+    /// <summary>
+    /// Null when the commit changes exactly the recorded files to exactly the recorded blobs (ADR-0028, item 4): a
+    /// changed file keeps its mode, a created one is a regular file, a deleted one is gone; and its editor may still
+    /// deploy the stack. The record binds the blobs, so it binds the content.
+    /// </summary>
+    private async Task<string?> CheckFileEditAsync(
+        GitRepository repository,
+        DockerEnvironment environment,
+        Stack stack,
+        FileEditRecord record,
+        StackOperation operation,
+        CancellationToken cancellationToken)
+    {
+        var first = record.Files[0].Path;
+        var diff = await inspector.DiffAsync(repository, record.Commit, first, cancellationToken);
+        if (diff is null || diff.Parent != record.Parent)
+        {
+            return $"commit {record.Commit.Short} is not the recorded file edit on {record.Parent.Short}";
+        }
+
+        if (!diff.ChangedPaths.ToHashSet(StringComparer.Ordinal).SetEquals(record.Files.Select(f => f.Path)))
+        {
+            return $"commit {record.Commit.Short} changes other files than the recorded file edit";
+        }
+
+        foreach (var expected in record.Files)
+        {
+            var file = expected.Path == first ? diff : await inspector.DiffAsync(repository, record.Commit, expected.Path, cancellationToken);
+            var matches = file is not null && !file.ModeChanged && expected.BlobSha switch
+            {
+                null => !file.AfterExists,
+                { } blob => file.After is not null && GitObjects.BlobSha(file.After) == blob && (file.Before is not null || file.AfterIsRegular),
+            };
+            if (!matches)
+            {
+                return $"commit {record.Commit.Short} changes {expected.Path} beyond the recorded file edit";
+            }
+        }
+
+        var editor = await users.FindAsync(record.EditedBy, cancellationToken);
+        if (editor is not { IsActive: true })
+        {
+            return $"commit {record.Commit.Short} is a file edit by {record.EditedByName}, who is deactivated or removed";
+        }
+
+        var assignments = await roleAssignments.ListForUserAsync(editor.Id, cancellationToken);
+        return AccessPolicy.CanPerform(Actor.FromUser(editor), environment, stack, assignments, operation)
+            ? null
+            : $"commit {record.Commit.Short} is a file edit by {editor.UserName}, who may no longer deploy the stack";
     }
 
     /// <summary>Null when the commit changes exactly what its record says; otherwise what differs.</summary>

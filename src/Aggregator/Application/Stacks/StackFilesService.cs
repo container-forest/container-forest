@@ -54,7 +54,13 @@ public sealed record StackFileTree(
     string ComposeFile,
     IReadOnlyList<StackFileEntry> Files,
     IReadOnlyList<string> Skipped,
-    StackComposeModel? Compose);
+    StackComposeModel? Compose,
+    StackFileEditing? Editing = null);
+
+/// <summary>Whether the user may edit the stack's files here (ADR-0028).</summary>
+/// <param name="Unavailable">Why nobody can edit them here now, for a user who may deploy; null when they can.</param>
+/// <param name="NeedsConfirmation">The stack requires signed commits, so an edit needs a fresh identity confirmation.</param>
+public sealed record StackFileEditing(bool CanEdit, string? Unavailable, bool NeedsConfirmation);
 
 /// <param name="Text">The content for <see cref="StackFileKind.Text"/>; null otherwise.</param>
 public sealed record StackFileContent(StackFileEntry File, CommitSha Commit, string? Text, FileCommit? LastCommit);
@@ -236,7 +242,8 @@ public sealed class StackFilesService(
             loaded.Stack.ComposePath.Directory, loaded.Stack.ComposePath.FileName,
             files.Values.OrderBy(f => f.Entry.Path, StringComparer.Ordinal).Select(f => f.Entry).ToList(),
             snapshot.SkippedPaths,
-            Model(loaded.Stack, snapshot, files));
+            Model(loaded.Stack, snapshot, files),
+            Editing(loaded));
     }
 
     /// <exception cref="NotFoundException">No such stack, commit on its branch, or file at the commit.</exception>
@@ -303,7 +310,7 @@ public sealed class StackFilesService(
                 b is { Entry.Kind: StackFileKind.Text } && kind == StackFileKind.Text ? Decode(b.Content) : null));
         }
 
-        var (effects, volumes, partial) = Effects(loaded.Stack, old, next, changes);
+        var (effects, volumes, partial) = Effects(outliner, loaded.Stack, old, next, changes);
         return new StackChanges(
             deployed,
             head,
@@ -398,7 +405,8 @@ public sealed class StackFilesService(
             drifted.OrderBy(d => d.Path, StringComparer.Ordinal).ToList());
     }
 
-    private (List<StackChangeEffect> Effects, List<string> Volumes, bool Partial) Effects(
+    internal static (List<StackChangeEffect> Effects, List<string> Volumes, bool Partial) Effects(
+        IComposeOutliner outliner,
         Stack stack,
         Dictionary<string, LoadedFile> old,
         Dictionary<string, LoadedFile> next,
@@ -575,7 +583,7 @@ public sealed class StackFilesService(
         return string.Join('/', parts);
     }
 
-    private static Dictionary<string, LoadedFile> Entries(Stack stack, GitSnapshot snapshot)
+    internal static Dictionary<string, LoadedFile> Entries(Stack stack, GitSnapshot snapshot)
     {
         var directory = stack.ComposePath.Directory;
         var attributeFiles = (snapshot.OuterAttributes ?? [])
@@ -599,14 +607,14 @@ public sealed class StackFilesService(
         return entries;
     }
 
-    private static string RepositoryPath(Stack stack, string path) => Join(stack.ComposePath.Directory, path);
+    internal static string RepositoryPath(Stack stack, string path) => Join(stack.ComposePath.Directory, path);
 
     private static string Join(string directory, string path) =>
         directory.Length == 0 ? path : path.Length == 0 ? directory : $"{directory}/{path}";
 
     private static readonly UTF8Encoding Strict = new(false, throwOnInvalidBytes: true);
 
-    private static bool IsText(byte[] content)
+    internal static bool IsText(byte[] content)
     {
         if (content.AsSpan().IndexOf((byte)0) >= 0)
         {
@@ -624,7 +632,7 @@ public sealed class StackFilesService(
         }
     }
 
-    private static string Decode(byte[] content)
+    internal static string Decode(byte[] content)
     {
         var text = Encoding.UTF8.GetString(content);
         return text.Length > 0 && text[0] == '﻿' ? text[1..] : text;
@@ -726,10 +734,24 @@ public sealed class StackFilesService(
                 $"Environment '{environment.Name}' may not use repository '{repository.Name}' through its connection.");
         }
 
-        return new LoadedStack(stack, environment, repository, connection);
+        return new LoadedStack(
+            stack, environment, repository, connection,
+            AccessPolicy.CanPerform(actor, environment, stack, assignments, Permission.Deploy));
     }
 
-    private sealed record LoadedStack(Stack Stack, DockerEnvironment Environment, GitRepository Repository, GitConnection? Connection);
+    private StackFileEditing Editing(LoadedStack loaded)
+    {
+        if (!loaded.CanDeploy)
+        {
+            return new StackFileEditing(false, null, false);
+        }
 
-    private sealed record LoadedFile(StackFileEntry Entry, byte[] Content);
+        var unavailable = StackFileEditService.Unavailable(loaded.Stack, loaded.Repository, loaded.Connection, currentActor.ApiTokenId is not null);
+        return new StackFileEditing(unavailable is null, unavailable, loaded.Stack.RequireSignedCommits);
+    }
+
+    private sealed record LoadedStack(
+        Stack Stack, DockerEnvironment Environment, GitRepository Repository, GitConnection? Connection, bool CanDeploy);
+
+    internal sealed record LoadedFile(StackFileEntry Entry, byte[] Content);
 }

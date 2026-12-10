@@ -186,3 +186,10 @@ public readonly record struct UpdateRunId(Guid Value) : IStronglyTypedId<UpdateR
     public static UpdateRunId From(Guid value) => new(value);
     public override string ToString() => Value.ToString();
 }
+
+public readonly record struct FileEditRecordId(Guid Value) : IStronglyTypedId<FileEditRecordId>
+{
+    public static FileEditRecordId New() => new(Guid.CreateVersion7());
+    public static FileEditRecordId From(Guid value) => new(value);
+    public override string ToString() => Value.ToString();
+}

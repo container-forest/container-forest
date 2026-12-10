@@ -106,13 +106,17 @@ public sealed class VerifyCommitStep(CommitEndorsementService endorsements) : ID
         {
             context.Deployment.RecordReencryption(reencryption.Id, root);
         }
+        else if (result.FileEdit is { } fileEdit)
+        {
+            context.Deployment.RecordFileEdit(fileEdit.Id, root);
+        }
         else
         {
             context.Deployment.RecordSigned(signer!.UserId, signer.UserName, signer.Fingerprint);
         }
 
         signer?.Key.RecordUse(context.Now);
-        var byAggregator = result.Update is not null || result.SecretEdit is not null || result.Reencryption is not null;
+        var byAggregator = result.Update is not null || result.SecretEdit is not null || result.Reencryption is not null || result.FileEdit is not null;
         context.Info(byAggregator ? $"Endorsed: {result.Detail}." : $"Commit {commit.Short} is {result.Detail}.");
     }
 }

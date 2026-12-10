@@ -269,7 +269,9 @@ internal sealed partial class LibGit2SharpGitSource(
                 paths,
                 Content(before),
                 Content(after),
-                ModeChanged: before is not null && after is not null && before.Mode != after.Mode);
+                ModeChanged: before is not null && after is not null && before.Mode != after.Mode,
+                AfterExists: after is not null,
+                AfterIsRegular: after is { Mode: Mode.NonExecutableFile, TargetType: TreeEntryTargetType.Blob });
         }, cancellationToken);
 
     private static byte[]? Content(TreeEntry? entry)
@@ -296,15 +298,44 @@ internal sealed partial class LibGit2SharpGitSource(
         {
             using var repository = OpenFetched(cacheKey, file.Parent, out var parent);
             var definition = TreeDefinition.From(parent.Tree);
-            foreach (var change in file.Files)
+            foreach (var change in file.Changes)
             {
-                if (parent.Tree[change.Path] is not { TargetType: TreeEntryTargetType.Blob } existing || existing.Mode == Mode.SymbolicLink)
+                var existing = parent.Tree[change.Path];
+                var isFile = existing is { TargetType: TreeEntryTargetType.Blob } && existing.Mode != Mode.SymbolicLink;
+                if (change.Content is null)
+                {
+                    if (!isFile)
+                    {
+                        throw new DeploymentFailedException($"'{change.Path}' is not a file at commit {file.Parent.Short}.");
+                    }
+
+                    definition.Remove(change.Path);
+                    continue;
+                }
+
+                if (existing is null && change.MayCreate)
+                {
+                    // A new file must not be under a file or a link: git would refuse such a tree on checkout.
+                    var parts = change.Path.Split('/');
+                    for (var depth = 1; depth < parts.Length; depth++)
+                    {
+                        if (parent.Tree[string.Join('/', parts[..depth])] is { TargetType: not TreeEntryTargetType.Tree })
+                        {
+                            throw new DeploymentFailedException($"'{change.Path}' cannot be created: '{string.Join('/', parts[..depth])}' is a file.");
+                        }
+                    }
+
+                    definition.Add(change.Path, repository.ObjectDatabase.CreateBlob(new MemoryStream(change.Content)), Mode.NonExecutableFile);
+                    continue;
+                }
+
+                if (!isFile)
                 {
                     throw new DeploymentFailedException($"'{change.Path}' is not a file at commit {file.Parent.Short}.");
                 }
 
                 var blob = repository.ObjectDatabase.CreateBlob(new MemoryStream(change.Content));
-                definition.Add(change.Path, blob, existing.Mode);
+                definition.Add(change.Path, blob, existing!.Mode);
             }
 
             var tree = repository.ObjectDatabase.CreateTree(definition);

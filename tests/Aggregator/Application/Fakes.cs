@@ -664,6 +664,13 @@ internal sealed class InMemorySecretEditRecords
         Task.FromResult(Items.SingleOrDefault(r => r.StackId == stackId && r.Commit == commit));
 }
 
+internal sealed class InMemoryFileEditRecords
+    : InMemoryRepository<FileEditRecord, FileEditRecordId>, IFileEditRecordRepository
+{
+    public Task<FileEditRecord?> FindByCommitAsync(StackId stackId, CommitSha commit, CancellationToken cancellationToken) =>
+        Task.FromResult(Items.SingleOrDefault(r => r.StackId == stackId && r.Commit == commit));
+}
+
 /// <summary>
 /// Applies image changes as plain text replacements, one per change: enough to check the endorsement of update commits
 /// without YAML, which the infrastructure tests cover.

@@ -34,6 +34,9 @@ public enum DeploymentTrigger
 
     /// <summary>The aggregator committed a secret a user edited in the panel (ADR-0020) and deploys exactly that commit.</summary>
     SecretEdit,
+
+    /// <summary>The aggregator committed plain files a user edited in the panel (ADR-0028) and deploys exactly that commit.</summary>
+    FileEdit,
 }
 
 /// <summary>Whether someone who may deploy the stack endorsed the deployed content (ADR-0011).</summary>
@@ -72,6 +75,13 @@ public enum CommitEndorsement
 
     /// <summary>Not endorsed; the deployment failed before the secrets were decrypted.</summary>
     Rejected,
+
+    /// <summary>
+    /// A file edit commit of the aggregator (ADR-0028) on top of endorsed content, possibly among other aggregator
+    /// commits: its record matches and the editor may deploy the stack. <see cref="Deployment.SignedBy"/> is the signer
+    /// of the content under the aggregator's commits, if signed.
+    /// </summary>
+    FileEdit,
 }
 
 /// <summary>Why a commit was not endorsed.</summary>
@@ -108,6 +118,9 @@ public enum EndorsementProblem
 
     /// <summary>A re-encryption commit whose record does not match, or whose files no longer decrypt to the parent's plain text.</summary>
     ReencryptionMismatch,
+
+    /// <summary>A file edit commit whose record does not match, or whose editor may no longer deploy the stack.</summary>
+    FileEditMismatch,
 }
 
 public enum DeploymentLogLevel
@@ -248,6 +261,9 @@ public sealed class Deployment : Entity<DeploymentId>
     /// <summary>The re-encryption commit (ADR-0024) on top of the endorsed content, when one endorsed the commit.</summary>
     public ReencryptionRecordId? ReencryptionId { get; private set; }
 
+    /// <summary>The file edit that endorsed the commit, or that queued a <see cref="DeploymentTrigger.FileEdit"/>.</summary>
+    public FileEditRecordId? FileEditId { get; private set; }
+
     /// <summary>
     /// The deployment found that the commit changes nothing the stack runs: only recipients of sops files whose plain
     /// text is what was deployed (ADR-0024 point 7). It ended without reaching the agent; the stack's deployed commit
@@ -327,6 +343,18 @@ public sealed class Deployment : Entity<DeploymentId>
         };
 
     /// <summary>
+    /// Deploys the file edit commit the aggregator has just pushed (ADR-0028) for <paramref name="editedBy"/>, pinned to
+    /// it as for a secret edit. Images are pulled only when missing; a new image in the compose file is missing anyway.
+    /// </summary>
+    public static Deployment QueueFromFileEdit(
+        StackId stackId, CommitSha commit, FileEditRecordId recordId, UserId editedBy, string editedByName, DateTimeOffset now) =>
+        new(DeploymentId.New(), stackId, DeploymentTrigger.FileEdit, editedBy, editedByName, ImagePullPolicy.Missing, now)
+        {
+            Commit = commit,
+            FileEditId = recordId,
+        };
+
+    /// <summary>
     /// Deploys <paramref name="commit"/>, one the stack ran before, instead of the branch head. Images are pulled only
     /// when missing: the commit names the images it ran with.
     /// </summary>
@@ -350,7 +378,7 @@ public sealed class Deployment : Entity<DeploymentId>
 
     /// <summary>True when the deployment must use <see cref="Commit"/> instead of the branch head.</summary>
     public bool IsPinned => Trigger is DeploymentTrigger.Rehydrate or DeploymentTrigger.ImageUpdate or DeploymentTrigger.Rollback
-        or DeploymentTrigger.SecretEdit;
+        or DeploymentTrigger.SecretEdit or DeploymentTrigger.FileEdit;
 
     /// <summary>True for deployments a user started by hand.</summary>
     public bool IsByHand => Trigger is DeploymentTrigger.Manual or DeploymentTrigger.Rollback;
@@ -415,6 +443,19 @@ public sealed class Deployment : Entity<DeploymentId>
         Endorsement = CommitEndorsement.SecretEdit;
         EndorsementProblem = null;
         SecretEditId = recordId;
+        SignedBy = signer?.Id;
+        SignerName = signer?.Name;
+        SigningKeyFingerprint = signer?.Fingerprint;
+    }
+
+    /// <summary>The commit is a file edit commit of the aggregator on endorsed content (ADR-0028).</summary>
+    /// <param name="signer">Who signed the content under the aggregator's commits; null when it was approved by its SHA instead.</param>
+    public void RecordFileEdit(FileEditRecordId recordId, (UserId Id, string Name, string Fingerprint)? signer)
+    {
+        EnsureStatus(DeploymentStatus.Running);
+        Endorsement = CommitEndorsement.FileEdit;
+        EndorsementProblem = null;
+        FileEditId = recordId;
         SignedBy = signer?.Id;
         SignerName = signer?.Name;
         SigningKeyFingerprint = signer?.Fingerprint;

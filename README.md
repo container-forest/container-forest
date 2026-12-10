@@ -3,8 +3,8 @@
 container-forest is GitOps for Docker Compose across several servers. Push to git and your stacks deploy. You can manage them from a web panel, a CLI or Discord. Secrets live in the same repository, encrypted with SOPS, and only the central service can decrypt them. No Kubernetes, Swarm or other orchestrator needed, just Docker on each server.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/stacks-forest-dark.webp">
-  <img alt="Stacks of an environment in the panel: state, running containers, the git source, the deployed commit and the automation for each stack" src="docs/images/stacks-forest-light.webp">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/home-forest-dark.webp">
+  <img alt="The panel's Home page: every server with its stacks' state, what needs attention, recent deployments and activity" src="docs/images/home-forest-light.webp">
 </picture>
 
 > **Pre-1.0.** container-forest runs real production infrastructure successfully. Until 1.0, a minor release may include breaking changes; the [changelog](CHANGELOG.md) lists them.
@@ -37,6 +37,13 @@ Small setups: one to a handful of servers with plain Docker Compose, no Kubernet
 Not there yet: OIDC sign-in.
 
 ## Screenshots
+
+The stacks of a server: state, running containers, where each comes from, what is deployed and what deploys on its own.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/stacks-forest-dark.webp">
+  <img alt="Stacks of an environment in the panel: state, running containers, the git source, the deployed commit and the automation for each stack" src="docs/images/stacks-forest-light.webp">
+</picture>
 
 A stack: where it comes from, what you can do with it, its containers, resource usage and latest deployments.
 

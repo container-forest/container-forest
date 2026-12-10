@@ -215,6 +215,29 @@ internal sealed partial class LibGit2SharpGitSource(
             return messages.Count > limit ? null : (IReadOnlyList<string>?)messages;
         }, cancellationToken);
 
+    public Task<IReadOnlyList<FileCommit>?> CommitsSinceAsync(
+        GitRepository repository, CommitSha head, CommitSha since, int limit, CancellationToken cancellationToken) =>
+        CommitsSinceAsync(repository.Id.ToString(), head, since, limit, cancellationToken);
+
+    internal Task<IReadOnlyList<FileCommit>?> CommitsSinceAsync(
+        string cacheKey, CommitSha head, CommitSha since, int limit, CancellationToken cancellationToken) =>
+        WithLockAsync(cacheKey, () =>
+        {
+            using var clone = OpenFetched(cacheKey, head, out var commit);
+            if (clone.Lookup<Commit>(since.Value) is not { } ancestor)
+            {
+                return null;
+            }
+
+            var walk = clone.Commits.QueryBy(new CommitFilter
+            {
+                IncludeReachableFrom = commit, ExcludeReachableFrom = ancestor, SortBy = CommitSortStrategies.Topological | CommitSortStrategies.Time,
+            });
+            return (IReadOnlyList<FileCommit>?)walk.Take(limit)
+                .Select(c => new FileCommit(CommitSha.Parse(c.Sha), c.Author.Name, c.Author.When, c.MessageShort))
+                .ToList();
+        }, cancellationToken);
+
     public Task PushAsync(GitRepository repository, GitAccess access, CommitSha commit, BranchName branch, CancellationToken cancellationToken) =>
         PushAsync(repository.Id.ToString(), access.Credentials, commit, branch, cancellationToken);
 

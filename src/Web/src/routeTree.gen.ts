@@ -86,9 +86,13 @@ import { Route as AuthedEnvEnvContainersContainerMetricsRouteImport } from './ro
 import { Route as AuthedEnvEnvContainersContainerTerminalRouteImport } from './routes/_authed/env/$env/containers/$container/terminal'
 import { Route as AuthedEnvEnvStacksStackIndexRouteImport } from './routes/_authed/env/$env/stacks/$stack/index'
 import { Route as AuthedEnvEnvStacksStackAutomationRouteImport } from './routes/_authed/env/$env/stacks/$stack/automation'
+import { Route as AuthedEnvEnvStacksStackComposeRouteRouteImport } from './routes/_authed/env/$env/stacks/$stack/compose/route'
 import { Route as AuthedEnvEnvStacksStackPolicyRouteImport } from './routes/_authed/env/$env/stacks/$stack/policy'
 import { Route as AuthedEnvEnvStacksStackSecretsRouteImport } from './routes/_authed/env/$env/stacks/$stack/secrets'
 import { Route as AuthedEnvEnvStacksStackSettingsRouteImport } from './routes/_authed/env/$env/stacks/$stack/settings'
+import { Route as AuthedEnvEnvStacksStackComposeIndexRouteImport } from './routes/_authed/env/$env/stacks/$stack/compose/index'
+import { Route as AuthedEnvEnvStacksStackComposeChangesRouteImport } from './routes/_authed/env/$env/stacks/$stack/compose/changes'
+import { Route as AuthedEnvEnvStacksStackComposeServicesRouteImport } from './routes/_authed/env/$env/stacks/$stack/compose/services'
 import { Route as AuthedEnvEnvStacksStackDeploymentsIndexRouteImport } from './routes/_authed/env/$env/stacks/$stack/deployments/index'
 import { Route as AuthedEnvEnvStacksStackDeploymentsNumberRouteImport } from './routes/_authed/env/$env/stacks/$stack/deployments/$number'
 
@@ -514,6 +518,12 @@ const AuthedEnvEnvStacksStackAutomationRoute =
     path: '/automation',
     getParentRoute: () => AuthedEnvEnvStacksStackRouteRoute,
   } as any)
+const AuthedEnvEnvStacksStackComposeRouteRoute =
+  AuthedEnvEnvStacksStackComposeRouteRouteImport.update({
+    id: '/compose',
+    path: '/compose',
+    getParentRoute: () => AuthedEnvEnvStacksStackRouteRoute,
+  } as any)
 const AuthedEnvEnvStacksStackPolicyRoute =
   AuthedEnvEnvStacksStackPolicyRouteImport.update({
     id: '/policy',
@@ -531,6 +541,24 @@ const AuthedEnvEnvStacksStackSettingsRoute =
     id: '/settings',
     path: '/settings',
     getParentRoute: () => AuthedEnvEnvStacksStackRouteRoute,
+  } as any)
+const AuthedEnvEnvStacksStackComposeIndexRoute =
+  AuthedEnvEnvStacksStackComposeIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => AuthedEnvEnvStacksStackComposeRouteRoute,
+  } as any)
+const AuthedEnvEnvStacksStackComposeChangesRoute =
+  AuthedEnvEnvStacksStackComposeChangesRouteImport.update({
+    id: '/changes',
+    path: '/changes',
+    getParentRoute: () => AuthedEnvEnvStacksStackComposeRouteRoute,
+  } as any)
+const AuthedEnvEnvStacksStackComposeServicesRoute =
+  AuthedEnvEnvStacksStackComposeServicesRouteImport.update({
+    id: '/services',
+    path: '/services',
+    getParentRoute: () => AuthedEnvEnvStacksStackComposeRouteRoute,
   } as any)
 const AuthedEnvEnvStacksStackDeploymentsIndexRoute =
   AuthedEnvEnvStacksStackDeploymentsIndexRouteImport.update({
@@ -615,6 +643,7 @@ export interface FileRoutesByFullPath {
   '/env/$env/containers/': typeof AuthedEnvEnvContainersIndexRoute
   '/env/$env/keys/': typeof AuthedEnvEnvKeysIndexRoute
   '/env/$env/stacks/': typeof AuthedEnvEnvStacksIndexRoute
+  '/env/$env/stacks/$stack/compose': typeof AuthedEnvEnvStacksStackComposeRouteRouteWithChildren
   '/env/$env/containers/$container/details': typeof AuthedEnvEnvContainersContainerDetailsRoute
   '/env/$env/containers/$container/logs': typeof AuthedEnvEnvContainersContainerLogsRoute
   '/env/$env/containers/$container/metrics': typeof AuthedEnvEnvContainersContainerMetricsRoute
@@ -624,7 +653,10 @@ export interface FileRoutesByFullPath {
   '/env/$env/stacks/$stack/secrets': typeof AuthedEnvEnvStacksStackSecretsRoute
   '/env/$env/stacks/$stack/settings': typeof AuthedEnvEnvStacksStackSettingsRoute
   '/env/$env/stacks/$stack/': typeof AuthedEnvEnvStacksStackIndexRoute
+  '/env/$env/stacks/$stack/compose/changes': typeof AuthedEnvEnvStacksStackComposeChangesRoute
+  '/env/$env/stacks/$stack/compose/services': typeof AuthedEnvEnvStacksStackComposeServicesRoute
   '/env/$env/stacks/$stack/deployments/$number': typeof AuthedEnvEnvStacksStackDeploymentsNumberRoute
+  '/env/$env/stacks/$stack/compose/': typeof AuthedEnvEnvStacksStackComposeIndexRoute
   '/env/$env/stacks/$stack/deployments/': typeof AuthedEnvEnvStacksStackDeploymentsIndexRoute
 }
 export interface FileRoutesByTo {
@@ -697,7 +729,10 @@ export interface FileRoutesByTo {
   '/env/$env/stacks/$stack/secrets': typeof AuthedEnvEnvStacksStackSecretsRoute
   '/env/$env/stacks/$stack/settings': typeof AuthedEnvEnvStacksStackSettingsRoute
   '/env/$env/stacks/$stack': typeof AuthedEnvEnvStacksStackIndexRoute
+  '/env/$env/stacks/$stack/compose/changes': typeof AuthedEnvEnvStacksStackComposeChangesRoute
+  '/env/$env/stacks/$stack/compose/services': typeof AuthedEnvEnvStacksStackComposeServicesRoute
   '/env/$env/stacks/$stack/deployments/$number': typeof AuthedEnvEnvStacksStackDeploymentsNumberRoute
+  '/env/$env/stacks/$stack/compose': typeof AuthedEnvEnvStacksStackComposeIndexRoute
   '/env/$env/stacks/$stack/deployments': typeof AuthedEnvEnvStacksStackDeploymentsIndexRoute
 }
 export interface FileRoutesById {
@@ -773,6 +808,7 @@ export interface FileRoutesById {
   '/_authed/env/$env/containers/': typeof AuthedEnvEnvContainersIndexRoute
   '/_authed/env/$env/keys/': typeof AuthedEnvEnvKeysIndexRoute
   '/_authed/env/$env/stacks/': typeof AuthedEnvEnvStacksIndexRoute
+  '/_authed/env/$env/stacks/$stack/compose': typeof AuthedEnvEnvStacksStackComposeRouteRouteWithChildren
   '/_authed/env/$env/containers/$container/details': typeof AuthedEnvEnvContainersContainerDetailsRoute
   '/_authed/env/$env/containers/$container/logs': typeof AuthedEnvEnvContainersContainerLogsRoute
   '/_authed/env/$env/containers/$container/metrics': typeof AuthedEnvEnvContainersContainerMetricsRoute
@@ -782,7 +818,10 @@ export interface FileRoutesById {
   '/_authed/env/$env/stacks/$stack/secrets': typeof AuthedEnvEnvStacksStackSecretsRoute
   '/_authed/env/$env/stacks/$stack/settings': typeof AuthedEnvEnvStacksStackSettingsRoute
   '/_authed/env/$env/stacks/$stack/': typeof AuthedEnvEnvStacksStackIndexRoute
+  '/_authed/env/$env/stacks/$stack/compose/changes': typeof AuthedEnvEnvStacksStackComposeChangesRoute
+  '/_authed/env/$env/stacks/$stack/compose/services': typeof AuthedEnvEnvStacksStackComposeServicesRoute
   '/_authed/env/$env/stacks/$stack/deployments/$number': typeof AuthedEnvEnvStacksStackDeploymentsNumberRoute
+  '/_authed/env/$env/stacks/$stack/compose/': typeof AuthedEnvEnvStacksStackComposeIndexRoute
   '/_authed/env/$env/stacks/$stack/deployments/': typeof AuthedEnvEnvStacksStackDeploymentsIndexRoute
 }
 export interface FileRouteTypes {
@@ -857,6 +896,7 @@ export interface FileRouteTypes {
     | '/env/$env/containers/'
     | '/env/$env/keys/'
     | '/env/$env/stacks/'
+    | '/env/$env/stacks/$stack/compose'
     | '/env/$env/containers/$container/details'
     | '/env/$env/containers/$container/logs'
     | '/env/$env/containers/$container/metrics'
@@ -866,7 +906,10 @@ export interface FileRouteTypes {
     | '/env/$env/stacks/$stack/secrets'
     | '/env/$env/stacks/$stack/settings'
     | '/env/$env/stacks/$stack/'
+    | '/env/$env/stacks/$stack/compose/changes'
+    | '/env/$env/stacks/$stack/compose/services'
     | '/env/$env/stacks/$stack/deployments/$number'
+    | '/env/$env/stacks/$stack/compose/'
     | '/env/$env/stacks/$stack/deployments/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -939,7 +982,10 @@ export interface FileRouteTypes {
     | '/env/$env/stacks/$stack/secrets'
     | '/env/$env/stacks/$stack/settings'
     | '/env/$env/stacks/$stack'
+    | '/env/$env/stacks/$stack/compose/changes'
+    | '/env/$env/stacks/$stack/compose/services'
     | '/env/$env/stacks/$stack/deployments/$number'
+    | '/env/$env/stacks/$stack/compose'
     | '/env/$env/stacks/$stack/deployments'
   id:
     | '__root__'
@@ -1014,6 +1060,7 @@ export interface FileRouteTypes {
     | '/_authed/env/$env/containers/'
     | '/_authed/env/$env/keys/'
     | '/_authed/env/$env/stacks/'
+    | '/_authed/env/$env/stacks/$stack/compose'
     | '/_authed/env/$env/containers/$container/details'
     | '/_authed/env/$env/containers/$container/logs'
     | '/_authed/env/$env/containers/$container/metrics'
@@ -1023,7 +1070,10 @@ export interface FileRouteTypes {
     | '/_authed/env/$env/stacks/$stack/secrets'
     | '/_authed/env/$env/stacks/$stack/settings'
     | '/_authed/env/$env/stacks/$stack/'
+    | '/_authed/env/$env/stacks/$stack/compose/changes'
+    | '/_authed/env/$env/stacks/$stack/compose/services'
     | '/_authed/env/$env/stacks/$stack/deployments/$number'
+    | '/_authed/env/$env/stacks/$stack/compose/'
     | '/_authed/env/$env/stacks/$stack/deployments/'
   fileRoutesById: FileRoutesById
 }
@@ -1573,6 +1623,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedEnvEnvStacksStackAutomationRouteImport
       parentRoute: typeof AuthedEnvEnvStacksStackRouteRoute
     }
+    '/_authed/env/$env/stacks/$stack/compose': {
+      id: '/_authed/env/$env/stacks/$stack/compose'
+      path: '/compose'
+      fullPath: '/env/$env/stacks/$stack/compose'
+      preLoaderRoute: typeof AuthedEnvEnvStacksStackComposeRouteRouteImport
+      parentRoute: typeof AuthedEnvEnvStacksStackRouteRoute
+    }
     '/_authed/env/$env/stacks/$stack/policy': {
       id: '/_authed/env/$env/stacks/$stack/policy'
       path: '/policy'
@@ -1593,6 +1650,27 @@ declare module '@tanstack/react-router' {
       fullPath: '/env/$env/stacks/$stack/settings'
       preLoaderRoute: typeof AuthedEnvEnvStacksStackSettingsRouteImport
       parentRoute: typeof AuthedEnvEnvStacksStackRouteRoute
+    }
+    '/_authed/env/$env/stacks/$stack/compose/': {
+      id: '/_authed/env/$env/stacks/$stack/compose/'
+      path: '/'
+      fullPath: '/env/$env/stacks/$stack/compose/'
+      preLoaderRoute: typeof AuthedEnvEnvStacksStackComposeIndexRouteImport
+      parentRoute: typeof AuthedEnvEnvStacksStackComposeRouteRoute
+    }
+    '/_authed/env/$env/stacks/$stack/compose/changes': {
+      id: '/_authed/env/$env/stacks/$stack/compose/changes'
+      path: '/changes'
+      fullPath: '/env/$env/stacks/$stack/compose/changes'
+      preLoaderRoute: typeof AuthedEnvEnvStacksStackComposeChangesRouteImport
+      parentRoute: typeof AuthedEnvEnvStacksStackComposeRouteRoute
+    }
+    '/_authed/env/$env/stacks/$stack/compose/services': {
+      id: '/_authed/env/$env/stacks/$stack/compose/services'
+      path: '/services'
+      fullPath: '/env/$env/stacks/$stack/compose/services'
+      preLoaderRoute: typeof AuthedEnvEnvStacksStackComposeServicesRouteImport
+      parentRoute: typeof AuthedEnvEnvStacksStackComposeRouteRoute
     }
     '/_authed/env/$env/stacks/$stack/deployments/': {
       id: '/_authed/env/$env/stacks/$stack/deployments/'
@@ -1769,7 +1847,29 @@ const AuthedEnvEnvContainersContainerRouteRouteWithChildren =
     AuthedEnvEnvContainersContainerRouteRouteChildren,
   )
 
+interface AuthedEnvEnvStacksStackComposeRouteRouteChildren {
+  AuthedEnvEnvStacksStackComposeChangesRoute: typeof AuthedEnvEnvStacksStackComposeChangesRoute
+  AuthedEnvEnvStacksStackComposeServicesRoute: typeof AuthedEnvEnvStacksStackComposeServicesRoute
+  AuthedEnvEnvStacksStackComposeIndexRoute: typeof AuthedEnvEnvStacksStackComposeIndexRoute
+}
+
+const AuthedEnvEnvStacksStackComposeRouteRouteChildren: AuthedEnvEnvStacksStackComposeRouteRouteChildren =
+  {
+    AuthedEnvEnvStacksStackComposeChangesRoute:
+      AuthedEnvEnvStacksStackComposeChangesRoute,
+    AuthedEnvEnvStacksStackComposeServicesRoute:
+      AuthedEnvEnvStacksStackComposeServicesRoute,
+    AuthedEnvEnvStacksStackComposeIndexRoute:
+      AuthedEnvEnvStacksStackComposeIndexRoute,
+  }
+
+const AuthedEnvEnvStacksStackComposeRouteRouteWithChildren =
+  AuthedEnvEnvStacksStackComposeRouteRoute._addFileChildren(
+    AuthedEnvEnvStacksStackComposeRouteRouteChildren,
+  )
+
 interface AuthedEnvEnvStacksStackRouteRouteChildren {
+  AuthedEnvEnvStacksStackComposeRouteRoute: typeof AuthedEnvEnvStacksStackComposeRouteRouteWithChildren
   AuthedEnvEnvStacksStackAutomationRoute: typeof AuthedEnvEnvStacksStackAutomationRoute
   AuthedEnvEnvStacksStackPolicyRoute: typeof AuthedEnvEnvStacksStackPolicyRoute
   AuthedEnvEnvStacksStackSecretsRoute: typeof AuthedEnvEnvStacksStackSecretsRoute
@@ -1781,6 +1881,8 @@ interface AuthedEnvEnvStacksStackRouteRouteChildren {
 
 const AuthedEnvEnvStacksStackRouteRouteChildren: AuthedEnvEnvStacksStackRouteRouteChildren =
   {
+    AuthedEnvEnvStacksStackComposeRouteRoute:
+      AuthedEnvEnvStacksStackComposeRouteRouteWithChildren,
     AuthedEnvEnvStacksStackAutomationRoute:
       AuthedEnvEnvStacksStackAutomationRoute,
     AuthedEnvEnvStacksStackPolicyRoute: AuthedEnvEnvStacksStackPolicyRoute,

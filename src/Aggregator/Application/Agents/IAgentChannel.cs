@@ -104,6 +104,10 @@ public interface IAgentChannel
     /// <exception cref="AgentCommandFailedException">With <see cref="AgentErrorKind.Unsupported"/> for an agent too old for it.</exception>
     Task<ContainerInspection> InspectContainerAsync(EnvironmentId environmentId, string containerId, CancellationToken cancellationToken);
 
+    /// <summary>Git's blob ids of the stack's deployed files on the host, except secrets; null when it was never deployed there.</summary>
+    /// <exception cref="AgentCommandFailedException">With <see cref="AgentErrorKind.Unsupported"/> for an agent too old for it.</exception>
+    Task<IReadOnlyList<HostStackFile>?> HashStackFilesAsync(EnvironmentId environmentId, StackName stackName, CancellationToken cancellationToken);
+
     Task<IReadOnlyList<ContainerLogLine>> ReadContainerLogsAsync(
         EnvironmentId environmentId, string containerId, ContainerLogQuery query, CancellationToken cancellationToken);
 
@@ -301,4 +305,17 @@ public enum LogStream
 {
     Stdout,
     Stderr,
+}
+
+/// <summary>A deployed file of a stack as it is on the host.</summary>
+/// <param name="Path">Relative to the stack directory; the compose file is <see cref="StackBundle.ComposeFileName"/>.</param>
+/// <param name="BlobSha">Git's blob id of its content; null unless <paramref name="State"/> is <see cref="HostFileState.Present"/>.</param>
+public sealed record HostStackFile(string Path, HostFileState State, string? BlobSha);
+
+public enum HostFileState
+{
+    Present,
+    Missing,
+    NotAFile,
+    TooLarge,
 }

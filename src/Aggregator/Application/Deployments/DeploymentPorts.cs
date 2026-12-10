@@ -232,6 +232,14 @@ public interface ICommitInspector
     /// <exception cref="DeploymentFailedException">The head has not been fetched.</exception>
     Task<IReadOnlyList<string>?> MessagesSinceAsync(
         GitRepository repository, CommitSha head, CommitSha since, int limit, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The commits reachable from <paramref name="head"/> and not from <paramref name="since"/>, newest first, at most
+    /// <paramref name="limit"/>; null when <paramref name="since"/> is not in the clone.
+    /// </summary>
+    /// <exception cref="DeploymentFailedException">The head has not been fetched.</exception>
+    Task<IReadOnlyList<FileCommit>?> CommitsSinceAsync(
+        GitRepository repository, CommitSha head, CommitSha since, int limit, CancellationToken cancellationToken);
 }
 
 /// <summary>A file of a repository at a commit.</summary>

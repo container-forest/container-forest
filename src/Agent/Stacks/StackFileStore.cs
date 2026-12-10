@@ -125,6 +125,64 @@ public sealed class StackFileStore(IOptions<AgentOptions> options, ILogger<Stack
         DeleteDirectory(SecretsDirectory(stackName) + ".prev");
     }
 
+    public async Task<IReadOnlyList<HashedStackFile>?> HashAsync(string stackName, long maxBytes, CancellationToken cancellationToken)
+    {
+        if (await ReadManifestAsync(stackName, cancellationToken) is not { } manifest)
+        {
+            return null;
+        }
+
+        var directory = StackDirectory(stackName);
+        var files = new List<HashedStackFile>();
+        foreach (var entry in manifest.Files.Where(f => !f.Secret))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            string target;
+            try
+            {
+                target = StackLayout.ResolveIn(directory, entry.Path);
+            }
+            catch (InvalidCommandArgumentException)
+            {
+                continue;
+            }
+
+            // A container may have replaced a directory on the way with a link: never read through one.
+            var info = new FileInfo(target);
+            if (LinkedOrFileAncestor(directory, target) is not null || info.LinkTarget is not null || Directory.Exists(target))
+            {
+                files.Add(new HashedStackFile(entry.Path, HashedFileState.NotAFile, null));
+            }
+            else if (!info.Exists)
+            {
+                files.Add(new HashedStackFile(entry.Path, HashedFileState.Missing, null));
+            }
+            else if (info.Length > maxBytes)
+            {
+                files.Add(new HashedStackFile(entry.Path, HashedFileState.TooLarge, null));
+            }
+            else
+            {
+                var content = await File.ReadAllBytesAsync(target, cancellationToken);
+                files.Add(new HashedStackFile(entry.Path, HashedFileState.Present, BlobSha(content)));
+            }
+        }
+
+        return files;
+    }
+
+    /// <summary>The id git gives a blob with this content: SHA-1 of "blob &lt;length&gt;\0" and the content.</summary>
+    internal static string BlobSha(byte[] content)
+    {
+        var header = System.Text.Encoding.ASCII.GetBytes($"blob {content.Length}\0");
+#pragma warning disable CA5350 // Git's object ids are SHA-1; this is an id to compare with git's, not a security boundary.
+        using var sha = System.Security.Cryptography.IncrementalHash.CreateHash(System.Security.Cryptography.HashAlgorithmName.SHA1);
+#pragma warning restore CA5350
+        sha.AppendData(header);
+        sha.AppendData(content);
+        return Convert.ToHexStringLower(sha.GetHashAndReset());
+    }
+
     private string StackDirectory(string stackName) => Path.Combine(options.Value.StacksRoot, stackName);
 
     private string SecretsDirectory(string stackName) => Path.Combine(options.Value.SecretsDirectory, stackName);

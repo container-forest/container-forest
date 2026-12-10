@@ -73,6 +73,8 @@ message ControllerMessage {
     PullSystemImage        pull_system_image        = 29;
     UpdateSystemContainers update_system_containers = 30;
     GetSystemUpdate        get_system_update        = 31;
+    // The stack's Compose tab: which deployed files changed on the host.
+    HashStackFiles         hash_stack_files         = 32;
   }
 }
 
@@ -249,6 +251,7 @@ message CommandResult {
     TerminalStarted terminal_started = 13;
     ContainerDetails container_details = 14;
     SystemUpdateStatus system_update = 15;
+    StackFileHashes stack_file_hashes = 16;
   }
 }
 
@@ -379,6 +382,36 @@ message DeployStack {
   // Absolute host paths of bind-mount sources. Right before compose up the agent fails the command with
   // ERROR_CODE_COMMAND_FAILED when one of them goes through a symbolic link or cannot be inspected.
   repeated string verify_paths = 9;
+}
+
+// Hashes the files the agent wrote into the stack directory at its last deployment (its manifest), except secrets,
+// so the aggregator can tell which of them changed on the host since: someone edited a mounted config by hand.
+// Nothing changes on the host and no content leaves it, only git's blob ids. The result carries StackFileHashes; an
+// agent without this command answers ERROR_CODE_UNSUPPORTED.
+message HashStackFiles {
+  string stack_name = 1;
+}
+
+// deployed is false when the stack has no manifest: it was never deployed on this host.
+message StackFileHashes {
+  bool deployed = 1;
+  repeated StackFileHash files = 2;
+}
+
+// path is relative to the stack directory, as in StackFile; blob_sha is git's blob id of the file's content (SHA-1 of
+// "blob <length>\0" and the content), set only when state is PRESENT.
+message StackFileHash {
+  string path = 1;
+  StackFileState state = 2;
+  string blob_sha = 3;
+}
+
+enum StackFileState {
+  STACK_FILE_STATE_UNSPECIFIED = 0;
+  STACK_FILE_STATE_PRESENT = 1;
+  STACK_FILE_STATE_MISSING = 2;
+  STACK_FILE_STATE_NOT_A_FILE = 3;   // a directory, or a symbolic link on the way to it
+  STACK_FILE_STATE_TOO_LARGE = 4;    // larger than the agent hashes
 }
 
 // Renders the bundle with `docker compose config --format json` in a throwaway directory on tmpfs, with the same files,

@@ -139,6 +139,9 @@ public class SkipUnchangedStepTests
         public Task<IReadOnlyList<string>?> MessagesSinceAsync(GitRepository repository, CommitSha head, CommitSha since, int limit, CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<string>?>(Messages);
 
+        public Task<IReadOnlyList<FileCommit>?> CommitsSinceAsync(GitRepository repository, CommitSha head, CommitSha since, int limit, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<FileCommit>?>([]);
+
         public Task<IReadOnlyList<ChangedPath>> ChangedPathsAsync(GitRepository repository, CommitSha from, CommitSha to, CancellationToken cancellationToken) =>
             Task.FromResult(Changed);
 

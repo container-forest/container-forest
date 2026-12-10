@@ -97,6 +97,49 @@ export const stackSecretsQuery = (stackId: string, commit?: string) =>
       unwrap(await api.GET("/api/stacks/{id}/secrets", { params: { path: { id: stackId }, query: { commit } }, signal })),
   });
 
+/** The stack's files in git (the Compose tab): a deployment event makes all of them stale. */
+export const stackFilesKey = (stackId: string) => ["stacks", stackId, "files"] as const;
+
+/** The stack directory's files and its compose outline at a commit: the deployed one by default. */
+export const stackFilesQuery = (stackId: string, commit?: string) =>
+  queryOptions({
+    queryKey: [...stackFilesKey(stackId), "tree", commit ?? "deployed"],
+    queryFn: async ({ signal }) =>
+      unwrap(await api.GET("/api/stacks/{id}/files", { params: { path: { id: stackId }, query: { commit } }, signal })),
+    staleTime: 60_000,
+  });
+
+/** One file's text at a commit; sops files and binary files come without text. */
+export const stackFileContentQuery = (stackId: string, path: string, commit: string) =>
+  queryOptions({
+    queryKey: [...stackFilesKey(stackId), "content", commit, path],
+    queryFn: async ({ signal }) =>
+      unwrap(
+        await api.GET("/api/stacks/{id}/files/content", { params: { path: { id: stackId }, query: { path, commit } }, signal }),
+      ),
+    // Content at a commit never changes.
+    staleTime: Infinity,
+  });
+
+/** What the branch head changes against the deployed commit, and what deploying it would do. */
+export const stackFileChangesQuery = (stackId: string) =>
+  queryOptions({
+    queryKey: [...stackFilesKey(stackId), "changes"],
+    queryFn: async ({ signal }) =>
+      unwrap(await api.GET("/api/stacks/{id}/files/changes", { params: { path: { id: stackId } }, signal })),
+    staleTime: 60_000,
+  });
+
+/** The deployed files that differ on the host: asks the agent, so it is not retried and kept for a while. */
+export const stackFileDriftQuery = (stackId: string) =>
+  queryOptions({
+    queryKey: [...stackFilesKey(stackId), "drift"],
+    queryFn: async ({ signal }) =>
+      unwrap(await api.GET("/api/stacks/{id}/files/drift", { params: { path: { id: stackId } }, signal })),
+    staleTime: 5 * 60_000,
+    retry: false,
+  });
+
 /** The commits on the stack's branch that changed one of its secret files, newest first. */
 export const stackSecretHistoryQuery = (stackId: string, path: string) =>
   queryOptions({

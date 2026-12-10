@@ -26,4 +26,24 @@ public interface IStackFileStore
 
     /// <summary>Removes all secret files of the stack, e.g. after its containers are removed.</summary>
     void DeleteSecrets(string stackName);
+
+    /// <summary>
+    /// Git's blob ids of the files the last deployment wrote into the stack directory, except secrets; nothing is
+    /// changed. Null when the stack has no manifest.
+    /// </summary>
+    /// <param name="maxBytes">Files larger than this are reported as too large, not read.</param>
+    Task<IReadOnlyList<HashedStackFile>?> HashAsync(string stackName, long maxBytes, CancellationToken cancellationToken);
+}
+
+/// <summary>A deployed file as it is on the host now.</summary>
+/// <param name="Path">Relative to the stack directory, as in the manifest.</param>
+/// <param name="BlobSha">Git's blob id of the content; null unless <paramref name="State"/> is <see cref="HashedFileState.Present"/>.</param>
+public sealed record HashedStackFile(string Path, HashedFileState State, string? BlobSha);
+
+public enum HashedFileState
+{
+    Present,
+    Missing,
+    NotAFile,
+    TooLarge,
 }

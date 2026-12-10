@@ -80,3 +80,6 @@ export { default as BoltIcon } from "~icons/material-symbols/bolt-outline-rounde
 export { default as CommitIcon } from "~icons/material-symbols/commit-rounded";
 export { default as BranchIcon } from "~icons/material-symbols/fork-right-rounded";
 export { default as UpgradeIcon } from "~icons/material-symbols/upgrade-rounded";
+export { default as FileIcon } from "~icons/material-symbols/description-outline-rounded";
+export { default as FolderIcon } from "~icons/material-symbols/folder-outline-rounded";
+export { default as FolderOpenIcon } from "~icons/material-symbols/folder-open-outline-rounded";

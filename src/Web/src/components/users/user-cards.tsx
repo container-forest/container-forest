@@ -276,8 +276,12 @@ export function RolesCard({ user, assignments }: { user: User; assignments: Role
                         changeRole.mutate({ assignmentId: assignment.id, role: role as Role });
                       }}
                     >
-                      <SelectTrigger size="sm" className="w-28 sm:w-36" aria-label={t("user.roles.role")}>
-                        <SelectValue />
+                      <SelectTrigger size="sm" className="min-w-24 @lg:min-w-36" aria-label={t("user.roles.role")}>
+                        {/* Sized to the role's name; a narrow table shows its short name so the row still fits. */}
+                        <SelectValue>
+                          <span className="@lg:hidden">{t(`users.list.roleShort.${assignment.role}`)}</span>
+                          <span className="hidden @lg:inline">{t(`roles.${assignment.role}`)}</span>
+                        </SelectValue>
                       </SelectTrigger>
                       <SelectContent>
                         {rolesFor(assignment.stackId).map((role) => (

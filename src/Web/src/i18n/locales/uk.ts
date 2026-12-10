@@ -1828,6 +1828,7 @@ const uk: Translation = {
       atDeployed: "Розгорнутий коміт {{commit}}",
       atHead: "Голова гілки {{commit}}, не розгорнута",
       atCommit: "Коміт {{commit}}",
+      directory: "тека стеку",
       commit: "Коміт",
       choice: { deployed: "Розгорнутий · {{commit}}", head: "Голова гілки · {{commit}}", other: "Коміт · {{commit}}" },
       neverDeployed: "Стек ще не розгортали: це голова його гілки.",

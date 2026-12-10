@@ -127,7 +127,7 @@ export function filesUnder(files: readonly StackFile[], source: string): StackFi
   return files.filter((f) => f.path === path || f.path.startsWith(`${path}/`));
 }
 
-/** A token of a highlighted YAML line. */
+/** A token of a highlighted YAML or JSON line. */
 export interface Token {
   kind: "key" | "comment" | "string" | "value" | "punct" | "plain";
   text: string;
@@ -188,9 +188,43 @@ function commentStart(line: string): number {
   return -1;
 }
 
-/** Whether a file is shown with YAML colours. */
-export function isYaml(path: string): boolean {
-  return /\.ya?ml$/i.test(path);
+/**
+ * A small JSON highlighter for one line: object keys, strings, numbers and literals, and punctuation. JSON strings
+ * can't span lines, so a line is enough; text that isn't JSON stays plain.
+ */
+export function highlightJson(line: string): Token[] {
+  const tokens: Token[] = [];
+  const pattern = /("(?:[^"\\]|\\.)*"?)(\s*:)?|(-?\d[\d.eE+-]*|true|false|null)\b|([{}[\],:]+)|(\s+|[^\s"{}[\],:]+)/gy;
+  for (let match = pattern.exec(line); match && match[0] !== ""; match = pattern.exec(line)) {
+    const [, string, colon, literal, punct] = match;
+    if (string !== undefined) {
+      tokens.push({ kind: colon ? "key" : "string", text: string });
+      if (colon) tokens.push({ kind: "punct", text: colon });
+    } else if (literal !== undefined) {
+      tokens.push({ kind: "value", text: literal });
+    } else if (punct !== undefined) {
+      tokens.push({ kind: "punct", text: punct });
+    } else {
+      tokens.push({ kind: "plain", text: match[0] });
+    }
+  }
+
+  return tokens;
+}
+
+/** The languages a file can be coloured as. */
+export type CodeLanguage = "yaml" | "json";
+
+/** Which colours a file is shown with, by its extension; undefined for plain text. */
+export function codeLanguage(path: string): CodeLanguage | undefined {
+  if (/\.ya?ml$/i.test(path)) return "yaml";
+  if (/\.json$/i.test(path)) return "json";
+  return undefined;
+}
+
+/** The tokens of one line in a language. */
+export function highlightLine(line: string, language: CodeLanguage): Token[] {
+  return language === "json" ? highlightJson(line) : highlightYaml(line);
 }
 
 /** A line of a diff hunk, with its numbers on both sides. */

@@ -1,4 +1,5 @@
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
+import { json as jsonLanguage } from "@codemirror/lang-json";
 import { yaml as yamlLanguage } from "@codemirror/lang-yaml";
 import { HighlightStyle, bracketMatching, indentOnInput, syntaxHighlighting } from "@codemirror/language";
 import { highlightSelectionMatches, search, searchKeymap } from "@codemirror/search";
@@ -14,8 +15,15 @@ import {
 } from "@codemirror/view";
 import { tags } from "@lezer/highlight";
 import { useEffect, useRef } from "react";
+import type { CodeLanguage } from "@/features/compose/model";
 
-/** The panel's colours for YAML, as the read-only viewer shows them (`tokenClass` in compose-files). */
+function languageSupport(language: CodeLanguage | undefined) {
+  if (language === "yaml") return yamlLanguage();
+  if (language === "json") return jsonLanguage();
+  return [];
+}
+
+/** The panel's colours for YAML and JSON, as the read-only viewer shows them (`tokenClass` in compose-files). */
 const highlight = HighlightStyle.define([
   { tag: [tags.propertyName, tags.definition(tags.propertyName)], color: "var(--primary)" },
   { tag: tags.comment, color: "var(--muted-foreground)", fontStyle: "italic" },
@@ -57,8 +65,8 @@ const theme = EditorView.theme({
 export interface CodeEditorProps {
   value: string;
   onChange: (value: string) => void;
-  /** YAML colours and indentation; plain text otherwise. */
-  yaml?: boolean;
+  /** YAML or JSON colours and indentation; plain text otherwise. */
+  language?: CodeLanguage;
   ariaLabel: string;
   placeholder?: string;
   autoFocus?: boolean;
@@ -66,9 +74,9 @@ export interface CodeEditorProps {
 
 /**
  * A CodeMirror 6 editor for one text file: line numbers, history, search (Ctrl/Cmd-F), Tab indents, and YAML
- * colours for compose files. Long lines wrap: nothing scrolls sideways. Loaded on demand (`LazyCodeEditor`).
+ * or JSON colours by the file's extension. Long lines wrap: nothing scrolls sideways. Loaded on demand (`LazyCodeEditor`).
  */
-export default function CodeEditor({ value, onChange, yaml, ariaLabel, placeholder, autoFocus }: CodeEditorProps) {
+export default function CodeEditor({ value, onChange, language: code, ariaLabel, placeholder, autoFocus }: CodeEditorProps) {
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView>(undefined);
   const changed = useRef(onChange);
@@ -91,7 +99,7 @@ export default function CodeEditor({ value, onChange, yaml, ariaLabel, placehold
           highlightSelectionMatches(),
           search({ top: true }),
           syntaxHighlighting(highlight),
-          language.current.of(yaml ? yamlLanguage() : []),
+          language.current.of(languageSupport(code)),
           EditorView.lineWrapping,
           EditorState.tabSize.of(2),
           // A file with Windows line ends keeps them: CodeMirror would otherwise write it back with \n.
@@ -124,8 +132,8 @@ export default function CodeEditor({ value, onChange, yaml, ariaLabel, placehold
   }, [value]);
 
   useEffect(() => {
-    view.current?.dispatch({ effects: language.current.reconfigure(yaml ? yamlLanguage() : []) });
-  }, [yaml]);
+    view.current?.dispatch({ effects: language.current.reconfigure(languageSupport(code)) });
+  }, [code]);
 
   return <div ref={host} className="min-w-0" />;
 }

@@ -50,6 +50,7 @@ import {
   shortCommit,
 } from "@/features/stacks/model";
 import { cn } from "@/lib/utils";
+import { codeLanguage } from "@/features/compose/model";
 import { deploymentLink } from "@/features/navigation/paths";
 import { useEnvironmentSlug } from "@/components/navigation/use-environment-slug";
 
@@ -473,7 +474,7 @@ function SecretEditorDialog({
             {revealed.unverified && (
               <ErrorText>{t("secrets.editor.unverified")}</ErrorText>
             )}
-            <LazyCodeEditor ariaLabel={file.path} yaml={/\.ya?ml$/i.test(file.path)} autoFocus value={text} onChange={change} />
+            <LazyCodeEditor ariaLabel={file.path} language={codeLanguage(file.path)} autoFocus value={text} onChange={change} />
             <div className="grid gap-2">
               <Label htmlFor="secret-commit-message">
                 {t("secrets.editor.message")}

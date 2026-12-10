@@ -188,6 +188,7 @@ public static class DependencyInjection
             .ValidateOnStart();
         services.AddSingleton<ICommitSignatureVerifier, SshKeygenSignatureVerifier>();
         services.AddSingleton<IComposeParser, YamlComposeParser>();
+        services.AddSingleton<Application.Stacks.IComposeOutliner, YamlComposeOutliner>();
         services.AddOptions<Application.Images.ImageUpdateOptions>()
             .Bind(configuration.GetSection(Application.Images.ImageUpdateOptions.SectionName))
             .Validate(o => o.IsValid(), "ImageUpdates limits must be positive, and the author's name and email valid.")

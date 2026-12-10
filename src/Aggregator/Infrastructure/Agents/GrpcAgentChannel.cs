@@ -78,6 +78,34 @@ internal sealed partial class GrpcAgentChannel(
             options.Value.CommandTimeout,
             cancellationToken));
 
+    public async Task<IReadOnlyList<HostStackFile>?> HashStackFilesAsync(
+        EnvironmentId environmentId, StackName stackName, CancellationToken cancellationToken)
+    {
+        var result = await SendAsync(
+            environmentId,
+            new ControllerMessage { HashStackFiles = new HashStackFiles { StackName = stackName.Value } },
+            options.Value.CommandTimeout,
+            cancellationToken);
+        if (result.PayloadCase != CommandResult.PayloadOneofCase.StackFileHashes)
+        {
+            throw new AgentCommandFailedException(environmentId, AgentErrorKind.Unsupported, "This agent version cannot check stack files.");
+        }
+
+        var hashes = result.StackFileHashes;
+        return hashes.Deployed
+            ? hashes.Files.Select(f => new HostStackFile(
+                f.Path,
+                f.State switch
+                {
+                    StackFileState.Present => HostFileState.Present,
+                    StackFileState.Missing => HostFileState.Missing,
+                    StackFileState.NotAFile => HostFileState.NotAFile,
+                    _ => HostFileState.TooLarge,
+                },
+                f.BlobSha.Length > 0 ? f.BlobSha : null)).ToList()
+            : null;
+    }
+
     public async Task<ContainerInspection> InspectContainerAsync(
         EnvironmentId environmentId, string containerId, CancellationToken cancellationToken)
     {

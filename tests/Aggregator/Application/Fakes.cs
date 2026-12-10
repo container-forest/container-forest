@@ -441,6 +441,15 @@ internal sealed class FakeAgentChannel : IAgentChannel
 
     public ContainerInspection? Inspection { get; set; }
 
+    /// <summary>What <see cref="HashStackFilesAsync"/> returns, by stack name; a stack not listed was never deployed.</summary>
+    public Dictionary<string, IReadOnlyList<HostStackFile>> HostFiles { get; } = [];
+
+    public Task<IReadOnlyList<HostStackFile>?> HashStackFilesAsync(EnvironmentId environmentId, StackName stackName, CancellationToken cancellationToken)
+    {
+        Calls.Add($"hash {stackName}");
+        return Task.FromResult(HostFiles.GetValueOrDefault(stackName.Value));
+    }
+
     public Task<ContainerInspection> InspectContainerAsync(EnvironmentId environmentId, string containerId, CancellationToken cancellationToken)
     {
         Calls.Add($"inspect {containerId}");

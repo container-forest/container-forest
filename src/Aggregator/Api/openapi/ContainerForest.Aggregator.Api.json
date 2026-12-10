@@ -7996,6 +7996,312 @@
         }
       }
     },
+    "/api/stacks/{id}/files": {
+      "get": {
+        "tags": [
+          "Stacks"
+        ],
+        "operationId": "ListStackFiles",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "commit",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StackFileTreeResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/stacks/{id}/files/content": {
+      "get": {
+        "tags": [
+          "Stacks"
+        ],
+        "operationId": "GetStackFileContent",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "path",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "commit",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StackFileContentResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/stacks/{id}/files/changes": {
+      "get": {
+        "tags": [
+          "Stacks"
+        ],
+        "operationId": "GetStackFileChanges",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StackChangesResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/stacks/{id}/files/drift": {
+      "get": {
+        "tags": [
+          "Stacks"
+        ],
+        "operationId": "GetStackFileDrift",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StackDriftResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/recovery-keys": {
       "get": {
         "tags": [
@@ -19305,6 +19611,94 @@
           }
         }
       },
+      "StackChangeEffectKind": {
+        "enum": [
+          "Create",
+          "Remove",
+          "Recreate",
+          "Restart"
+        ]
+      },
+      "StackChangeEffectResponse": {
+        "required": [
+          "service",
+          "kind",
+          "reason",
+          "file"
+        ],
+        "type": "object",
+        "properties": {
+          "service": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/StackChangeEffectKind"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "file": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "StackChangesResponse": {
+        "required": [
+          "from",
+          "to",
+          "commits",
+          "moreCommits",
+          "files",
+          "effects",
+          "newVolumes",
+          "effectsPartial"
+        ],
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "to": {
+            "type": "string"
+          },
+          "commits": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FileCommitResponse"
+            }
+          },
+          "moreCommits": {
+            "type": "boolean"
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StackFileChangeResponse"
+            }
+          },
+          "effects": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StackChangeEffectResponse"
+            }
+          },
+          "newVolumes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "effectsPartial": {
+            "type": "boolean"
+          }
+        }
+      },
       "StackCommandResponse": {
         "required": [
           "succeeded",
@@ -19327,6 +19721,323 @@
             "items": {
               "type": "string"
             }
+          }
+        }
+      },
+      "StackComposeResponse": {
+        "required": [
+          "services",
+          "mounts",
+          "volumes",
+          "networks",
+          "merged"
+        ],
+        "type": "object",
+        "properties": {
+          "services": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StackServiceResponse"
+            }
+          },
+          "mounts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StackMountResponse"
+            }
+          },
+          "volumes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "networks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StackNetworkResponse"
+            }
+          },
+          "merged": {
+            "type": "boolean"
+          }
+        }
+      },
+      "StackDriftFileResponse": {
+        "required": [
+          "path",
+          "state"
+        ],
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/StackDriftState"
+          }
+        }
+      },
+      "StackDriftResponse": {
+        "required": [
+          "commit",
+          "checked",
+          "unavailable",
+          "filesChecked",
+          "files"
+        ],
+        "type": "object",
+        "properties": {
+          "commit": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "checked": {
+            "type": "boolean"
+          },
+          "unavailable": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "filesChecked": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StackDriftFileResponse"
+            }
+          }
+        }
+      },
+      "StackDriftState": {
+        "enum": [
+          "Changed",
+          "Missing",
+          "NotAFile",
+          "NotInCommit"
+        ]
+      },
+      "StackFileChangeKind": {
+        "enum": [
+          "Added",
+          "Removed",
+          "Modified"
+        ]
+      },
+      "StackFileChangeResponse": {
+        "required": [
+          "path",
+          "repositoryPath",
+          "change",
+          "kind",
+          "before",
+          "after"
+        ],
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "repositoryPath": {
+            "type": "string"
+          },
+          "change": {
+            "$ref": "#/components/schemas/StackFileChangeKind"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/StackFileKind"
+          },
+          "before": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "after": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "StackFileContentResponse": {
+        "required": [
+          "file",
+          "commit",
+          "text",
+          "lastCommit"
+        ],
+        "type": "object",
+        "properties": {
+          "file": {
+            "$ref": "#/components/schemas/StackFileResponse"
+          },
+          "commit": {
+            "type": "string"
+          },
+          "text": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "lastCommit": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/FileCommitResponse"
+              }
+            ]
+          }
+        }
+      },
+      "StackFileKind": {
+        "enum": [
+          "Text",
+          "Binary",
+          "Encrypted",
+          "Unencrypted",
+          "TooLarge"
+        ]
+      },
+      "StackFileResponse": {
+        "required": [
+          "path",
+          "repositoryPath",
+          "size",
+          "kind",
+          "isExecutable"
+        ],
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "repositoryPath": {
+            "type": "string"
+          },
+          "size": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/StackFileKind"
+          },
+          "isExecutable": {
+            "type": "boolean"
+          }
+        }
+      },
+      "StackFileTreeResponse": {
+        "required": [
+          "commit",
+          "subject",
+          "head",
+          "deployedCommit",
+          "commitsAhead",
+          "moreAhead",
+          "directory",
+          "composeFile",
+          "files",
+          "skipped",
+          "compose"
+        ],
+        "type": "object",
+        "properties": {
+          "commit": {
+            "type": "string"
+          },
+          "subject": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "head": {
+            "type": "string"
+          },
+          "deployedCommit": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "commitsAhead": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "moreAhead": {
+            "type": "boolean"
+          },
+          "directory": {
+            "type": "string"
+          },
+          "composeFile": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StackFileResponse"
+            }
+          },
+          "skipped": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "compose": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/StackComposeResponse"
+              }
+            ]
+          }
+        }
+      },
+      "StackHostResponse": {
+        "required": [
+          "host",
+          "line"
+        ],
+        "type": "object",
+        "properties": {
+          "host": {
+            "type": "string"
+          },
+          "line": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
           }
         }
       },
@@ -19359,6 +20070,99 @@
             "items": {
               "$ref": "#/components/schemas/DeploymentMarkerResponse"
             }
+          }
+        }
+      },
+      "StackMountKind": {
+        "enum": [
+          "Repository",
+          "Secret",
+          "RuntimeData",
+          "HostPath",
+          "Volume",
+          "Tmpfs",
+          "External",
+          "Interpolated"
+        ]
+      },
+      "StackMountResponse": {
+        "required": [
+          "service",
+          "type",
+          "source",
+          "target",
+          "readOnly",
+          "kind",
+          "repositoryPath",
+          "isDirectory",
+          "files",
+          "line"
+        ],
+        "type": "object",
+        "properties": {
+          "service": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "source": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "target": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "readOnly": {
+            "type": "boolean"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/StackMountKind"
+          },
+          "repositoryPath": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "isDirectory": {
+            "type": "boolean"
+          },
+          "files": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "line": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "StackNetworkResponse": {
+        "required": [
+          "name",
+          "external"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "external": {
+            "type": "boolean"
           }
         }
       },
@@ -19634,6 +20438,74 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "StackServiceResponse": {
+        "required": [
+          "name",
+          "line",
+          "image",
+          "imageLine",
+          "restart",
+          "hasHealthcheck",
+          "ports",
+          "networks",
+          "hosts"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "line": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "image": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "imageLine": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "restart": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "hasHealthcheck": {
+            "type": "boolean"
+          },
+          "ports": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "networks": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "hosts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StackHostResponse"
+            }
           }
         }
       },
@@ -20823,13 +21695,13 @@
       "name": "Secrets"
     },
     {
+      "name": "Stacks"
+    },
+    {
       "name": "Git connections"
     },
     {
       "name": "Repositories"
-    },
-    {
-      "name": "Stacks"
     },
     {
       "name": "Compose policy"

@@ -461,6 +461,12 @@ internal sealed class FakeStackFileStore : IStackFileStore
     public void DiscardPreviousSecrets(string stackName) => Calls.Add($"discard-previous-secrets {stackName}");
 
     public void DeleteSecrets(string stackName) => Calls.Add($"delete-secrets {stackName}");
+
+    /// <summary>What <see cref="HashAsync"/> returns, by stack; a stack not listed has no manifest.</summary>
+    public Dictionary<string, IReadOnlyList<HashedStackFile>> Hashes { get; } = [];
+
+    public Task<IReadOnlyList<HashedStackFile>?> HashAsync(string stackName, long maxBytes, CancellationToken cancellationToken) =>
+        Task.FromResult(Hashes.GetValueOrDefault(stackName));
 }
 
 /// <summary>Serves containers and their stats from dictionaries; a missing pid or stats entry is null.</summary>

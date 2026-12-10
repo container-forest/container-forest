@@ -497,6 +497,10 @@ public class VerifyCommitStepTests
         public Task<IReadOnlyList<string>?> MessagesSinceAsync(
             GitRepository repository, CommitSha head, CommitSha since, int limit, CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<string>?>([]);
+
+        public Task<IReadOnlyList<FileCommit>?> CommitsSinceAsync(
+            GitRepository repository, CommitSha head, CommitSha since, int limit, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<FileCommit>?>([]);
     }
 
     private sealed class FakeSignatureVerifier : ICommitSignatureVerifier

@@ -223,6 +223,9 @@ internal sealed class StubGitSource : IGitSource
             ? Task.FromResult(snapshot.Commit)
             : throw new DeploymentFailedException($"Branch '{branch}' does not exist.");
 
+    /// <summary>Files of particular commits; any other commit has <see cref="Snapshot"/>'s.</summary>
+    public System.Collections.Concurrent.ConcurrentDictionary<string, GitSnapshot> Snapshots { get; } = new();
+
     /// <summary>The commits files were read at, in order.</summary>
     public List<string> ReadCommits { get; } = [];
 
@@ -236,6 +239,11 @@ internal sealed class StubGitSource : IGitSource
         CancellationToken cancellationToken)
     {
         ReadCommits.Add(commit.Value);
+
+        if (Snapshots.TryGetValue(commit.Value, out var own))
+        {
+            return Task.FromResult(own with { Commit = commit });
+        }
 
         // The files of every commit are the snapshot's, but they are read at the commit asked for, as git reads them.
         return Task.FromResult(Snapshot! with { Commit = commit });
@@ -309,6 +317,13 @@ internal sealed class StubCommits : ICommitInspector, ICommitSignatureVerifier
     public Task<IReadOnlyList<string>?> MessagesSinceAsync(
         Domain.Repositories.GitRepository repository, Domain.Stacks.CommitSha head, Domain.Stacks.CommitSha since, int limit, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<string>?>(Messages.GetValueOrDefault($"{since.Value}..{head.Value}") ?? []);
+
+    /// <summary>Commits by "since..head", newest first; a range not listed has none.</summary>
+    public System.Collections.Concurrent.ConcurrentDictionary<string, List<FileCommit>> Commits { get; } = new();
+
+    public Task<IReadOnlyList<FileCommit>?> CommitsSinceAsync(
+        Domain.Repositories.GitRepository repository, Domain.Stacks.CommitSha head, Domain.Stacks.CommitSha since, int limit, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<FileCommit>?>((Commits.GetValueOrDefault($"{since.Value}..{head.Value}") ?? []).Take(limit).ToList());
 }
 
 /// <summary>

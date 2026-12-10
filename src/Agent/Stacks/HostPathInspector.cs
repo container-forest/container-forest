@@ -92,7 +92,17 @@ public sealed class HostPathInspector(IOptions<AgentOptions> options)
     /// <paramref name="layout"/>: host path of the link → its target on the secrets tmpfs. Empty on Windows, where secret
     /// files are written into the stack directory.
     /// </summary>
-    public IReadOnlyDictionary<string, string> SecretLinks(StackLayout layout)
+    public IReadOnlyDictionary<string, string> SecretLinks(StackLayout layout) => AgentLinks(layout, layout.SecretFiles);
+
+    /// <summary>
+    /// The agent's links that may be in the stack directory before <paramref name="layout"/> is written: those of
+    /// <see cref="SecretLinks"/>, and the link a previous deploy left for any other file of the bundle when that file was
+    /// a secret then. Writing the bundle replaces such a link with the plain file, so it is no trap for a check made
+    /// before the write (<c>RenderStack</c>); after the write, use <see cref="SecretLinks"/>.
+    /// </summary>
+    public IReadOnlyDictionary<string, string> LinksBeforeWrite(StackLayout layout) => AgentLinks(layout, layout.Files);
+
+    private Dictionary<string, string> AgentLinks(StackLayout layout, IEnumerable<StackLayoutFile> files)
     {
         if (OperatingSystem.IsWindows())
         {
@@ -102,7 +112,7 @@ public sealed class HostPathInspector(IOptions<AgentOptions> options)
         var settings = options.Value;
         var stackDirectory = Path.Combine(settings.StacksRoot, layout.StackName);
         var secrets = Path.Combine(settings.SecretsDirectory, layout.StackName);
-        return layout.SecretFiles.ToDictionary(
+        return files.ToDictionary(
             f => StackLayout.ResolveIn(stackDirectory, f.Path),
             f => StackLayout.ResolveIn(secrets, f.Path),
             StringComparer.Ordinal);

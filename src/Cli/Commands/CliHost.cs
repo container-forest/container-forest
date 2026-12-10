@@ -5,6 +5,7 @@ using ContainerForest.Cli.Configuration;
 using ContainerForest.Cli.Login;
 using ContainerForest.Cli.Output;
 using ContainerForest.Cli.Terminals;
+using ContainerForest.Cli.Updates;
 using Microsoft.Kiota.Abstractions;
 
 namespace ContainerForest.Cli.Commands;
@@ -27,8 +28,14 @@ public sealed class CliHost(
     Stream? standardOutput = null,
     string? workingDirectory = null,
     Stream? standardError = null,
-    ITerminalDevice? terminal = null)
+    ITerminalDevice? terminal = null,
+    CliUpdater? updater = null)
 {
+    private CliUpdater? updater = updater;
+
+    /// <summary>Updates this binary from GitHub (<c>forest cli update</c>); created on first use outside tests.</summary>
+    public CliUpdater Updater => updater ??= CliUpdater.ForProcess(GetVariable);
+
     /// <summary>Standard input as bytes, for the git filter's binary protocol.</summary>
     public Stream StandardInput => standardInput ?? Console.OpenStandardInput();
 

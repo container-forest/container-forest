@@ -57,3 +57,5 @@ jobs:
     uses: ./.github/workflows/cli.yml
     with:
       tag: ${{ needs.release-please.outputs.tag }}
+    secrets:
+      CLI_RELEASE_SIGNING_KEY: ${{ secrets.CLI_RELEASE_SIGNING_KEY }}

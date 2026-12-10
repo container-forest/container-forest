@@ -34,6 +34,7 @@ public class VerifyCommitStepTests
     private readonly InMemoryRoleAssignments roles = new();
     private readonly InMemoryImageUpdateRecords updates = new();
     private readonly InMemorySecretEditRecords secretEdits = new();
+    private readonly InMemoryFileEditRecords fileEdits = new();
     private readonly InMemoryDeployments deployments = new();
     private readonly User alice = User.Create("alice", Now);
 
@@ -385,6 +386,101 @@ public class VerifyCommitStepTests
         Assert.Contains("bob, who may no longer deploy the stack", error.Message, StringComparison.Ordinal);
     }
 
+    private const string ConfigPath = "l1/config/site.conf";
+
+    private const string NewPath = "l1/config/extra.conf";
+
+    [Fact]
+    public async Task File_edit_on_a_signed_commit_is_endorsed_by_its_record_and_its_editor()
+    {
+        var context = Running();
+        AddKey(context, Role.Editor);
+        var record = FileEdit(context, Commit, Root, alice);
+
+        await Step().ExecuteAsync(context, Ct);
+
+        Assert.Equal(CommitEndorsement.FileEdit, context.Deployment.Endorsement);
+        Assert.Equal(record.Id, context.Deployment.FileEditId);
+        Assert.Equal("alice", context.Deployment.SignerName);
+        Assert.Contains(Lines(context, DeploymentLogLevel.Info), l => l.Contains("file edit of 4 files by alice on 2222222", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Image_update_on_a_file_edit_is_endorsed_through_both_records()
+    {
+        var context = Running();
+        AddKey(context, Role.Editor);
+        FileEdit(context, Middle, Root, alice);
+        Update(context, Commit, Middle, Before, After);
+
+        await Step().ExecuteAsync(context, Ct);
+
+        Assert.Equal(CommitEndorsement.ImageUpdate, context.Deployment.Endorsement);
+    }
+
+    [Theory]
+    [InlineData("blob")]
+    [InlineData("extra path")]
+    [InlineData("mode")]
+    [InlineData("executable new file")]
+    [InlineData("deleted file still there")]
+    public async Task File_edit_that_differs_from_its_record_is_rejected(string tamper)
+    {
+        var context = Running();
+        AddKey(context, Role.Editor);
+        FileEdit(context, Commit, Root, alice, tamper);
+
+        await Assert.ThrowsAsync<DeploymentFailedException>(() => Step().ExecuteAsync(context, Ct));
+
+        Assert.Equal(EndorsementProblem.FileEditMismatch, context.Deployment.EndorsementProblem);
+    }
+
+    [Fact]
+    public async Task File_edit_by_someone_who_may_no_longer_deploy_is_rejected()
+    {
+        var context = Running();
+        AddKey(context, Role.Editor);
+        var bob = User.Create("bob", Now);
+        users.Add(bob);
+        FileEdit(context, Commit, Root, bob);
+
+        var error = await Assert.ThrowsAsync<DeploymentFailedException>(() => Step().ExecuteAsync(context, Ct));
+
+        Assert.Equal(EndorsementProblem.FileEditMismatch, context.Deployment.EndorsementProblem);
+        Assert.Contains("bob, who may no longer deploy the stack", error.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>A file edit that changes the compose file and a config, creates a file and deletes one.</summary>
+    private Domain.Stacks.FileEditRecord FileEdit(DeployContext context, CommitSha commit, CommitSha parent, User editor, string? tamper = null)
+    {
+        inspector.Signatures[commit] = null;
+        var compose = context.Stack.ComposePath.Value;
+        const string removed = "l1/old.conf";
+        var config = "server { gzip on; }\n"u8.ToArray();
+        var extra = "# new\n"u8.ToArray();
+        string[] paths = tamper == "extra path" ? [compose, ConfigPath, NewPath, removed, "l1/other"] : [compose, ConfigPath, NewPath, removed];
+        inspector.FileDiffs[(commit, compose)] = new CommitDiff(
+            parent, paths, Encoding.UTF8.GetBytes(Before), Encoding.UTF8.GetBytes(After), AfterExists: true, AfterIsRegular: true);
+        inspector.FileDiffs[(commit, ConfigPath)] = new CommitDiff(
+            parent, paths, "server { }\n"u8.ToArray(), tamper == "blob" ? "server { evil; }\n"u8.ToArray() : config,
+            ModeChanged: tamper == "mode", AfterExists: true, AfterIsRegular: true);
+        inspector.FileDiffs[(commit, NewPath)] = new CommitDiff(
+            parent, paths, null, extra, AfterExists: true, AfterIsRegular: tamper != "executable new file");
+        inspector.FileDiffs[(commit, removed)] = new CommitDiff(
+            parent, paths, "x"u8.ToArray(), tamper == "deleted file still there" ? "x"u8.ToArray() : null, AfterExists: tamper == "deleted file still there");
+        var record = Domain.Stacks.FileEditRecord.Create(
+            FileEditRecordId.New(), context.Stack.Id, commit, parent,
+            [
+                new Domain.Stacks.EditedFile(compose, GitObjects.BlobSha(Encoding.UTF8.GetBytes(After))),
+                new Domain.Stacks.EditedFile(ConfigPath, GitObjects.BlobSha(config)),
+                new Domain.Stacks.EditedFile(NewPath, GitObjects.BlobSha(extra)),
+                new Domain.Stacks.EditedFile(removed, null),
+            ],
+            editor.Id, editor.UserName, Now);
+        fileEdits.Add(record);
+        return record;
+    }
+
     private Domain.Secrets.SecretEditRecord SecretEdit(DeployContext context, CommitSha commit, CommitSha parent, User editor, string? blob = null)
     {
         inspector.Signatures[commit] = null;
@@ -415,7 +511,7 @@ public class VerifyCommitStepTests
     private VerifyCommitStep Step() =>
         new(new CommitEndorsementService(
             inspector, verifier, keys, users, roles, updates, secretEdits, deployments, new TextImageRewriter(), new InMemoryReencryptionRecords(),
-            new InMemoryAgeKeys(), new FakeSecretProtector(), new FakeSopsDecryptor(), new FakeSopsConfigReader()));
+            new InMemoryAgeKeys(), new FakeSecretProtector(), new FakeSopsDecryptor(), new FakeSopsConfigReader(), fileEdits));
 
     private SigningKey AddKey(DeployContext context, Role role, IReadOnlyCollection<EnvironmentId>? environments = null)
     {
@@ -479,8 +575,11 @@ public class VerifyCommitStepTests
 
         public Dictionary<CommitSha, CommitDiff> Diffs { get; } = [];
 
+        /// <summary>Diffs of particular files; any other file has <see cref="Diffs"/>'.</summary>
+        public Dictionary<(CommitSha Commit, string Path), CommitDiff> FileDiffs { get; } = [];
+
         public Task<CommitDiff?> DiffAsync(GitRepository repository, CommitSha commit, string path, CancellationToken cancellationToken) =>
-            Task.FromResult(Diffs.GetValueOrDefault(commit));
+            Task.FromResult(FileDiffs.GetValueOrDefault((commit, path)) ?? Diffs.GetValueOrDefault(commit));
 
         public Task<byte[]?> ReadFileAsync(GitRepository repository, CommitSha commit, string path, long maxBytes, CancellationToken cancellationToken) =>
             Task.FromResult<byte[]?>(null);

@@ -25,6 +25,7 @@ public sealed class ComposePolicyStep(
     Images.IImagePolicyRepository imagePolicies,
     Secrets.ISecretEditRecordRepository secretEdits,
     Secrets.IReencryptionRecordRepository reencryptions,
+    Stacks.IFileEditRecordRepository fileEdits,
     DeploymentOptions options) : IDeployStep
 {
     public string Name => "Check compose policy";
@@ -157,7 +158,7 @@ public sealed class ComposePolicyStep(
         {
             CommitEndorsement.Signed => deployment.SignedBy,
             CommitEndorsement.ApprovedUnsigned => deployment.RequestedBy,
-            CommitEndorsement.ImageUpdate or CommitEndorsement.SecretEdit or CommitEndorsement.Reencryption
+            CommitEndorsement.ImageUpdate or CommitEndorsement.SecretEdit or CommitEndorsement.Reencryption or CommitEndorsement.FileEdit
                 when await ChainKeepsExemptionAsync(context, cancellationToken)
                 => deployment.SignedBy,
             _ => null,
@@ -174,7 +175,7 @@ public sealed class ComposePolicyStep(
     /// <summary>
     /// The aggregator's commits keep the exemption of the content under them only when an administrator stands behind
     /// each of them: every image policy that made an update was last changed by an administrator (ADR-0015, item 7),
-    /// and every secret edit was made by one (ADR-0020, item 5), since an encrypted .env feeds compose's variables.
+    /// and every secret edit (ADR-0020, item 5) and file edit (ADR-0028) was made by one, since both can change what compose runs.
     /// A policy removed since, or an editor who no longer administers the environment, gives no exemption.
     /// </summary>
     private async Task<bool> ChainKeepsExemptionAsync(DeployContext context, CancellationToken cancellationToken)
@@ -199,6 +200,16 @@ public sealed class ComposePolicyStep(
                 }
 
                 commit = edit.Parent;
+            }
+            else if (await fileEdits.FindByCommitAsync(context.Stack.Id, commit, cancellationToken) is { } fileEdit)
+            {
+                // A file edit can change the compose file itself (ADR-0028, item 4): only an administrator's keeps it.
+                if (!await AdministersAsync(context, fileEdit.EditedBy, cancellationToken))
+                {
+                    return false;
+                }
+
+                commit = fileEdit.Parent;
             }
             else if (await reencryptions.FindByCommitAsync(context.Stack.RepositoryId, commit, cancellationToken) is { } reencryption)
             {

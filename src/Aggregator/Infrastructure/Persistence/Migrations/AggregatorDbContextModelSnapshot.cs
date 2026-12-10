@@ -15,7 +15,7 @@ namespace ContainerForest.Aggregator.Infrastructure.Persistence.Migrations
         protected override void BuildModel(ModelBuilder modelBuilder)
         {
 #pragma warning disable 612, 618
-            modelBuilder.HasAnnotation("ProductVersion", "10.0.13");
+            modelBuilder.HasAnnotation("ProductVersion", "10.0.16");
 
             modelBuilder.Entity("ContainerForest.Aggregator.Domain.Access.ApiToken", b =>
                 {
@@ -453,6 +453,9 @@ namespace ContainerForest.Aggregator.Infrastructure.Persistence.Migrations
 
                     b.Property<string>("Error")
                         .HasMaxLength(2000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("FileEditId")
                         .HasColumnType("TEXT");
 
                     b.Property<long?>("FinishedAt")
@@ -1311,6 +1314,48 @@ namespace ContainerForest.Aggregator.Infrastructure.Persistence.Migrations
                     b.ToTable("StoredSettings", (string)null);
                 });
 
+            modelBuilder.Entity("ContainerForest.Aggregator.Domain.Stacks.FileEditRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Commit")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("CreatedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid>("EditedBy")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("EditedByName")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Parent")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("StackId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("files")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("Files");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StackId", "Commit")
+                        .IsUnique();
+
+                    b.ToTable("FileEditRecords", (string)null);
+                });
+
             modelBuilder.Entity("ContainerForest.Aggregator.Domain.Stacks.Stack", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1980,6 +2025,15 @@ namespace ContainerForest.Aggregator.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("ContainerForest.Aggregator.Domain.Stacks.FileEditRecord", b =>
+                {
+                    b.HasOne("ContainerForest.Aggregator.Domain.Stacks.Stack", null)
+                        .WithMany()
+                        .HasForeignKey("StackId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("ContainerForest.Aggregator.Domain.Stacks.Stack", b =>
                 {
                     b.HasOne("ContainerForest.Aggregator.Domain.Environments.DockerEnvironment", null)
@@ -2128,7 +2182,7 @@ namespace ContainerForest.Aggregator.Infrastructure.Persistence.Migrations
 
                             b1.Property<string>("Name");
 
-                            b1.Property<byte[]>("PublicKey")
+                            b1.Property<string>("PublicKey")
                                 .IsRequired();
 
                             b1.Property<uint>("SignCount");

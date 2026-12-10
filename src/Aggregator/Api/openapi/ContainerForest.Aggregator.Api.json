@@ -8072,6 +8072,105 @@
             }
           }
         }
+      },
+      "put": {
+        "tags": [
+          "Stacks"
+        ],
+        "operationId": "EditStackFiles",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EditStackFilesRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StackFilesEditResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/stacks/{id}/files/content": {
@@ -14115,6 +14214,7 @@
           "StackEndorsementChanged",
           "StackPolicyAllowancesChanged",
           "StackPolicyUnrestrictedChanged",
+          "StackFilesEdited",
           "StackHoldReleased",
           "ImagePolicyAdded",
           "ImagePolicyChanged",
@@ -14710,7 +14810,8 @@
           "SecretEdit",
           "Reencryption",
           "AlreadyDeployed",
-          "Rejected"
+          "Rejected",
+          "FileEdit"
         ]
       },
       "CommitSummaryResponse": {
@@ -16461,7 +16562,8 @@
           "DeployHook",
           "ImageUpdate",
           "Rollback",
-          "SecretEdit"
+          "SecretEdit",
+          "FileEdit"
         ]
       },
       "DeployOnPushRequest": {
@@ -16635,6 +16737,40 @@
           }
         }
       },
+      "EditStackFilesRequest": {
+        "required": [
+          "baseCommit",
+          "files"
+        ],
+        "type": "object",
+        "properties": {
+          "baseCommit": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FileEditItem"
+            }
+          },
+          "message": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "dryRun": {
+            "type": "boolean",
+            "default": false
+          },
+          "confirmation": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "EnableTwoFactorRequest": {
         "required": [
           "code"
@@ -16659,6 +16795,7 @@
           "ImageUpdateMismatch",
           "SecretEditMismatch",
           "ReencryptionMismatch",
+          "FileEditMismatch",
           null
         ]
       },
@@ -16718,6 +16855,13 @@
             "format": "uuid"
           },
           "reencryptionId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "fileEditId": {
             "type": [
               "null",
               "string"
@@ -16981,6 +17125,24 @@
           },
           "subject": {
             "type": "string"
+          }
+        }
+      },
+      "FileEditItem": {
+        "required": [
+          "path",
+          "content"
+        ],
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "content": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -19926,6 +20088,28 @@
           }
         }
       },
+      "StackFileEditingResponse": {
+        "required": [
+          "canEdit",
+          "unavailable",
+          "needsConfirmation"
+        ],
+        "type": "object",
+        "properties": {
+          "canEdit": {
+            "type": "boolean"
+          },
+          "unavailable": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "needsConfirmation": {
+            "type": "boolean"
+          }
+        }
+      },
       "StackFileKind": {
         "enum": [
           "Text",
@@ -19967,6 +20151,71 @@
           }
         }
       },
+      "StackFilesEditResponse": {
+        "required": [
+          "committed",
+          "head",
+          "commit",
+          "deploymentId",
+          "deploymentNumber",
+          "files",
+          "effects",
+          "newVolumes",
+          "effectsPartial"
+        ],
+        "type": "object",
+        "properties": {
+          "committed": {
+            "type": "boolean"
+          },
+          "head": {
+            "type": "string"
+          },
+          "commit": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "deploymentId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "deploymentNumber": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StackFileChangeResponse"
+            }
+          },
+          "effects": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StackChangeEffectResponse"
+            }
+          },
+          "newVolumes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "effectsPartial": {
+            "type": "boolean"
+          }
+        }
+      },
       "StackFileTreeResponse": {
         "required": [
           "commit",
@@ -19979,7 +20228,8 @@
           "composeFile",
           "files",
           "skipped",
-          "compose"
+          "compose",
+          "editing"
         ],
         "type": "object",
         "properties": {
@@ -20040,6 +20290,9 @@
                 "$ref": "#/components/schemas/StackComposeResponse"
               }
             ]
+          },
+          "editing": {
+            "$ref": "#/components/schemas/StackFileEditingResponse"
           }
         }
       },

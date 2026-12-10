@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { hasStatus } from "@/api/client";
 import { stackSecretsQuery } from "@/api/queries";
 import { useEditSecretMutation, useRevealSecretMutation } from "@/api/secrets";
+import { LazyCodeEditor } from "@/components/compose/lazy-code-editor";
 import { ConfirmIdentityDialog } from "@/components/confirm-identity-dialog";
 import { CopyButton } from "@/components/copy-button";
 import { ErrorText } from "@/components/form-messages";
@@ -53,8 +54,6 @@ import { deploymentLink } from "@/features/navigation/paths";
 import { useEnvironmentSlug } from "@/components/navigation/use-environment-slug";
 
 
-const textAreaClass =
-  "border-input bg-background focus-visible:border-ring focus-visible:ring-ring/50 min-h-64 w-full rounded-md border px-3 py-2 font-mono text-sm shadow-xs outline-none focus-visible:ring-[3px]";
 
 /** What is on screen: one file's plain text, and whether it is being edited. Plain text lives only here. */
 
@@ -474,14 +473,7 @@ function SecretEditorDialog({
             {revealed.unverified && (
               <ErrorText>{t("secrets.editor.unverified")}</ErrorText>
             )}
-            <textarea
-              aria-label={file.path}
-              className={textAreaClass}
-              spellCheck={false}
-              autoComplete="off"
-              value={text}
-              onChange={(event) => change(event.target.value)}
-            />
+            <LazyCodeEditor ariaLabel={file.path} yaml={/\.ya?ml$/i.test(file.path)} autoFocus value={text} onChange={change} />
             <div className="grid gap-2">
               <Label htmlFor="secret-commit-message">
                 {t("secrets.editor.message")}

@@ -175,7 +175,7 @@ public class RecoveryKeyTests
             GitRepository repository, GitFileCommit commit, Func<byte[], Task<string>> sign, CancellationToken cancellationToken)
         {
             var sha = Convert.ToHexStringLower(System.Security.Cryptography.SHA1.HashData(Guid.NewGuid().ToByteArray()));
-            var files = commit.Files.ToDictionary(f => f.Path, f => f.Content);
+            var files = commit.Files.ToDictionary(f => f.Path, f => f.Content!);
             Commits.Add((sha, commit.Message, files));
             foreach (var ((at, path), content) in App.Commits.Files.Where(f => f.Key.Commit == commit.Parent.Value).ToList())
             {

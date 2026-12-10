@@ -356,7 +356,7 @@ internal static class StackEndpoints
         d.Error,
         d.Log.Select(l => new DeploymentLogLineResponse(l.At, l.Level, l.Text)).ToList(),
         new EndorsementResponse(d.Endorsement, d.EndorsementProblem, d.SignerName, d.SigningKeyFingerprint, d.ApprovedCommit?.Value,
-            d.ImageUpdateId?.Value, d.SecretEditId?.Value, d.ReencryptionId?.Value),
+            d.ImageUpdateId?.Value, d.SecretEditId?.Value, d.ReencryptionId?.Value, d.FileEditId?.Value),
         d.Unchanged,
         d.Number,
         d.CommitSubject,

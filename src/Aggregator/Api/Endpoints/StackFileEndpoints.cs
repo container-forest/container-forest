@@ -37,7 +37,7 @@ internal static class StackFileEndpoints
                         changes.To.Value,
                         changes.Commits.Select(c => ToResponse(c)!).ToList(),
                         changes.MoreCommits,
-                        changes.Files.Select(f => new StackFileChangeResponse(f.Path, f.RepositoryPath, f.Change, f.Kind, f.Before, f.After)).ToList(),
+                        changes.Files.Select(ToResponse).ToList(),
                         changes.Effects.Select(e => new StackChangeEffectResponse(e.Service, e.Kind, e.Reason, e.File)).ToList(),
                         changes.NewVolumes,
                         changes.EffectsPartial);
@@ -52,6 +52,33 @@ internal static class StackFileEndpoints
                         drift.Files.Select(f => new StackDriftFileResponse(f.Path, f.State)).ToList());
                 })
             .WithName("GetStackFileDrift");
+
+        group.MapPut("/", async (Guid id, EditStackFilesRequest request, StackFileEditService service, HttpContext http, CancellationToken ct) =>
+                {
+                    http.Response.Headers.CacheControl = "no-store";
+                    var result = await service.EditAsync(
+                        StackId.From(id),
+                        new FileEditRequest(
+                            CommitSha.Parse(request.BaseCommit),
+                            request.Files.Select(f => new FileEdit(f.Path, f.Content)).ToList(),
+                            request.Message,
+                            request.DryRun,
+                            request.Confirmation),
+                        ct);
+                    return new StackFilesEditResponse(
+                        result.Committed,
+                        result.Head.Value,
+                        result.Commit?.Value,
+                        result.DeploymentId?.Value,
+                        result.DeploymentNumber,
+                        result.Files.Select(ToResponse).ToList(),
+                        result.Effects.Select(e => new StackChangeEffectResponse(e.Service, e.Kind, e.Reason, e.File)).ToList(),
+                        result.NewVolumes,
+                        result.EffectsPartial);
+                })
+            .WithName("EditStackFiles")
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
 
         return app;
     }
@@ -79,7 +106,12 @@ internal static class StackFileEndpoints
                 compose.Volumes,
                 compose.Networks.Select(n => new StackNetworkResponse(n.Name, n.External)).ToList(),
                 compose.Merged)
-            : null);
+            : null,
+        tree.Editing is { } editing
+            ? new StackFileEditingResponse(editing.CanEdit, editing.Unavailable, editing.NeedsConfirmation)
+            : new StackFileEditingResponse(false, null, false));
+
+    private static StackFileChangeResponse ToResponse(StackFileChange f) => new(f.Path, f.RepositoryPath, f.Change, f.Kind, f.Before, f.After);
 
     private static StackFileResponse ToResponse(StackFileEntry file) =>
         new(file.Path, file.RepositoryPath, file.Size, file.Kind, file.IsExecutable);

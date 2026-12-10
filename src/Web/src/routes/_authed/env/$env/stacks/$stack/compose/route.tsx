@@ -2,6 +2,7 @@ import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { Link, Outlet, createFileRoute } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { stackFileChangesQuery, stackQuery } from "@/api/queries";
+import { ComposeDraftProvider } from "@/components/compose/draft-context";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authed/env/$env/stacks/$stack/compose")({
@@ -16,7 +17,8 @@ const viewPaths = {
 
 /**
  * The stack's Compose tab: its files in git at the deployed commit, what the branch head would change, and the
- * services with what they mount. Each view is a route, switched by pills under the tabs.
+ * services with what they mount. Each view is a route, switched by pills under the tabs; edits made in the Files view
+ * stay while switching between them.
  */
 function ComposeLayout() {
   const { t } = useTranslation();
@@ -52,7 +54,9 @@ function ComposeLayout() {
           </Link>
         ))}
       </nav>
-      <Outlet />
+      <ComposeDraftProvider basePath={`/env/${env}/stacks/${name}/compose`}>
+        <Outlet />
+      </ComposeDraftProvider>
     </div>
   );
 }

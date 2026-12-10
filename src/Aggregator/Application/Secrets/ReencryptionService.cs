@@ -461,7 +461,7 @@ public sealed partial class ReencryptionService(
         var commit = await writer.CreateCommitAsync(
             branch.Repository,
             new GitFileCommit(
-                plan.Head, changed[0].Path, changed[0].Content, message, commitOptions.AuthorName, commitOptions.AuthorEmail, time.GetUtcNow(),
+                plan.Head, changed[0].Path, changed[0].Content!, message, commitOptions.AuthorName, commitOptions.AuthorEmail, time.GetUtcNow(),
                 OtherFiles: changed.Skip(1).ToList()),
             data => signer.SignAsync(privateKey, data, cancellationToken),
             cancellationToken);

@@ -278,7 +278,16 @@ public static class GitObjects
 /// <param name="Before">The file at the parent; null when absent.</param>
 /// <param name="After">The file at the commit; null when absent.</param>
 /// <param name="ModeChanged">The file's mode differs between the two.</param>
-public sealed record CommitDiff(CommitSha Parent, IReadOnlyList<string> ChangedPaths, byte[]? Before, byte[]? After, bool ModeChanged = false);
+/// <param name="AfterExists">The commit has an entry at the path, of any kind: <paramref name="After"/> is null for a link too.</param>
+/// <param name="AfterIsRegular">The commit's entry at the path is a regular, non-executable file.</param>
+public sealed record CommitDiff(
+    CommitSha Parent,
+    IReadOnlyList<string> ChangedPaths,
+    byte[]? Before,
+    byte[]? After,
+    bool ModeChanged = false,
+    bool AfterExists = false,
+    bool AfterIsRegular = false);
 
 /// <summary>Checks an SSH signature cryptographically. Implemented with <c>ssh-keygen -Y verify</c>.</summary>
 public interface ICommitSignatureVerifier

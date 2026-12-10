@@ -3,8 +3,8 @@
 container-forest is GitOps for Docker Compose across several servers. Push to git and your stacks deploy. You can manage them from a web panel, a CLI or Discord. Secrets live in the same repository, encrypted with SOPS, and only the central service can decrypt them. No Kubernetes, Swarm or other orchestrator needed, just Docker on each server.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/stacks-forest-dark.webp">
-  <img alt="Stacks of an environment in the panel: the git source, the deployed commit, your access and quick actions for each stack" src="docs/images/stacks-forest-light.webp">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/home-forest-dark.webp">
+  <img alt="The panel's Home page: every server with its stacks' state, what needs attention, recent deployments and activity" src="docs/images/home-forest-light.webp">
 </picture>
 
 > **Pre-1.0.** container-forest runs real production infrastructure successfully. Until 1.0, a minor release may include breaking changes; the [changelog](CHANGELOG.md) lists them.
@@ -34,36 +34,43 @@ Small setups: one to a handful of servers with plain Docker Compose, no Kubernet
 - **Panel.** English and Ukrainian, live updates, works on a phone, installable as a PWA.
 - **Backups** of the central service to S3-compatible storage, encrypted to an offline key.
 
-Not there yet: OIDC sign-in, live log streaming, a container shell.
+Not there yet: OIDC sign-in.
 
 ## Screenshots
 
-A stack: where it comes from, what you can do with it, its containers.
+The stacks of a server: state, running containers, where each comes from, what is deployed and what deploys on its own.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/stacks-forest-dark.webp">
+  <img alt="Stacks of an environment in the panel: state, running containers, the git source, the deployed commit and the automation for each stack" src="docs/images/stacks-forest-light.webp">
+</picture>
+
+A stack: where it comes from, what you can do with it, its containers, resource usage and latest deployments.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/stack-forest-dark.webp">
-  <img alt="A stack page with the Deploy, Deploy and pull images, Restart and Down actions and the stack containers" src="docs/images/stack-forest-light.webp">
+  <img alt="A stack page: its state, deployed commit and branch, the Deploy and Restart actions, tabs, the stack containers, resource usage, latest deployments and automation settings" src="docs/images/stack-forest-light.webp">
 </picture>
 
 A deployment started by a git push, with its commit and log.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/deployment-forest-dark.webp">
-  <img alt="A finished webhook deployment: commit, start and finish time, duration and the deployment log" src="docs/images/deployment-forest-light.webp">
+  <img alt="A finished webhook deployment: trigger, commit, queue, start and finish time, duration and the deployment log" src="docs/images/deployment-forest-light.webp">
 </picture>
 
 A container's resource usage over a week; triangles mark deployments.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/metrics-forest-dark.webp">
-  <img alt="CPU, memory, network, disk I/O and process graphs of a container over seven days" src="docs/images/metrics-forest-light.webp">
+  <img alt="A container page on the Metrics tab: CPU, memory, network, disk I/O and process graphs over seven days" src="docs/images/metrics-forest-light.webp">
 </picture>
 
 Roles on a whole server or on a single stack.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/user-forest-dark.webp">
-  <img alt="A user page with a role on an environment and a form to grant a role on an environment or a stack" src="docs/images/user-forest-light.webp">
+  <img alt="The Roles tab of a user page: roles on two environments and a form to grant a role on an environment or a stack" src="docs/images/user-forest-light.webp">
 </picture>
 
 The same pages and actions on a phone.

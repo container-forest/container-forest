@@ -62,7 +62,9 @@ internal sealed class CliInstallation(string executablePath)
     /// <exception cref="CliException">The directory isn't writable.</exception>
     public FileStream CreateDownload(out string path)
     {
-        path = Path.Combine(Directory, $".forest-update-{Guid.NewGuid():N}{Extension}");
+        // Not a dot file: the new binary runs from here for its --version check, and System.CommandLine names the root
+        // command after the file name without its extension, which is empty for ".forest-update-…" (it then crashes).
+        path = Path.Combine(Directory, $"forest-update-{Guid.NewGuid():N}{Extension}");
         var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.ReadWrite };
         if (!OperatingSystem.IsWindows())
         {

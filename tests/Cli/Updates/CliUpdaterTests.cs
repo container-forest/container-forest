@@ -49,7 +49,8 @@ public sealed class CliUpdaterTests : IDisposable
         token,
         [key.ExportSubjectPublicKeyInfoPem()],
         Repository,
-        (file, _) => Task.FromResult(File.ReadAllText(file)));
+        // Like the real binary: it crashes, printing nothing, when its file name without the extension is empty.
+        (file, _) => Task.FromResult(string.IsNullOrWhiteSpace(Path.GetFileNameWithoutExtension(file)) ? "" : File.ReadAllText(file)));
 
     [Fact]
     public async Task Installs_the_latest_release_and_keeps_the_previous_binary()

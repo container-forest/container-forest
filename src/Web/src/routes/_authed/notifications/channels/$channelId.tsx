@@ -6,6 +6,7 @@ import { notificationChannelsQuery, notificationRulesQuery } from "@/api/queries
 import { ConfirmAction } from "@/components/confirm-action";
 import { ErrorText } from "@/components/form-messages";
 import { ArrowLeftIcon, Loader2Icon, Trash2Icon } from "@/components/icons";
+import { DocumentTitle } from "@/components/layout/document-title";
 import { CreateRuleDialog, EditRuleEventsDialog } from "@/components/notifications/rule-dialogs";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
@@ -34,6 +35,7 @@ function ChannelRulesScreen() {
 
   return (
     <div className="grid gap-6">
+      <DocumentTitle parts={[channel?.name, t("notifications.tabs.channels")]} />
       <div>
         <Link
           to="/notifications/channels"

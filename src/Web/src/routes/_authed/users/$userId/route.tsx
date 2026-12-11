@@ -3,6 +3,7 @@ import { Outlet, createFileRoute } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
 import { userQuery } from "@/api/queries";
+import { DocumentTitle } from "@/components/layout/document-title";
 import { PageHeader } from "@/components/layout/page-header";
 import { type RouteTab, RouteTabs } from "@/components/layout/route-tabs";
 import { Breadcrumbs, type Crumb } from "@/components/layout/breadcrumbs";
@@ -48,34 +49,36 @@ function UserLayout() {
   ];
 
   return (
-    <div className="mx-auto grid w-full max-w-4xl gap-6">
-      <PageHeader
-        back={<Breadcrumbs items={crumbs} back={back} />}
-        title={
-          <span className="flex items-center gap-3">
-            <UserAvatar name={user.userName} className="size-11 text-lg" />
-            {user.userName}
-          </span>
-        }
-        badges={
-          <>
-            <UserKindBadge user={user} />
-            {userStatus(user, now) !== "active" && <UserStatusBadge user={user} now={now} />}
-          </>
-        }
-        meta={
-          <>
-            <span>{t("user.createdAt", { date: formatDate(user.createdAt, i18n.resolvedLanguage) })}</span>
-            {user.isActive && (
-              <span className={user.twoFactorEnabled ? undefined : "text-warn"}>
-                {user.twoFactorEnabled ? t("myAccount.twoFactorOn") : t("myAccount.twoFactorOff")}
-              </span>
-            )}
-          </>
-        }
-      />
-      <RouteTabs label={t("user.tabs.label")} tabs={routeTabs} />
-      <Outlet />
-    </div>
+    <DocumentTitle parts={[user.userName, t("layout.nav.users")]}>
+      <div className="mx-auto grid w-full max-w-4xl gap-6">
+        <PageHeader
+          back={<Breadcrumbs items={crumbs} back={back} />}
+          title={
+            <span className="flex items-center gap-3">
+              <UserAvatar name={user.userName} className="size-11 text-lg" />
+              {user.userName}
+            </span>
+          }
+          badges={
+            <>
+              <UserKindBadge user={user} />
+              {userStatus(user, now) !== "active" && <UserStatusBadge user={user} now={now} />}
+            </>
+          }
+          meta={
+            <>
+              <span>{t("user.createdAt", { date: formatDate(user.createdAt, i18n.resolvedLanguage) })}</span>
+              {user.isActive && (
+                <span className={user.twoFactorEnabled ? undefined : "text-warn"}>
+                  {user.twoFactorEnabled ? t("myAccount.twoFactorOn") : t("myAccount.twoFactorOff")}
+                </span>
+              )}
+            </>
+          }
+        />
+        <RouteTabs label={t("user.tabs.label")} tabs={routeTabs} />
+        <Outlet />
+      </div>
+    </DocumentTitle>
   );
 }

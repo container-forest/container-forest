@@ -4,6 +4,7 @@ import { z } from "zod";
 import { useTranslation } from "react-i18next";
 import { containersQuery, environmentsQuery, stacksQuery } from "@/api/queries";
 import { Breadcrumbs, type Crumb } from "@/components/layout/breadcrumbs";
+import { DocumentTitle } from "@/components/layout/document-title";
 import { StatePill } from "@/components/layout/state-pill";
 import { ContainerHeaderActions } from "@/components/containers/container-header-actions";
 import { PageHeader } from "@/components/layout/page-header";
@@ -52,38 +53,40 @@ function ContainerLayout() {
   ];
 
   return (
-    <div className="grid gap-6 max-md:pb-20">
-      <PageHeader
-        back={<Breadcrumbs items={crumbs} back={back} />}
-        title={name}
-        badges={
-          container &&
-          state && (
-            <>
-              <StatePill tone={state.tone} dot title={container.statusText}>
-                {state.label === "healthy" || state.label === "unhealthy" || state.label === "starting"
-                  ? t(`containers.health.${state.label}`)
-                  : t(`containers.states.${state.label}`)}
-              </StatePill>
-              {container.isSystem && <Badge variant="outline">{t("containers.system")}</Badge>}
-            </>
-          )
-        }
-        meta={
-          container && (
-            <>
-              <span className="font-mono">{container.image}</span>
-              {stackName !== null && <span>{t("containerLogs.stackOf", { name: stackName })}</span>}
-              <span>{uptime ? t("containerLogs.up", { time: uptime }) : container.statusText}</span>
-              <span className="font-mono">{t("containerLogs.id", { id: container.id.slice(0, 12) })}</span>
-            </>
-          )
-        }
-        actions={container && <ContainerHeaderActions key={container.id} environmentId={environmentId} container={container} />}
-        stickyActions
-      />
-      <ContainerTabs environmentId={environmentId} containerId={name} from={from} />
-      <Outlet />
-    </div>
+    <DocumentTitle parts={[name]} mark={state?.tone === "bad" ? "●" : undefined}>
+      <div className="grid gap-6 max-md:pb-20">
+        <PageHeader
+          back={<Breadcrumbs items={crumbs} back={back} />}
+          title={name}
+          badges={
+            container &&
+            state && (
+              <>
+                <StatePill tone={state.tone} dot title={container.statusText}>
+                  {state.label === "healthy" || state.label === "unhealthy" || state.label === "starting"
+                    ? t(`containers.health.${state.label}`)
+                    : t(`containers.states.${state.label}`)}
+                </StatePill>
+                {container.isSystem && <Badge variant="outline">{t("containers.system")}</Badge>}
+              </>
+            )
+          }
+          meta={
+            container && (
+              <>
+                <span className="font-mono">{container.image}</span>
+                {stackName !== null && <span>{t("containerLogs.stackOf", { name: stackName })}</span>}
+                <span>{uptime ? t("containerLogs.up", { time: uptime }) : container.statusText}</span>
+                <span className="font-mono">{t("containerLogs.id", { id: container.id.slice(0, 12) })}</span>
+              </>
+            )
+          }
+          actions={container && <ContainerHeaderActions key={container.id} environmentId={environmentId} container={container} />}
+          stickyActions
+        />
+        <ContainerTabs environmentId={environmentId} containerId={name} from={from} />
+        <Outlet />
+      </div>
+    </DocumentTitle>
   );
 }

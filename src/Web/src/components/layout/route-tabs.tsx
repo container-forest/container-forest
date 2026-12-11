@@ -1,5 +1,6 @@
 import { Link, type LinkProps } from "@tanstack/react-router";
 import type { ReactNode } from "react";
+import { ActiveTabTitle } from "@/components/layout/document-title";
 import { cn } from "@/lib/utils";
 
 export interface RouteTab {
@@ -20,6 +21,7 @@ export interface RouteTab {
 export function RouteTabs({ label, tabs }: { label: string; tabs: RouteTab[] }) {
   return (
     <nav aria-label={label} className="border-border -mx-1 border-b">
+      <ActiveTabTitle tabs={tabs} />
       <div className="flex flex-wrap gap-x-1 px-1">
         {tabs.map((tab) => (
           <Link

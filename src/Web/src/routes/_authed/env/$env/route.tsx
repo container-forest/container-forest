@@ -1,7 +1,9 @@
+import { useSuspenseQuery } from "@tanstack/react-query";
 import { Outlet, createFileRoute, notFound, redirect } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { environmentsQuery } from "@/api/queries";
+import { DocumentTitle } from "@/components/layout/document-title";
 import { matchEnvironmentSlug, withEnvironmentSlug } from "@/features/navigation/paths";
 import { rememberEnvironment } from "@/features/navigation/model";
 
@@ -31,8 +33,13 @@ export const Route = createFileRoute("/_authed/env/$env")({
 
 function EnvironmentLayout() {
   const { environmentId } = Route.useRouteContext();
+  const environment = useSuspenseQuery(environmentsQuery).data.find((e) => e.id === environmentId);
   useEffect(() => rememberEnvironment(environmentId), [environmentId]);
-  return <Outlet />;
+  return (
+    <DocumentTitle parts={[environment?.name]}>
+      <Outlet />
+    </DocumentTitle>
+  );
 }
 
 function EnvironmentNotFound() {

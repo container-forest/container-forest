@@ -3,8 +3,8 @@ import type { DeploymentStatus, StackStatus } from "@/features/stacks/model";
 /** The app's name in a title that has nothing more specific: home, sign-in, `index.html`. */
 export const APP_TITLE = "container-forest";
 
-/** Ends every other title. Lowercase on purpose, like the CLI; the PWA's home-screen label stays `Forest`. */
-export const TITLE_SUFFIX = "forest";
+/** Ends every other title: the short name, as under the PWA's home-screen icon. */
+export const TITLE_SUFFIX = "Forest";
 
 const SEPARATOR = " · ";
 

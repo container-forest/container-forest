@@ -1,5 +1,6 @@
 import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { RemoveScroll } from "react-remove-scroll";
 import { cn } from "@/lib/utils";
 import { CheckIcon, ChevronDownIcon } from "@/components/icons";
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
@@ -150,63 +151,67 @@ export function RepositoryPicker({
           }
         }}
       >
-        <div
-          id={listId}
-          role="listbox"
-          aria-label={t("stacks.form.repository")}
-          className="max-h-[min(20rem,var(--radix-popover-content-available-height))] overflow-y-auto"
-        >
-          {options.length === 0 ? (
-            <p className="text-muted-foreground px-2 py-1.5 text-sm">
-              {repositories === undefined
-                ? t("stacks.form.loadingRepositories")
-                : (query ?? "").trim() === ""
-                  ? t("stacks.form.noRepositories")
-                  : t("stacks.form.noRepositoryMatches", { query: (query ?? "").trim() })}
-            </p>
-          ) : (
-            groups.map((group) => (
-              <div key={group.kind} role="group" aria-label={group.kind === "all" ? undefined : t(`stacks.form.repositoryGroups.${group.kind}`)}>
-                {group.kind !== "all" && groups.length > 1 && (
-                  <p className="text-muted-foreground px-2 pt-2 pb-1 text-xs font-semibold" aria-hidden>
-                    {t(`stacks.form.repositoryGroups.${group.kind}`)}
-                  </p>
-                )}
-                {group.options.map((option) => {
-                  const repository = option.repository;
-                  const count = repositoryStackCount(repository);
-                  return (
-                    <div
-                      key={repository.id}
-                      id={optionId(repository)}
-                      role="option"
-                      aria-selected={option === current}
-                      className={cn(
-                        "flex cursor-default items-center gap-2 rounded-md px-2 py-1.5 text-sm",
-                        option === current && "bg-accent text-accent-foreground",
-                      )}
-                      // The field keeps focus.
-                      onMouseDown={(event) => event.preventDefault()}
-                      onMouseMove={() => setActive(options.indexOf(option))}
-                      onClick={() => pick(repository)}
-                    >
-                      <span className="grid min-w-0 flex-1">
-                        <span className="truncate font-medium">
-                          <Underlined text={repository.name} match={option.match} />
+        {/* The list sits in a portal outside the dialog, whose scroll lock would swallow its wheel and touch scrolling: a
+            lock of its own (as in Radix Select) takes over while the list is open. */}
+        <RemoveScroll removeScrollBar={false} allowPinchZoom>
+          <div
+            id={listId}
+            role="listbox"
+            aria-label={t("stacks.form.repository")}
+            className="max-h-[min(20rem,var(--radix-popover-content-available-height))] overflow-y-auto"
+          >
+            {options.length === 0 ? (
+              <p className="text-muted-foreground px-2 py-1.5 text-sm">
+                {repositories === undefined
+                  ? t("stacks.form.loadingRepositories")
+                  : (query ?? "").trim() === ""
+                    ? t("stacks.form.noRepositories")
+                    : t("stacks.form.noRepositoryMatches", { query: (query ?? "").trim() })}
+              </p>
+            ) : (
+              groups.map((group) => (
+                <div key={group.kind} role="group" aria-label={group.kind === "all" ? undefined : t(`stacks.form.repositoryGroups.${group.kind}`)}>
+                  {group.kind !== "all" && groups.length > 1 && (
+                    <p className="text-muted-foreground px-2 pt-2 pb-1 text-xs font-semibold" aria-hidden>
+                      {t(`stacks.form.repositoryGroups.${group.kind}`)}
+                    </p>
+                  )}
+                  {group.options.map((option) => {
+                    const repository = option.repository;
+                    const count = repositoryStackCount(repository);
+                    return (
+                      <div
+                        key={repository.id}
+                        id={optionId(repository)}
+                        role="option"
+                        aria-selected={option === current}
+                        className={cn(
+                          "flex cursor-default items-center gap-2 rounded-md px-2 py-1.5 text-sm",
+                          option === current && "bg-accent text-accent-foreground",
+                        )}
+                        // The field keeps focus.
+                        onMouseDown={(event) => event.preventDefault()}
+                        onMouseMove={() => setActive(options.indexOf(option))}
+                        onClick={() => pick(repository)}
+                      >
+                        <span className="grid min-w-0 flex-1">
+                          <span className="truncate font-medium">
+                            <Underlined text={repository.name} match={option.match} />
+                          </span>
+                          <span className="text-muted-foreground truncate text-xs">{option.source}</span>
                         </span>
-                        <span className="text-muted-foreground truncate text-xs">{option.source}</span>
-                      </span>
-                      {count !== undefined && count > 1 && (
-                        <span className="text-muted-foreground shrink-0 text-xs">{t("stacks.form.repositoryStacks", { count })}</span>
-                      )}
-                      <CheckIcon className={cn("size-4 shrink-0", repository.id !== value && "invisible")} aria-hidden />
-                    </div>
-                  );
-                })}
-              </div>
-            ))
-          )}
-        </div>
+                        {count !== undefined && count > 1 && (
+                          <span className="text-muted-foreground shrink-0 text-xs">{t("stacks.form.repositoryStacks", { count })}</span>
+                        )}
+                        <CheckIcon className={cn("size-4 shrink-0", repository.id !== value && "invisible")} aria-hidden />
+                      </div>
+                    );
+                  })}
+                </div>
+              ))
+            )}
+          </div>
+        </RemoveScroll>
       </PopoverContent>
     </Popover>
   );

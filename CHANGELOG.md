@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.25.0](https://github.com/container-forest/container-forest/compare/v0.24.1...v0.25.0) (2026-12-11)
+
+
+### Features
+
+* **web:** set the browser tab title from the open page ([#238](https://github.com/container-forest/container-forest/issues/238)) ([437f0c4](https://github.com/container-forest/container-forest/commit/437f0c46a54f6d28951741be2ab22ca858898bc3))
+
+
+### Bug Fixes
+
+* **web:** let the repository list scroll inside a dialog ([#236](https://github.com/container-forest/container-forest/issues/236)) ([8042ec3](https://github.com/container-forest/container-forest/commit/8042ec3fd911d46bbaf972051e8f12af27530b9f))
+
 ## [0.24.1](https://github.com/container-forest/container-forest/compare/v0.24.0...v0.24.1) (2026-12-11)
 
 

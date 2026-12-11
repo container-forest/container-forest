@@ -13,7 +13,7 @@ const ScopeContext = createContext<Scope>({ parts: [], mark: undefined, depth: 0
 
 /**
  * The browser tab's title for this part of the page: `parts` (most specific first) go before those of the enclosing
- * `DocumentTitle`s, and `forest` ends it (`Logs · overseer-bot-1 · R2 · forest`). The deepest one rendered sets the
+ * `DocumentTitle`s, and `Forest` ends it (`Logs · overseer-bot-1 · R2 · Forest`). The deepest one rendered sets the
  * title, so a layout's title stands for its pages that set none. A missing part (data still loading) is left out.
  * `mark` goes in front of the whole title (`⟳` while a deployment runs); a deeper mark replaces the layout's.
  * `fallback` gives way to a title of the page beside it: the open tab's name, which the tab's own page may replace.

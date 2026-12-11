@@ -9,6 +9,7 @@ import { ConfirmAction } from "@/components/confirm-action";
 import { ErrorText } from "@/components/form-messages";
 import { ChevronRightIcon, DownloadIcon, Loader2Icon, MoreHorizontalIcon, PlayIcon, RotateCwIcon, SquareIcon } from "@/components/icons";
 import { Breadcrumbs } from "@/components/layout/breadcrumbs";
+import { DocumentTitle } from "@/components/layout/document-title";
 import { StatePill } from "@/components/layout/state-pill";
 import { UnmanagedStackMetricsCard } from "@/components/metrics/metrics-card";
 import { PageHeader } from "@/components/layout/page-header";
@@ -64,6 +65,7 @@ function UnmanagedStackScreen() {
 
   return (
     <div className="mx-auto grid w-full max-w-5xl gap-6">
+      <DocumentTitle parts={[stackName]} />
       <PageHeader
         back={
           <Breadcrumbs

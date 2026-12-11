@@ -1,5 +1,6 @@
 import { Link, type LinkProps } from "@tanstack/react-router";
 import { Fragment, type ComponentType, type ReactNode, type SVGProps } from "react";
+import { ActiveTabTitle, DocumentTitle } from "@/components/layout/document-title";
 import { cn } from "@/lib/utils";
 
 export interface SettingsSection {
@@ -69,7 +70,14 @@ export function SettingsLayout({
             ))}
           </ul>
         </nav>
-        <div className="grid min-w-0 content-start gap-[22px]">{children}</div>
+        <DocumentTitle parts={[title]}>
+          <ActiveTabTitle
+            tabs={sections
+              .filter((s) => s.group === undefined)
+              .map((s) => ({ label: s.label, link: s.link, exact: (s.link.activeOptions as { exact?: boolean } | undefined)?.exact }))}
+          />
+          <div className="grid min-w-0 content-start gap-[22px]">{children}</div>
+        </DocumentTitle>
       </div>
     </div>
   );

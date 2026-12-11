@@ -3,6 +3,7 @@ import { type ErrorComponentProps, Outlet, createFileRoute } from "@tanstack/rea
 import { useTranslation } from "react-i18next";
 import { ageKeysQuery, environmentsQuery, recoveryKeysQuery } from "@/api/queries";
 import { ErrorText } from "@/components/form-messages";
+import { DocumentTitle } from "@/components/layout/document-title";
 import { type RouteTab, RouteTabs } from "@/components/layout/route-tabs";
 import { recoveryKeysFor } from "@/features/keys/model";
 import { describeError } from "@/features/stacks/model";
@@ -29,25 +30,27 @@ function KeysLayout() {
   ];
 
   return (
-    <div className="grid grid-cols-1 gap-6">
-      <div className="grid max-w-3xl gap-1">
-        <h1 className="font-heading flex flex-wrap items-center gap-x-3 gap-y-1 text-[26px] font-bold tracking-tight">
-          {t("keys.title")}
-          {environment && (
-            <span className="bg-muted text-muted-foreground rounded-md px-2 py-0.5 text-[13px] font-semibold tracking-normal">{environment.name}</span>
-          )}
-        </h1>
-        <p className="text-muted-foreground text-[13px]">{t("keys.description")}</p>
+    <DocumentTitle parts={[t("keys.title")]}>
+      <div className="grid grid-cols-1 gap-6">
+        <div className="grid max-w-3xl gap-1">
+          <h1 className="font-heading flex flex-wrap items-center gap-x-3 gap-y-1 text-[26px] font-bold tracking-tight">
+            {t("keys.title")}
+            {environment && (
+              <span className="bg-muted text-muted-foreground rounded-md px-2 py-0.5 text-[13px] font-semibold tracking-normal">{environment.name}</span>
+            )}
+          </h1>
+          <p className="text-muted-foreground text-[13px]">{t("keys.description")}</p>
+        </div>
+        {environment === undefined ? (
+          <p className="text-muted-foreground">{t("keys.noEnvironments")}</p>
+        ) : (
+          <>
+            <RouteTabs label={t("keys.tabs.label")} tabs={tabs} />
+            <Outlet />
+          </>
+        )}
       </div>
-      {environment === undefined ? (
-        <p className="text-muted-foreground">{t("keys.noEnvironments")}</p>
-      ) : (
-        <>
-          <RouteTabs label={t("keys.tabs.label")} tabs={tabs} />
-          <Outlet />
-        </>
-      )}
-    </div>
+    </DocumentTitle>
   );
 }
 

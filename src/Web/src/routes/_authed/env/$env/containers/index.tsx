@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { containersQuery, currentMetricsQuery, environmentsQuery, stacksQuery, unmanagedStacksQuery } from "@/api/queries";
 import { FilterXIcon, Loader2Icon, SearchIcon, XIcon } from "@/components/icons";
+import { DocumentTitle } from "@/components/layout/document-title";
 import { FilterChips } from "@/components/layout/filter-chips";
 import { StatePill } from "@/components/layout/state-pill";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -62,6 +63,7 @@ function ContainersScreen() {
 
   return (
     <div className="grid gap-4">
+      <DocumentTitle parts={[t("layout.nav.containers")]} />
       <div className="mb-2 flex flex-wrap items-start justify-between gap-4">
         <div className="grid gap-1">
           <h1 className="font-heading flex flex-wrap items-center gap-x-3 text-[26px] font-bold tracking-tight">

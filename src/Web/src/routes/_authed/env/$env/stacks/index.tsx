@@ -23,6 +23,7 @@ import {
   SearchIcon,
   UndoIcon,
 } from "@/components/icons";
+import { DocumentTitle } from "@/components/layout/document-title";
 import { StatePill } from "@/components/layout/state-pill";
 import { FilterChips } from "@/components/layout/filter-chips";
 import { useLiveStatus } from "@/components/live/hub-provider";
@@ -108,6 +109,7 @@ function StacksScreen() {
   return (
     // One column that may shrink: a wide table scrolls inside its card instead of widening the page.
     <div className="grid grid-cols-1 gap-4">
+      <DocumentTitle parts={[t("layout.nav.stacks")]} />
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="grid gap-1">
           <h1 className="font-heading flex flex-wrap items-center gap-x-3 text-[26px] font-bold tracking-tight">

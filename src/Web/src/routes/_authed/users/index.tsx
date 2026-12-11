@@ -7,6 +7,7 @@ import { usersQuery } from "@/api/queries";
 import type { User } from "@/api/users";
 import { ErrorText } from "@/components/form-messages";
 import { SearchIcon } from "@/components/icons";
+import { DocumentTitle } from "@/components/layout/document-title";
 import { FilterChips } from "@/components/layout/filter-chips";
 import { useRememberListSearch } from "@/components/navigation/use-remember-list-search";
 import { Input } from "@/components/ui/input";
@@ -56,6 +57,7 @@ function UsersScreen() {
 
   return (
     <div className="grid gap-4">
+      <DocumentTitle parts={[t("layout.nav.users")]} />
       <div className="mb-2 flex flex-wrap items-start justify-between gap-4">
         <div className="grid gap-1">
           <h1 className="font-heading text-[26px] font-bold tracking-tight">{t("users.title")}</h1>

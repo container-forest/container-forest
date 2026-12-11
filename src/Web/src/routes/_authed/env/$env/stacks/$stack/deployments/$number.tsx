@@ -9,6 +9,7 @@ import { useApproveCommitMutation, useRollbackStackMutation } from "@/api/stacks
 import { ConfirmAction } from "@/components/confirm-action";
 import { ErrorText } from "@/components/form-messages";
 import { Loader2Icon, PlayIcon, UndoIcon } from "@/components/icons";
+import { DocumentTitle } from "@/components/layout/document-title";
 import { PageHeader } from "@/components/layout/page-header";
 import { useOriginBack } from "@/components/navigation/back-link";
 import { Breadcrumbs } from "@/components/layout/breadcrumbs";
@@ -38,6 +39,7 @@ import { formatDateTime, formatShortDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { useLiveStatus } from "@/components/live/hub-provider";
 import { pollingInterval } from "@/features/live/model";
+import { deploymentTitleMark } from "@/features/navigation/document-title";
 
 export const Route = createFileRoute("/_authed/env/$env/stacks/$stack/deployments/$number")({
   validateSearch: z.object({ from: fromSearchSchema }),
@@ -85,6 +87,7 @@ function DeploymentScreen() {
 
   return (
     <div className="grid grid-cols-1 gap-6">
+      <DocumentTitle parts={[`#${deployment.number}`]} mark={deploymentTitleMark(deployment.status)} />
       <PageHeader
         back={
           <Breadcrumbs

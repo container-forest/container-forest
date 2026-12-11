@@ -14,6 +14,8 @@ const en = {
     },
     retry: "Try again",
     notFound: "Page not found.",
+    /** The browser tab's title on a page that doesn't exist. */
+    notFoundTitle: "Not found",
   },
   language: {
     switchTo: "Перейти на українську",

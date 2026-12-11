@@ -8,6 +8,7 @@ import { ErrorText } from "@/components/form-messages";
 import { HealthDot, StackSquares, SummaryText } from "@/components/home/home-cards";
 import { useHomeData } from "@/components/home/use-home-data";
 import { LockIcon, Loader2Icon, MoreHorizontalIcon, PencilIcon, SearchIcon, ServerIcon, UsersIcon } from "@/components/icons";
+import { DocumentTitle } from "@/components/layout/document-title";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { FilterChips } from "@/components/layout/filter-chips";
@@ -88,6 +89,7 @@ function EnvironmentsScreen() {
 
   return (
     <div className="grid grid-cols-1 gap-6">
+      <DocumentTitle parts={[t("layout.nav.environments")]} />
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="font-heading text-[26px] font-bold tracking-tight">{t("environments.title")}</h1>

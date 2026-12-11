@@ -12,6 +12,7 @@ const uk: Translation = {
     },
     retry: "Спробувати знову",
     notFound: "Сторінку не знайдено.",
+    notFoundTitle: "Не знайдено",
   },
   language: {
     switchTo: "Switch to English",

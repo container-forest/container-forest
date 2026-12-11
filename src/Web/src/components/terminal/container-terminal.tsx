@@ -7,6 +7,7 @@ import { cn } from "cn";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ChevronDownIcon, ChevronUpIcon, Loader2Icon, SearchIcon, TerminalIcon, XIcon } from "@/components/icons";
+import { DocumentTitle } from "@/components/layout/document-title";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -299,6 +300,8 @@ export function ContainerTerminal({
 
   return (
     <div className="grid gap-3">
+      {/* An open session marks the tab, so it stands out among the others; the tab's name says "Terminal" otherwise. */}
+      {status.kind === "open" && <DocumentTitle mark=">_" />}
       {modes.length > 1 && (
         <div role="group" aria-label={t("terminal.mode")} className="flex gap-1.5">
           {modes.map((m) => (

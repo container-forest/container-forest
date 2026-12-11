@@ -1,15 +1,17 @@
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { Outlet, createFileRoute, notFound, useMatch, useSearch } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
-import { environmentsQuery, stackQuery, stackSecretsQuery, stacksQuery } from "@/api/queries";
+import { containersQuery, deploymentsQuery, environmentsQuery, stackQuery, stackSecretsQuery, stacksQuery } from "@/api/queries";
 import { Breadcrumbs } from "@/components/layout/breadcrumbs";
+import { DocumentTitle } from "@/components/layout/document-title";
 import { type RouteTab, RouteTabs } from "@/components/layout/route-tabs";
 import { useOriginBack } from "@/components/navigation/back-link";
 import { StackHeader } from "@/components/stacks/stack-header";
 import { StackLoadError } from "@/components/stacks/stack-cards";
 import { listSearchFor } from "@/features/navigation/back";
 import { environmentLink, stacksLink } from "@/features/navigation/paths";
-import { type StackTab, visibleStackTabs } from "@/features/stacks/model";
+import { stackTitleMark } from "@/features/navigation/document-title";
+import { type StackTab, stackStatusOf, visibleStackTabs } from "@/features/stacks/model";
 
 /**
  * A managed stack's pages: `/env/<slug>/stacks/<name>/…`. Stack names are unique within an environment; the id the
@@ -56,9 +58,16 @@ function StackLayout() {
   const environment = useSuspenseQuery(environmentsQuery).data.find((e) => e.id === stack.environmentId);
   const visible = visibleStackTabs(stack);
   const secrets = useQuery({ ...stackSecretsQuery(stack.id), enabled: visible.includes("secrets") && deployment === undefined });
+  const deployments = useQuery(deploymentsQuery(stack.id));
+  const containers = useQuery(containersQuery(stack.environmentId));
+  const status = stackStatusOf(stack, deployments.data, containers.isSuccess ? containers.data : undefined);
 
   if (deployment !== undefined) {
-    return <Outlet />;
+    return (
+      <DocumentTitle parts={[stack.name]}>
+        <Outlet />
+      </DocumentTitle>
+    );
   }
 
   const tabs: RouteTab[] = visible.map((tab) => ({
@@ -81,11 +90,13 @@ function StackLayout() {
   );
 
   return (
-    <div className="mx-auto grid w-full max-w-5xl gap-6 max-md:pb-20">
-      <StackHeader stack={stack} crumbs={crumbs} />
-      <RouteTabs label={t("stack.tabs.label")} tabs={tabs} />
-      <Outlet />
-    </div>
+    <DocumentTitle parts={[stack.name]} mark={stackTitleMark(status.kind)}>
+      <div className="mx-auto grid w-full max-w-5xl gap-6 max-md:pb-20">
+        <StackHeader stack={stack} crumbs={crumbs} />
+        <RouteTabs label={t("stack.tabs.label")} tabs={tabs} />
+        <Outlet />
+      </div>
+    </DocumentTitle>
   );
 }
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.25.1](https://github.com/container-forest/container-forest/compare/v0.25.0...v0.25.1) (2026-12-11)
+
+
+### Bug Fixes
+
+* **web:** end tab titles in "Forest", as the PWA's label ([#239](https://github.com/container-forest/container-forest/issues/239)) ([c92bd0e](https://github.com/container-forest/container-forest/commit/c92bd0e6c9fa6621a5b5e17bb9dc1ef5b6c8affe))
+
 ## [0.25.0](https://github.com/container-forest/container-forest/compare/v0.24.1...v0.25.0) (2026-12-11)
 
 

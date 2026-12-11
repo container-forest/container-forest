@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.24.1](https://github.com/container-forest/container-forest/compare/v0.24.0...v0.24.1) (2026-12-11)
+
+
+### Bug Fixes
+
+* **cli:** run the downloaded forest under a name System.CommandLine accepts ([#234](https://github.com/container-forest/container-forest/issues/234)) ([18cd052](https://github.com/container-forest/container-forest/commit/18cd0521c64bbf48a68133bef07de90b0de23897))
+
 ## [0.24.0](https://github.com/container-forest/container-forest/compare/v0.23.2...v0.24.0) (2026-12-10)
 
 

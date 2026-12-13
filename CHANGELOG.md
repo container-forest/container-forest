@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.26.0](https://github.com/container-forest/container-forest/compare/v0.25.1...v0.26.0) (2026-12-13)
+
+
+### Features
+
+* **cli:** protect gives a file's directory its own rule when a wider one disagrees ([f181dee](https://github.com/container-forest/container-forest/commit/f181dee9d5cb2c3c7bbd3cc5cb5e5e570fc05426))
+* **cli:** protect gives a file's directory its own rule when a wider one disagrees ([2929021](https://github.com/container-forest/container-forest/commit/29290218478629a897ed76744b1206d2b6751851))
+
+
+### Bug Fixes
+
+* **cli:** .\app\ and ./app/ give the .sops.yaml rule for app/ ([6deef19](https://github.com/container-forest/container-forest/commit/6deef19c32f8147498f53c046f2567482d4bfc43))
+* **cli:** .\app\ and ./app/ give the .sops.yaml rule for app/ ([8f5b7d3](https://github.com/container-forest/container-forest/commit/8f5b7d3d9fff8a292c57aa3c10b869e4825d31f9))
+
 ## [0.25.1](https://github.com/container-forest/container-forest/compare/v0.25.0...v0.25.1) (2026-12-11)
 
 

@@ -144,6 +144,41 @@ public sealed class SecretsCommandsTests : IDisposable
     }
 
     [Fact]
+    public async Task Protect_with_other_selectors_gives_the_directory_its_own_rule_before_the_catch_all()
+    {
+        Write(".sops.yaml", $"creation_rules:\n  # environment R2\n  - age: {R2Key}\n");
+        Git("config", "filter.forest.process", "forest git filter-process");
+
+        var (code, _, error) = await RunAsync("secrets", "protect", "app/appsettings.json", "--encrypted-regex", "^(Token|ConnectionStrings)$");
+
+        Assert.True(code == ExitCodes.Ok, error);
+        Assert.Equal(
+            $"creation_rules:\n  # environment R2\n  - path_regex: '^app/'\n    age: {R2Key}\n    encrypted_regex: '^(Token|ConnectionStrings)$'\n" +
+            $"  # environment R2\n  - age: {R2Key}\n",
+            Read(".sops.yaml"));
+        Assert.Contains("files under app/ have a rule of their own now", error, StringComparison.Ordinal);
+        Assert.Contains("/app/appsettings.json filter=forest", Read(".gitattributes"), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Protect_does_not_take_protected_files_away_from_the_wider_rule()
+    {
+        var sops = $"creation_rules:\n  # environment R2\n  - age: {R2Key}\n";
+        Write(".sops.yaml", sops);
+        Write(".gitattributes", "/app/.env filter=forest diff=forest eol=lf\n");
+        Write("app/.env", $"TOKEN=ENC[AES256_GCM,data:x]\nsops_age__list_0__map_recipient={R2Key}\nsops_version=3.13.3\n");
+        Git("add", "-A");
+        Git("commit", "-qm", "secrets");
+        Git("config", "filter.forest.process", "forest git filter-process");
+
+        var (code, _, error) = await RunAsync("secrets", "protect", "app/appsettings.json", "--encrypted-regex", "^Token$");
+
+        Assert.Equal(ExitCodes.Usage, code);
+        Assert.Contains("would also take app/.env", error, StringComparison.Ordinal);
+        Assert.Equal(sops, Read(".sops.yaml"));
+    }
+
+    [Fact]
     public async Task Protect_without_a_rule_needs_the_aggregator()
     {
         Write(".sops.yaml", "creation_rules:\n  - path_regex: '^r2/'\n    age: age1r2\n");

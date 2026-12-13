@@ -182,7 +182,11 @@ internal sealed partial class SopsConfigFile
     /// <summary>The lines of a rule as 'forest secrets init' writes them: a comment naming the environments, then the rule.</summary>
     public static IEnumerable<string> RuleLines(string? pathRegex, IReadOnlyList<string> environmentNames, IReadOnlyList<string> recipients, string indent = "  ")
     {
-        yield return $"{indent}# {(environmentNames.Count == 1 ? "environment" : "environments")} {string.Join(", ", environmentNames)}";
+        if (environmentNames.Count > 0)
+        {
+            yield return $"{indent}# {(environmentNames.Count == 1 ? "environment" : "environments")} {string.Join(", ", environmentNames)}";
+        }
+
         var age = $"age: {string.Join(',', recipients.Distinct())}";
         if (pathRegex is null)
         {
@@ -244,6 +248,27 @@ internal sealed partial class SopsConfigFile
         public IReadOnlyList<string> OtherKeyTypes { get; private set; } = [];
 
         public string Indent { get; private set; } = "  ";
+
+        /// <summary>The environments and stacks the "# environment" comment init writes names; empty without one.</summary>
+        public IReadOnlyList<string> CommentedOwners
+        {
+            get
+            {
+                var item = Lines.FindIndex(l => ListItem().IsMatch(l));
+                var comment = Lines.Take(item < 0 ? Lines.Count : item)
+                    .Select(l => l.Trim())
+                    .LastOrDefault(l => l.StartsWith("# environment", StringComparison.Ordinal));
+                if (comment is null)
+                {
+                    return [];
+                }
+
+                var names = comment.StartsWith("# environments ", StringComparison.Ordinal) ? comment["# environments ".Length..]
+                    : comment.StartsWith("# environment ", StringComparison.Ordinal) ? comment["# environment ".Length..]
+                    : "";
+                return names.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            }
+        }
 
         /// <summary>
         /// Whether this rule could take files under the prefix, or files under the prefix rule could take some of its

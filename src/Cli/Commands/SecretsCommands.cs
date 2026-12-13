@@ -425,7 +425,16 @@ internal sealed class SecretsProtectCommand(string name = "protect")
         {
             if (config.RuleFor(sample) is { } rule)
             {
-                Agree(rule, sample, forTargets, change);
+                var refusal = Disagreement(rule, sample, forTargets, change);
+                if (refusal is null)
+                {
+                    continue;
+                }
+
+                // A rule wider than the file's directory stays as it is: the directory gets a rule of its own.
+                keys ??= forTargets is null ? null : await AggregatorKeys.LoadAsync(RequireConnection(context));
+                AddNarrowerRule(tree, config, rule, sample, entries, forTargets, change, keys, refusal, context.Output);
+                rulesAdded++;
                 continue;
             }
 
@@ -491,26 +500,70 @@ internal sealed class SecretsProtectCommand(string name = "protect")
             : throw new CliException(
                 "No .sops.yaml rule covers these files, and finding who they are for needs the aggregator: sign in with 'forest login'.", ExitCodes.Usage);
 
-    // An existing rule is used as it is: a different owner or selectors would change every file under it.
-    private static void Agree(SopsConfigFile.Rule rule, string sample, (IReadOnlyList<string> Names, IReadOnlyList<string> Recipients)? forTargets, SelectorChange change)
+    // An existing rule is used as it is when it agrees with --for and the selector flags; otherwise the refusal to show
+    // when the file's directory cannot get a rule of its own.
+    private static string? Disagreement(SopsConfigFile.Rule rule, string sample, (IReadOnlyList<string> Names, IReadOnlyList<string> Recipients)? forTargets, SelectorChange change)
     {
         var rulePath = SecretsRules.Describe(rule);
         var setCommand = $"forest secrets access set {(rule.PathRegex is null ? "." : rulePath)}";
         if (forTargets is { } chosen && !chosen.Recipients.All(rule.AgeRecipients.Contains))
         {
-            throw new CliException(
-                $"{sample} falls under the rule for {rulePath}, which is not for {string.Join(", ", chosen.Names)}; changing it changes every " +
-                $"file under it: {setCommand} --for {string.Join(',', chosen.Names)}.",
-                ExitCodes.Usage);
+            return $"{sample} falls under the rule for {rulePath}, which is not for {string.Join(", ", chosen.Names)}; changing it changes every " +
+                $"file under it: {setCommand} --for {string.Join(',', chosen.Names)}.";
         }
 
         if (!change.IsEmpty && !change.ApplyTo(rule.Selectors).SameAs(rule.Selectors))
         {
+            return $"{sample} falls under the rule for {rulePath}, which encrypts {rule.Selectors.Describe()}; changing it changes every file " +
+                $"under it: {setCommand} with the selector flags.";
+        }
+
+        return null;
+    }
+
+    // A rule for the file's directory, put before the wider rule it falls under: for the --for targets or the wider rule's
+    // keys, with the wider rule's selectors changed by the flags. Refused when the directory has a rule already, is the
+    // repository root, or holds protected files the wider rule encrypts now: they would change their keys or selectors.
+    private static void AddNarrowerRule(
+        GitWorkTree tree,
+        SopsConfigFile config,
+        SopsConfigFile.Rule wider,
+        string sample,
+        IReadOnlyList<(string Line, string Sample)> entries,
+        (IReadOnlyList<string> Names, IReadOnlyList<string> Recipients)? forTargets,
+        SelectorChange change,
+        AggregatorKeys? keys,
+        string refusal,
+        CliOutput output)
+    {
+        var prefix = sample[..(sample.LastIndexOf('/') + 1)];
+        if (prefix.Length == 0 || config.FindPrefixRule(prefix) is not null)
+        {
+            throw new CliException(refusal, ExitCodes.Usage);
+        }
+
+        var protectedFiles = tree.Filtered(tree.TrackedFiles())
+            .Where(f => entries.All(e => e.Sample != f))
+            .Select(f => (Path: f, Rule: config.RuleFor(f)))
+            .ToList();
+        var (names, recipients) = forTargets is { } chosen
+            ? (chosen.Names, [.. chosen.Recipients, .. keys!.RecoveryFor(chosen.Names).Select(k => k.Recipient!)])
+            : (wider.CommentedOwners, wider.AgeRecipients);
+        config.AddPrefixRule(prefix, names, recipients, change.ApplyTo(wider.Selectors));
+        var moved = protectedFiles.Where(f => !ReferenceEquals(config.RuleFor(f.Path), f.Rule)).Select(f => f.Path).ToList();
+        if (moved.Count > 0)
+        {
             throw new CliException(
-                $"{sample} falls under the rule for {rulePath}, which encrypts {rule.Selectors.Describe()}; changing it changes every file " +
-                $"under it: {setCommand} with the selector flags.",
+                $"{refusal} A rule of its own for {prefix} would also take {string.Join(", ", moved.Take(3))}" +
+                $"{(moved.Count > 3 ? $" and {moved.Count - 3} more" : "")}: forest secrets access set {prefix} --for <environment> " +
+                "with the selector flags encrypts them again for it.",
                 ExitCodes.Usage);
         }
+
+        var rule = config.FindPrefixRule(prefix)!;
+        output.Note(
+            $"{sample} falls under the rule for {SecretsRules.Describe(wider)}, which stays as it is: files under {prefix} have a rule of their own now " +
+            $"({(names.Count > 0 ? $"for {string.Join(", ", names)}, " : "")}encrypts {rule.Selectors.Describe()}).");
     }
 
     // A file as a '/path' line and itself; a pattern as a line and a path it would match, for finding its rule.

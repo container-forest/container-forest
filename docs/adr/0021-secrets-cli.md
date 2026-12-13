@@ -78,8 +78,8 @@ Partly encrypted files (ADR-0020 point 3a) are covered by point 6a.
 - **`protect`** writes the `.gitattributes` line (`filter=forest diff=forest eol=lf`), as `add` does. It also checks the rule that will encrypt each file:
   - **No rule matches:** it adds one for the directory of the stack that deploys the file (the innermost stack directory containing it), keyed as in point 2, so the stack's other secret files share the rule. With `--for`, the rule is for the file's own directory. If no stack deploys from it, it refuses and asks for `--for`.
   - The aggregator is needed only to add a rule; protecting a file an existing rule covers works offline, as `add` did.
-  - **A rule matches:** it uses that rule. If `--for` names a different owner, it refuses and points to `access set`, because changing that rule changes every file under it. It doesn't quietly add a narrower second rule.
-  - The selector flags of point 6a go into a rule `protect` creates. For a file an existing rule covers, they must equal that rule's selectors, otherwise `protect` refuses and points to `access set`.
+  - **A rule matches:** it uses that rule. If `--for` names a different owner, it refuses and points to `access set`, because changing that rule changes every file under it. It doesn't quietly add a narrower second rule. *(Amended 2026-12-13, see the amendment below: a rule wider than the file's directory gets a narrower one for that directory.)*
+  - The selector flags of point 6a go into a rule `protect` creates. For a file an existing rule covers, they must equal that rule's selectors, otherwise `protect` refuses and points to `access set`. *(Amended 2026-12-13, see below.)*
   - A quoted pattern (`'r2/**/*.env'`) is written as a pattern line, as `init --pattern` does. The rule check uses the pattern's directory part, up to the first wildcard.
   - Tracked files are staged through the clean filter. A file already in git as plain text gets today's note: "change that secret once the encrypted file is committed".
 - **`unprotect`** is today's `remove`, with the same semantics: by default the file stays a sops file in git and becomes ciphertext in the clone; `--plain --yes` stages the plain text. It doesn't touch `.sops.yaml`, because the rule may serve other files. When no protected file is left under a rule's directory, a note says so.
@@ -190,3 +190,11 @@ Until then, `--recovery` and today's "keys every rule has" guess stay, only in `
 - **Tests:**
   - `tests/Cli` for parsing, the alias notes, URL matching and the rule placement;
   - `CliEndToEndTests` for `init` with discovered stacks, `protect` adding a rule, `access set` re-encrypting, `sync` after a key rotation and after a selector change, and `access set` keeping a rule's selectors, against the in-memory aggregator with real sops where installed.
+
+## Amendment (2026-12-13): a rule for the file's directory
+
+`init` without stacks writes one rule for every file, and in a repository with one environment that's the usual state. Then `protect app/appsettings.json --encrypted-regex …` was refused and pointed to `access set .`, which would change the selectors of every protected file in the repository: the fix offered was wider than the request.
+
+- When the matching rule is wider than the file's directory (the rule for every other file, a prefix of a parent directory, or a regex) and `--for` or the selector flags disagree with it, `protect` adds a rule for the file's own directory, placed before the wider rule. Its keys are those of `--for` (with their recovery keys) or the wider rule's, and its selectors are the wider rule's changed by the flags. The wider rule doesn't change, and a note says what was added.
+- It still refuses and points to `access set` when the file is at the repository root, when its directory already has a rule, or when the directory holds protected files the wider rule encrypts now: the new rule would change their keys or selectors, and with an `--encrypted-regex` that means values that were encrypted would no longer be.
+- So the new rule isn't quiet: it's printed, and it touches only files that weren't protected yet.

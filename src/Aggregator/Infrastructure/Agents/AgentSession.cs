@@ -36,6 +36,7 @@ public sealed class AgentSession
     private readonly TaskCompletionSource<AgentSession> successor = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private int closing;
     private int handedOver;
+    private int writesStopped;
     private long bytesWritten;
     private bool full;
 
@@ -68,6 +69,12 @@ public sealed class AgentSession
     /// <summary>The agent numbers its messages and wants them acknowledged (<see cref="Hello.LinkAcks"/>).</summary>
     public bool LinkAcks { get; init; }
 
+    /// <summary>
+    /// The agent answers the commands a lost link cancels on the link's next session (<see cref="Hello.LinkReportsLost"/>),
+    /// so the link's requests may wait for that session after this one ended abruptly.
+    /// </summary>
+    public bool LinkReportsLost { get; init; }
+
     /// <summary>Shared with the sessions this one replaces or is replaced by, see <see cref="TakeOver"/>.</summary>
     public AgentLink Link { get; private set; } = new("");
 
@@ -84,6 +91,14 @@ public sealed class AgentSession
     public bool IsClosed => Volatile.Read(ref closing) != 0 || IsHandedOver;
 
     public int PendingCount => pending.Count;
+
+    /// <summary>
+    /// The call has ended while the session waits for its successor: what is written to it goes to the successor instead
+    /// of the dead stream. Only for a session with a budget, whose writes can wait for the link's next session.
+    /// </summary>
+    public void StopWriting() => Interlocked.Exchange(ref writesStopped, 1);
+
+    private bool WritesStopped => Volatile.Read(ref writesStopped) != 0;
 
     /// <summary>
     /// Sends a command and waits for its result. When the wait ends without a result (timeout or the caller's
@@ -142,7 +157,7 @@ public sealed class AgentSession
     /// </summary>
     public async Task WriteAsync(ControllerMessage message, CancellationToken cancellationToken)
     {
-        if (DownstreamBudgetBytes <= 0 && !IsHandedOver)
+        if (DownstreamBudgetBytes <= 0 && !IsHandedOver && !WritesStopped)
         {
             await WriteWholeAsync(message, cancellationToken);
             return;
@@ -177,10 +192,13 @@ public sealed class AgentSession
         }
     }
 
-    /// <summary>False when the message must go to the successor: this session is handed over or has used its budget.</summary>
+    /// <summary>
+    /// False when the message must go to the successor: this session is handed over, has used its budget, or its call
+    /// ended (<see cref="StopWriting"/>).
+    /// </summary>
     private async Task<bool> TryWriteWithinBudgetAsync(ControllerMessage message, CancellationToken cancellationToken)
     {
-        if (IsHandedOver)
+        if (IsHandedOver || WritesStopped)
         {
             return false;
         }

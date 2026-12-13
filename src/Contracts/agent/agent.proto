@@ -68,6 +68,13 @@ message ControllerMessage {
     LinkTerminalDown      terminal_down           = 26;
     // Sent only to an agent whose Hello has link_acks.
     LinkAck               link_ack                = 27;
+    InspectContainer      inspect_container       = 28;
+    // Self-update (ADR-0027).
+    PullSystemImage        pull_system_image        = 29;
+    UpdateSystemContainers update_system_containers = 30;
+    GetSystemUpdate        get_system_update        = 31;
+    // The stack's Compose tab: which deployed files changed on the host.
+    HashStackFiles         hash_stack_files         = 32;
   }
 }
 
@@ -119,6 +126,10 @@ message Hello {
   // With link_acks: the agent will send nothing numbered up to this again (acknowledged, or given up on). A link the
   // aggregator starts for this session waits for link_acked + 1 next; one it takes over moves on to it if behind.
   uint64 link_acked = 11;
+  // With link_acks: when the link is lost, the agent answers each command it cancels with a failed result, sent on the
+  // link's next session. So a session of the link that ends abruptly (a reset, e.g. a stalled one the agent cancels)
+  // keeps its requests waiting for the next session, as a graceful end does, instead of failing them at once.
+  bool link_reports_lost = 12;
 }
 
 // A piece of one AgentMessage or ControllerMessage, serialized, for capped connections (ADR-0023): some networks
@@ -201,6 +212,14 @@ message ContainerInfo {
   // Labelled com.container-forest.system=true: a part of container-forest itself (the aggregator, the panel's
   // Caddy, an agent). The aggregator allows only starting it: stopping it would cut the connection commands use.
   bool system = 9;
+  bool completed = 10;         // A Compose completion dependency that exited successfully.
+  // Self-update (ADR-0027). component: "aggregator", "web", "agent" or "discord-bot" for a container of
+  // container-forest itself (the com.container-forest.component label, or the image's title label), empty otherwise.
+  // image_revision and image_version: the image's org.opencontainers.image.revision and .version labels; empty when
+  // the image has none. Empty from agents without self-update.
+  string component = 11;
+  string image_revision = 12;
+  string image_version = 13;
 }
 
 enum ContainerState {
@@ -230,6 +249,9 @@ message CommandResult {
     RenderedStack rendered_stack = 11;
     UnmanagedStackList unmanaged_stacks = 12;
     TerminalStarted terminal_started = 13;
+    ContainerDetails container_details = 14;
+    SystemUpdateStatus system_update = 15;
+    StackFileHashes stack_file_hashes = 16;
   }
 }
 
@@ -276,6 +298,68 @@ message RemoveContainer {
   string container_id = 1;
 }
 
+// What docker inspect says about one container, for the panel's Details tab. Read-only; a missing container is
+// ERROR_CODE_NOT_FOUND. An agent without a handler answers ERROR_CODE_UNSUPPORTED.
+message InspectContainer {
+  string container_id = 1;
+}
+
+// The answer to InspectContainer. Environment variables come by name only: their values may be secrets, so they never
+// leave the agent. Times are Unix milliseconds, 0 when Docker has none (a container that never started or stopped).
+message ContainerDetails {
+  string id = 1;
+  string image = 2;                     // As configured, e.g. "redis:7"
+  string image_id = 3;                  // "sha256:…" of the image the container runs
+  repeated string entrypoint = 4;
+  repeated string command = 5;
+  string working_dir = 6;
+  string user = 7;
+  string hostname = 8;
+  string restart_policy = 9;            // "no", "always", "unless-stopped", "on-failure"
+  int32 restart_max_retries = 10;
+  int32 restart_count = 11;
+  int64 started_unix_ms = 12;
+  int64 finished_unix_ms = 13;
+  int32 exit_code = 14;
+  repeated PortBinding ports = 15;
+  repeated ContainerMount mounts = 16;
+  map<string, string> labels = 17;
+  repeated string env_names = 18;       // Sorted; values are never sent
+  repeated NetworkAttachment networks = 19;
+  ContainerHealth health = 20;          // Absent without a health check
+}
+
+// A container port, and where it is published on the host; host_port is empty for an exposed, unpublished port.
+message PortBinding {
+  int32 container_port = 1;
+  string protocol = 2;                  // "tcp", "udp", "sctp"
+  string host_ip = 3;
+  string host_port = 4;
+}
+
+message ContainerMount {
+  string type = 1;                      // "bind", "volume", "tmpfs", ...
+  string source = 2;                    // Host path for a bind; empty for tmpfs
+  string name = 3;                      // Volume name
+  string destination = 4;
+  bool read_only = 5;
+}
+
+message NetworkAttachment {
+  string name = 1;
+  string ip_address = 2;
+  repeated string aliases = 3;
+}
+
+message ContainerHealth {
+  string status = 1;                    // "starting", "healthy", "unhealthy"
+  int32 failing_streak = 2;
+  repeated string test = 3;             // The check as configured, e.g. ["CMD-SHELL", "redis-cli ping"]
+  int64 last_check_unix_ms = 4;
+  int32 last_exit_code = 5;
+  string last_output = 6;               // Cut to 2 KB by the agent
+}
+
 // Covers both redeploy (PULL_POLICY_MISSING) and redeploy with pull (PULL_POLICY_ALWAYS).
 // The aggregator rejects bundles above its configured size limit before sending.
 // files always contain the stack's compose file as "compose.yaml" at the stack directory root,
@@ -298,6 +382,36 @@ message DeployStack {
   // Absolute host paths of bind-mount sources. Right before compose up the agent fails the command with
   // ERROR_CODE_COMMAND_FAILED when one of them goes through a symbolic link or cannot be inspected.
   repeated string verify_paths = 9;
+}
+
+// Hashes the files the agent wrote into the stack directory at its last deployment (its manifest), except secrets,
+// so the aggregator can tell which of them changed on the host since: someone edited a mounted config by hand.
+// Nothing changes on the host and no content leaves it, only git's blob ids. The result carries StackFileHashes; an
+// agent without this command answers ERROR_CODE_UNSUPPORTED.
+message HashStackFiles {
+  string stack_name = 1;
+}
+
+// deployed is false when the stack has no manifest: it was never deployed on this host.
+message StackFileHashes {
+  bool deployed = 1;
+  repeated StackFileHash files = 2;
+}
+
+// path is relative to the stack directory, as in StackFile; blob_sha is git's blob id of the file's content (SHA-1 of
+// "blob <length>\0" and the content), set only when state is PRESENT.
+message StackFileHash {
+  string path = 1;
+  StackFileState state = 2;
+  string blob_sha = 3;
+}
+
+enum StackFileState {
+  STACK_FILE_STATE_UNSPECIFIED = 0;
+  STACK_FILE_STATE_PRESENT = 1;
+  STACK_FILE_STATE_MISSING = 2;
+  STACK_FILE_STATE_NOT_A_FILE = 3;   // a directory, or a symbolic link on the way to it
+  STACK_FILE_STATE_TOO_LARGE = 4;    // larger than the agent hashes
 }
 
 // Renders the bundle with `docker compose config --format json` in a throwaway directory on tmpfs, with the same files,
@@ -627,3 +741,51 @@ message TerminalResize {
 
 // Closes the process's stdin (end of input), not the session.
 message TerminalClose {}
+
+// Self-update (ADR-0027). Pulls <repository>:<tag>, where the repository is that of the image the container runs: the
+// aggregator names only the immutable tag, never another image. The container must be a container-forest component
+// (ContainerInfo.component). tag: a release version "X.Y.Z" or a 40-character commit SHA. Pull output comes as
+// CommandProgress.
+message PullSystemImage {
+  string container_id = 1;
+  string tag = 2;
+}
+
+// Self-update (ADR-0027). Starts a helper container from the agent's own image that updates the containers one by
+// one, in this order: it keeps the old image as <repository>:forest-rollback-<update>, tags <repository>:<tag> (pulled
+// before, see PullSystemImage) as the moving tag the container runs (main, latest or X.Y), runs docker compose up for
+// that one service and waits until it is healthy, putting the old image back if it is not. The result arrives once the
+// helper has started; GetSystemUpdate follows it. Each container must be a container-forest component of a compose
+// project running a moving tag of the tag's kind (main for a SHA, latest or X.Y for a version). A second update while
+// one runs is ERROR_CODE_BUSY.
+message UpdateSystemContainers {
+  // A UUID, chosen by the aggregator; names the helper and its status.
+  string update_id = 1;
+  repeated string container_ids = 2;
+  string tag = 3;
+  // How long the helper waits for each container to be healthy before putting its old image back; 0 = 180 seconds.
+  int32 health_timeout_seconds = 4;
+}
+
+// Self-update (ADR-0027): what the helper of an update has done so far. An unknown update is ERROR_CODE_NOT_FOUND.
+message GetSystemUpdate {
+  string update_id = 1;
+}
+
+message SystemUpdateStatus {
+  SystemUpdateState state = 1;
+  // The helper's log, oldest first, each line with its time.
+  repeated string log = 2;
+  // Ids of the containers the helper finished updating, in order.
+  repeated string updated_container_ids = 3;
+}
+
+enum SystemUpdateState {
+  SYSTEM_UPDATE_STATE_UNSPECIFIED = 0;
+  SYSTEM_UPDATE_STATE_RUNNING = 1;
+  SYSTEM_UPDATE_STATE_SUCCEEDED = 2;
+  // A container was not healthy in time and got its old image back; the containers after it were not touched.
+  SYSTEM_UPDATE_STATE_ROLLED_BACK = 3;
+  // The helper failed before or while rolling back; see the log.
+  SYSTEM_UPDATE_STATE_FAILED = 4;
+}

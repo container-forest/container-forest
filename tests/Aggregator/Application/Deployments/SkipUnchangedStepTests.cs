@@ -106,14 +106,14 @@ public class SkipUnchangedStepTests
     {
         var template = Context("app/compose.yaml");
         var stack = template.Stack;
-        var previous = Deployment.QueueManual(stack.Id, Domain.Common.UserId.New(), ImagePullPolicy.Missing, Now);
+        var previous = Deployment.QueueManual(stack.Id, Domain.Common.UserId.New(), "alice", ImagePullPolicy.Missing, Now);
         previous.Start(Now);
         previous.ResolveCommit(Deployed);
         previous.Succeed(Now);
         stack.RecordDeployment(previous, withSecrets: true);
 
         var deployment = manual
-            ? Deployment.QueueManual(stack.Id, Domain.Common.UserId.New(), ImagePullPolicy.Missing, Now)
+            ? Deployment.QueueManual(stack.Id, Domain.Common.UserId.New(), "alice", ImagePullPolicy.Missing, Now)
             : Deployment.QueueFromWebhook(stack.Id, Now);
         deployment.Start(Now);
         deployment.ResolveCommit(Commit);
@@ -138,6 +138,9 @@ public class SkipUnchangedStepTests
 
         public Task<IReadOnlyList<string>?> MessagesSinceAsync(GitRepository repository, CommitSha head, CommitSha since, int limit, CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<string>?>(Messages);
+
+        public Task<IReadOnlyList<FileCommit>?> CommitsSinceAsync(GitRepository repository, CommitSha head, CommitSha since, int limit, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<FileCommit>?>([]);
 
         public Task<IReadOnlyList<ChangedPath>> ChangedPathsAsync(GitRepository repository, CommitSha from, CommitSha to, CancellationToken cancellationToken) =>
             Task.FromResult(Changed);

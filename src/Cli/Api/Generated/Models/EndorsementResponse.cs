@@ -22,6 +22,8 @@ namespace ContainerForest.Cli.Api.Generated.Models
 #else
         public string ApprovedCommit { get; set; }
 #endif
+        /// <summary>The fileEditId property</summary>
+        public Guid? FileEditId { get; set; }
         /// <summary>The imageUpdateId property</summary>
         public Guid? ImageUpdateId { get; set; }
         /// <summary>The keyFingerprint property</summary>
@@ -74,6 +76,7 @@ namespace ContainerForest.Cli.Api.Generated.Models
             return new Dictionary<string, Action<IParseNode>>
             {
                 { "approvedCommit", n => { ApprovedCommit = n.GetStringValue(); } },
+                { "fileEditId", n => { FileEditId = n.GetGuidValue(); } },
                 { "imageUpdateId", n => { ImageUpdateId = n.GetGuidValue(); } },
                 { "keyFingerprint", n => { KeyFingerprint = n.GetStringValue(); } },
                 { "problem", n => { Problem = n.GetEnumValue<global::ContainerForest.Cli.Api.Generated.Models.EndorsementProblem>(); } },
@@ -91,6 +94,7 @@ namespace ContainerForest.Cli.Api.Generated.Models
         {
             if(ReferenceEquals(writer, null)) throw new ArgumentNullException(nameof(writer));
             writer.WriteStringValue("approvedCommit", ApprovedCommit);
+            writer.WriteGuidValue("fileEditId", FileEditId);
             writer.WriteGuidValue("imageUpdateId", ImageUpdateId);
             writer.WriteStringValue("keyFingerprint", KeyFingerprint);
             writer.WriteEnumValue<global::ContainerForest.Cli.Api.Generated.Models.EndorsementProblem>("problem", Problem);

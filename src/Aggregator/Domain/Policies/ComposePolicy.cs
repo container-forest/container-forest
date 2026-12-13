@@ -77,6 +77,12 @@ public sealed class ComposePolicy
 
     public static ComposePolicy Default(EnvironmentId environmentId) => new(environmentId);
 
+    /// <summary>
+    /// <see cref="ProtectedPaths"/> and this environment's <see cref="DataRoot"/>, which holds every stack's data. The
+    /// agent's own directories, known only when a stack is rendered, come on top during a check.
+    /// </summary>
+    public IReadOnlyList<string> EnvironmentProtectedPaths() => [.. ProtectedPaths.Union([DataRoot], StringComparer.Ordinal)];
+
     /// <summary>The data directory of one stack: &lt;DataRoot&gt;/&lt;stack&gt;.</summary>
     public string DataDirectoryOf(string stackName) => DataRoot == "/" ? $"/{stackName}" : $"{DataRoot}/{stackName}";
 

@@ -130,7 +130,7 @@ public class PushWebhookServiceTests
     public async Task Stack_already_running_the_pushed_commit_is_left_alone()
     {
         var web = AddStack("web");
-        var previous = Deployment.QueueManual(web.Id, UserId.New(), ImagePullPolicy.Missing, Now);
+        var previous = Deployment.QueueManual(web.Id, UserId.New(), "alice", ImagePullPolicy.Missing, Now);
         previous.Start(Now);
         previous.ResolveCommit(Pushed);
         previous.Succeed(Now);
@@ -146,7 +146,7 @@ public class PushWebhookServiceTests
     public async Task Queued_deployment_takes_the_push_with_it()
     {
         var web = AddStack("web");
-        deployments.Add(Deployment.QueueManual(web.Id, UserId.New(), ImagePullPolicy.Missing, Now));
+        deployments.Add(Deployment.QueueManual(web.Id, UserId.New(), "alice", ImagePullPolicy.Missing, Now));
 
         var result = await service.ReceiveAsync(repository.Id, Push("main"), Ct);
 
@@ -158,7 +158,7 @@ public class PushWebhookServiceTests
     public async Task Push_during_a_deployment_of_an_older_commit_is_deployed_after_it()
     {
         var web = AddStack("web");
-        var running = Deployment.QueueManual(web.Id, UserId.New(), ImagePullPolicy.Missing, Now);
+        var running = Deployment.QueueManual(web.Id, UserId.New(), "alice", ImagePullPolicy.Missing, Now);
         running.Start(Now);
         running.ResolveCommit(Commit);
         deployments.Add(running);
@@ -185,7 +185,7 @@ public class PushWebhookServiceTests
     public async Task Push_of_the_commit_being_deployed_is_not_deployed_again()
     {
         var web = AddStack("web");
-        var running = Deployment.QueueManual(web.Id, UserId.New(), ImagePullPolicy.Missing, Now);
+        var running = Deployment.QueueManual(web.Id, UserId.New(), "alice", ImagePullPolicy.Missing, Now);
         running.Start(Now);
         running.ResolveCommit(Pushed);
         deployments.Add(running);
@@ -202,7 +202,7 @@ public class PushWebhookServiceTests
     public async Task Follow_up_is_dropped_when_the_agent_went_offline()
     {
         var web = AddStack("web");
-        var running = Deployment.QueueManual(web.Id, UserId.New(), ImagePullPolicy.Missing, Now);
+        var running = Deployment.QueueManual(web.Id, UserId.New(), "alice", ImagePullPolicy.Missing, Now);
         running.Start(Now);
         deployments.Add(running);
         await service.ReceiveAsync(repository.Id, Push("main"), Ct);
@@ -230,7 +230,7 @@ public class PushWebhookServiceTests
     public async Task Push_during_a_rollback_is_not_deployed_after_it()
     {
         var web = AddStack("web");
-        var rollback = Deployment.QueueRollback(web.Id, UserId.New(), Commit, Now);
+        var rollback = Deployment.QueueRollback(web.Id, UserId.New(), "alice", Commit, Now);
         rollback.Start(Now);
         deployments.Add(rollback);
 

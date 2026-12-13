@@ -1,54 +1,14 @@
-import { useSuspenseQuery } from "@tanstack/react-query";
-import { createFileRoute } from "@tanstack/react-router";
-import { useTranslation } from "react-i18next";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 import { z } from "zod";
-import { environmentsQuery } from "@/api/queries";
-import { ContainerTabs } from "@/components/metrics/container-tabs";
-import { ContainerMetricsView, RangePicker } from "@/components/metrics/metrics-views";
-import { BackLink, useBack } from "@/components/navigation/back-link";
-import { metricsRanges } from "@/features/metrics/model";
-import { fromSearchSchema, listSearchFor } from "@/features/navigation/back";
+import { environmentSlugFor } from "@/features/navigation/legacy";
 
-const searchSchema = z.object({ range: z.enum(metricsRanges).optional().catch(undefined), from: fromSearchSchema });
-
+/** The old `/containers/<environment id>/<name>/metrics`: the same tab under the environment's path. */
 export const Route = createFileRoute("/_authed/containers_/$environmentId/$containerId/metrics")({
-  validateSearch: searchSchema,
-  loader: ({ context }) => context.queryClient.ensureQueryData(environmentsQuery),
-  component: ContainerMetricsScreen,
+  validateSearch: z.object({}).passthrough(),
+  beforeLoad: async ({ context, params, search }) => {
+    const env = await environmentSlugFor(context.queryClient, params.environmentId);
+    throw env === undefined
+      ? redirect({ to: "/", replace: true })
+      : redirect({ to: "/env/$env/containers/$container/metrics", params: { env, container: params.containerId }, search, replace: true });
+  },
 });
-
-/** One container's resource usage over a range; history stays readable after the container is gone. */
-function ContainerMetricsScreen() {
-  const { t } = useTranslation();
-  const { environmentId, containerId } = Route.useParams();
-  const search = Route.useSearch();
-  const range = search.range ?? "1h";
-  const navigate = Route.useNavigate();
-  const { data: environments } = useSuspenseQuery(environmentsQuery);
-  const environment = environments.find((e) => e.id === environmentId);
-  const back = useBack(search.from, { environmentId }, {
-    link: { to: "/containers", search: listSearchFor("containers", environmentId) },
-    label: t("containerLogs.back"),
-  });
-
-  return (
-    <div className="grid gap-6">
-      <div>
-        <BackLink {...back} variant="button" />
-        <h1 className="font-heading mt-2 text-2xl font-semibold break-all">{t("metrics.containerTitle", { name: containerId })}</h1>
-        {environment && <p className="text-muted-foreground mt-1">{t("metrics.containerDescription", { environment: environment.name })}</p>}
-      </div>
-      <ContainerTabs environmentId={environmentId} containerId={containerId} active="metrics" from={search.from} />
-      {environment === undefined ? (
-        <p role="alert" className="text-destructive">
-          {t("containerLogs.errors.environmentNotFound")}
-        </p>
-      ) : (
-        <>
-          <RangePicker value={range} onChange={(next) => void navigate({ search: { range: next }, replace: true })} />
-          <ContainerMetricsView environmentId={environmentId} container={containerId} range={range} />
-        </>
-      )}
-    </div>
-  );
-}

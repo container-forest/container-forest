@@ -70,7 +70,7 @@ export function EnvironmentRolesSection({ environmentId, isAdmin }: { environmen
           <TableHeader>
             <TableRow>
               <TableHead>{t("environment.roles.user")}</TableHead>
-              <TableHead className="hidden sm:table-cell">{t("environment.roles.scope")}</TableHead>
+              <TableHead className="hidden @lg:table-cell">{t("environment.roles.scope")}</TableHead>
               <TableHead>{t("environment.roles.role")}</TableHead>
               <TableHead className="sr-only">{t("environment.roles.revoke")}</TableHead>
             </TableRow>
@@ -80,9 +80,9 @@ export function EnvironmentRolesSection({ environmentId, isAdmin }: { environmen
               <TableRow key={assignment.id}>
                 <TableCell className="font-medium whitespace-normal break-words">
                   {assignment.userName}
-                  <span className="text-muted-foreground block text-xs font-normal sm:hidden">{scopeOf(assignment)}</span>
+                  <span className="text-muted-foreground block text-xs font-normal @lg:hidden">{scopeOf(assignment)}</span>
                 </TableCell>
-                <TableCell className="text-muted-foreground hidden sm:table-cell">{scopeOf(assignment)}</TableCell>
+                <TableCell className="text-muted-foreground hidden @lg:table-cell">{scopeOf(assignment)}</TableCell>
                 <TableCell>
                   {editable(assignment.role) ? (
                     <Select

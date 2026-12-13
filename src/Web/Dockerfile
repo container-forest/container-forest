@@ -15,6 +15,7 @@ RUN npm run build
 # TLS certificate itself.
 FROM caddy:2-alpine
 LABEL org.opencontainers.image.title="container-forest-web" \
+      com.container-forest.component="web" \
       org.opencontainers.image.source="https://github.com/container-forest/container-forest"
 COPY src/Web/Caddyfile /etc/caddy/Caddyfile
 COPY --from=build /repo/src/Web/dist /srv

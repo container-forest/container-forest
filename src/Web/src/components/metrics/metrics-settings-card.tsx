@@ -7,9 +7,8 @@ import type { components } from "@/api/schema.gen";
 import { ErrorText } from "@/components/form-messages";
 import { Loader2Icon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { SettingRow, SettingsGroup } from "@/components/layout/setting-rows";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { describeError } from "@/features/stacks/model";
 import type { MessageKey } from "@/i18n";
@@ -62,26 +61,30 @@ export function MetricsSettingsCard() {
     });
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{t("metrics.settings.title")}</CardTitle>
-        <CardDescription>{t("metrics.settings.description")}</CardDescription>
-      </CardHeader>
-      <CardContent className="grid gap-4">
-        <div className="flex items-center gap-2">
-          <Switch
-            id="metrics-alerts"
-            checked={alerts}
-            disabled={data.alertsEnabled.locked}
-            onCheckedChange={(checked) => setDraft((d) => ({ ...d, alertsEnabled: checked === true }))}
-          />
-          <Label htmlFor="metrics-alerts">{t("metrics.settings.alertsEnabled")}</Label>
-        </div>
-        <div className="grid gap-4 sm:grid-cols-2">
-          {numberFields.map(({ field, label }) => (
-            <div key={field} className="grid gap-1.5">
-              <Label htmlFor={`metrics-${field}`}>{t(label)}</Label>
+    <div className="grid gap-4">
+      <SettingsGroup title={t("metrics.settings.title")} description={t("metrics.settings.description")}>
+        <SettingRow
+          title={t("metrics.settings.alertsEnabled")}
+          htmlFor="metrics-alerts"
+          description={data.alertsEnabled.locked && t("metrics.settings.locked")}
+          control={
+            <Switch
+              id="metrics-alerts"
+              checked={alerts}
+              disabled={data.alertsEnabled.locked}
+              onCheckedChange={(checked) => setDraft((d) => ({ ...d, alertsEnabled: checked }))}
+            />
+          }
+        />
+        {numberFields.map(({ field, label }) => (
+          <SettingRow
+            key={field}
+            title={t(label)}
+            htmlFor={`metrics-${field}`}
+            description={data[field].locked && t("metrics.settings.locked")}
+            control={
               <Input
+                className="w-24"
                 id={`metrics-${field}`}
                 type="number"
                 inputMode="numeric"
@@ -90,19 +93,18 @@ export function MetricsSettingsCard() {
                 disabled={data[field].locked}
                 onChange={(e) => setDraft((d) => ({ ...d, [field]: e.target.value }))}
               />
-              {data[field].locked ? <p className="text-muted-foreground text-xs">{t("metrics.settings.locked")}</p> : null}
-            </div>
-          ))}
-        </div>
-        <p className="text-muted-foreground text-xs">{t("metrics.settings.thresholdHint")}</p>
-        {error ? <ErrorText>{error.detail ?? t(error.key)}</ErrorText> : null}
-        <div>
-          <Button onClick={submit} disabled={save.isPending || Object.keys(draft).length === 0}>
-            {save.isPending ? <Loader2Icon data-icon="inline-start" className="animate-spin" /> : null}
-            {t("metrics.settings.save")}
-          </Button>
-        </div>
-      </CardContent>
-    </Card>
+            }
+          />
+        ))}
+      </SettingsGroup>
+      <p className="text-muted-foreground text-sm">{t("metrics.settings.thresholdHint")}</p>
+      <div aria-live="polite">{error && <ErrorText>{error.detail ?? t(error.key)}</ErrorText>}</div>
+      <div>
+        <Button onClick={submit} disabled={save.isPending || Object.keys(draft).length === 0}>
+          {save.isPending && <Loader2Icon data-icon="inline-start" className="animate-spin" />}
+          {t("metrics.settings.save")}
+        </Button>
+      </div>
+    </div>
   );
 }

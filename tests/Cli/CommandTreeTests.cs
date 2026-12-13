@@ -56,6 +56,12 @@ public class CommandTreeTests
     [InlineData("git teardown")]
     [InlineData("git setup --local-sops")]
     [InlineData("git textconv /tmp/x_.env")]
+    [InlineData("cli version")]
+    [InlineData("cli update")]
+    [InlineData("cli update --check -o json")]
+    [InlineData("cli update --to 0.24.0 --force")]
+    [InlineData("cli update --match-server")]
+    [InlineData("cli update --rollback")]
     public void Commands_parse(string commandLine) => Assert.Empty(Root.Parse(commandLine).Errors);
 
     [Theory]
@@ -71,6 +77,9 @@ public class CommandTreeTests
     [InlineData("secrets rule add")]
     [InlineData("secrets access set r2/")]
     [InlineData("secrets protect")]
+    [InlineData("cli update --to 0.24.0 --rollback")]
+    [InlineData("cli update --match-server --to 0.24.0")]
+    [InlineData("cli update --rollback --check")]
     public void Wrong_command_lines_are_refused(string commandLine) => Assert.NotEmpty(Root.Parse(commandLine).Errors);
 
     [Fact]

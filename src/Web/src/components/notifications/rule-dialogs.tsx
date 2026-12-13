@@ -1,6 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { useCreateRuleMutation, useUpdateRuleMutation } from "@/api/notifications";
@@ -36,7 +36,7 @@ import {
 const ANY = "any";
 
 /** "New rule": which events, and from where (the whole system, one environment or one stack). */
-export function CreateRuleDialog({ channelId }: { channelId: string }) {
+export function CreateRuleDialog({ channelId, trigger }: { channelId: string; trigger?: ReactNode }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const create = useCreateRuleMutation(channelId);
@@ -65,10 +65,12 @@ export function CreateRuleDialog({ channelId }: { channelId: string }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogTrigger asChild>
-        <Button>
-          <PlusIcon data-icon="inline-start" />
-          {t("notifications.rules.new")}
-        </Button>
+        {trigger ?? (
+          <Button>
+            <PlusIcon data-icon="inline-start" />
+            {t("notifications.rules.new")}
+          </Button>
+        )}
       </DialogTrigger>
       <DialogContent>
         <form className="grid gap-4" noValidate onSubmit={onSubmit}>
@@ -166,7 +168,7 @@ export function CreateRuleDialog({ channelId }: { channelId: string }) {
 }
 
 /** Changing which events a rule sends; its scope stays (the aggregator does not change it). */
-export function EditRuleEventsDialog({ rule }: { rule: NotificationRule }) {
+export function EditRuleEventsDialog({ rule, trigger }: { rule: NotificationRule; trigger?: ReactNode }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const update = useUpdateRuleMutation(rule.channelId, rule.id);
@@ -192,9 +194,11 @@ export function EditRuleEventsDialog({ rule }: { rule: NotificationRule }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogTrigger asChild>
-        <Button variant="ghost" size="icon" aria-label={t("notifications.rules.edit.button")} title={t("notifications.rules.edit.button")}>
-          <PencilIcon />
-        </Button>
+        {trigger ?? (
+          <Button variant="ghost" size="icon" aria-label={t("notifications.rules.edit.button")} title={t("notifications.rules.edit.button")}>
+            <PencilIcon />
+          </Button>
+        )}
       </DialogTrigger>
       <DialogContent>
         <form className="grid gap-4" noValidate onSubmit={onSubmit}>

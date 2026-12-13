@@ -26,9 +26,14 @@ export function ConfirmAction({
   label,
   variant = "outline",
   size,
+  open,
+  onOpenChange,
   onConfirm,
 }: {
-  children: ReactNode;
+  /** The button's content; without it the dialog has no button and opens through `open` (from a menu item). */
+  children?: ReactNode;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
   title: string;
   description: string;
   confirmLabel: string;
@@ -42,12 +47,14 @@ export function ConfirmAction({
   const { t } = useTranslation();
 
   return (
-    <AlertDialog>
-      <AlertDialogTrigger asChild>
-        <Button variant={variant} size={size} disabled={disabled} aria-label={label} title={label}>
-          {children}
-        </Button>
-      </AlertDialogTrigger>
+    <AlertDialog open={open} onOpenChange={onOpenChange}>
+      {children !== undefined && (
+        <AlertDialogTrigger asChild>
+          <Button variant={variant} size={size} disabled={disabled} aria-label={label} title={label}>
+            {children}
+          </Button>
+        </AlertDialogTrigger>
+      )}
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>

@@ -8,8 +8,7 @@ import { CopyButton } from "@/components/copy-button";
 import { ErrorText } from "@/components/form-messages";
 import { Loader2Icon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Label } from "@/components/ui/label";
+import { SettingRow } from "@/components/layout/setting-rows";
 import { Switch } from "@/components/ui/switch";
 import { imageHookCommand, imageHookUrl } from "@/features/images/model";
 import { type Stack, describeError } from "@/features/stacks/model";
@@ -19,7 +18,7 @@ import { type Stack, describeError } from "@/features/stacks/model";
  * policies now instead of at the next poll, or updates to an exact tag. The token is shown once and kept only in this
  * component's state.
  */
-export function ImageHookCard({ stack }: { stack: Stack }) {
+export function ImageHookRows({ stack }: { stack: Stack }) {
   const { t } = useTranslation();
   const policies = useQuery(imagePoliciesQuery(stack.id));
   const create = useCreateImageHookMutation(stack.id);
@@ -47,14 +46,50 @@ export function ImageHookCard({ stack }: { stack: Stack }) {
   const createLabel = hasHook ? t("images.hook.renew") : t("images.hook.create");
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{t("images.hook.title")}</CardTitle>
-        <CardDescription>{t("images.hook.description")}</CardDescription>
-      </CardHeader>
-      <CardContent className="grid gap-4">
-        <p className="text-sm">{hasHook ? t("images.hook.on") : t("images.hook.off")}</p>
-
+    <>
+      <SettingRow
+        title={t("images.hook.title")}
+        description={
+          <>
+            {t("images.hook.description")} <span className="text-foreground">{hasHook ? t("images.hook.on") : t("images.hook.off")}</span>
+          </>
+        }
+        control={
+          <>
+            {hasHook ? (
+              <ConfirmAction
+                variant="outline"
+                size="sm"
+                title={t("images.hook.renewTitle", { name: stack.name })}
+                description={t("stack.hook.renewDescription")}
+                confirmLabel={createLabel}
+                disabled={create.isPending}
+                onConfirm={onCreate}
+              >
+                {createLabel}
+              </ConfirmAction>
+            ) : (
+              <Button type="button" variant="outline" size="sm" disabled={create.isPending} onClick={onCreate}>
+                {create.isPending && <Loader2Icon data-icon="inline-start" className="animate-spin" />}
+                {createLabel}
+              </Button>
+            )}
+            {hasHook && (
+              <ConfirmAction
+                variant="ghost"
+                size="sm"
+                title={t("images.hook.removeTitle", { name: stack.name })}
+                description={t("images.hook.removeDescription")}
+                confirmLabel={t("stack.hook.remove")}
+                disabled={remove.isPending}
+                onConfirm={() => (setToken(undefined), create.reset(), remove.mutate())}
+              >
+                {t("stack.hook.remove")}
+              </ConfirmAction>
+            )}
+          </>
+        }
+      >
         {token !== undefined && (
           <div className="grid gap-3 rounded-md border p-3" role="status">
             <p className="text-sm font-medium">{t("stack.hook.once")}</p>
@@ -76,59 +111,29 @@ export function ImageHookCard({ stack }: { stack: Stack }) {
           </div>
         )}
 
-        {hasHook && (
-          <div className="grid gap-1">
-            <div className="flex items-center gap-3">
-              <Switch
-                id="image-hook-downgrade"
-                checked={downgrade.isPending ? downgrade.variables : stack.imageHookAllowsDowngrade === true}
-                disabled={downgrade.isPending}
-                onCheckedChange={(enabled) => downgrade.mutate(enabled)}
-              />
-              <Label htmlFor="image-hook-downgrade">{t("images.hook.downgrade")}</Label>
-            </div>
-            <p className="text-muted-foreground text-sm">{t("images.hook.downgradeHint")}</p>
-          </div>
-        )}
-
-        <div className="flex flex-wrap gap-2">
-          {hasHook ? (
-            <ConfirmAction
-              variant="default"
-              title={t("images.hook.renewTitle", { name: stack.name })}
-              description={t("stack.hook.renewDescription")}
-              confirmLabel={createLabel}
-              disabled={create.isPending}
-              onConfirm={onCreate}
-            >
-              {createLabel}
-            </ConfirmAction>
-          ) : (
-            <Button type="button" disabled={create.isPending} onClick={onCreate}>
-              {create.isPending && <Loader2Icon data-icon="inline-start" className="animate-spin" />}
-              {createLabel}
-            </Button>
-          )}
-          {hasHook && (
-            <ConfirmAction
-              title={t("images.hook.removeTitle", { name: stack.name })}
-              description={t("images.hook.removeDescription")}
-              confirmLabel={t("stack.hook.remove")}
-              disabled={remove.isPending}
-              onConfirm={() => (setToken(undefined), create.reset(), remove.mutate())}
-            >
-              {t("stack.hook.remove")}
-            </ConfirmAction>
-          )}
-        </div>
-        <div aria-live="polite">
+        <div aria-live="polite" className="empty:-mt-3">
           {described && (
             <ErrorText>
               {t(described.key)} {described.detail}
             </ErrorText>
           )}
         </div>
-      </CardContent>
-    </Card>
+      </SettingRow>
+      {hasHook && (
+        <SettingRow
+          htmlFor="image-hook-downgrade"
+          title={t("images.hook.downgrade")}
+          description={t("images.hook.downgradeHint")}
+          control={
+            <Switch
+              id="image-hook-downgrade"
+              checked={downgrade.isPending ? downgrade.variables : stack.imageHookAllowsDowngrade === true}
+              disabled={downgrade.isPending}
+              onCheckedChange={(enabled) => downgrade.mutate(enabled)}
+            />
+          }
+        />
+      )}
+    </>
   );
 }

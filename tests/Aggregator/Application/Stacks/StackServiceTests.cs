@@ -102,7 +102,7 @@ public class StackServiceTests
     public async Task Source_does_not_change_under_an_unfinished_deployment()
     {
         Grant(Role.Editor);
-        deployments.Add(Deployment.QueueManual(web.Id, alice.Id, ImagePullPolicy.Missing, Now));
+        deployments.Add(Deployment.QueueManual(web.Id, alice.Id, "alice", ImagePullPolicy.Missing, Now));
 
         await Assert.ThrowsAsync<DomainConflictException>(() => service.ChangeSourceAsync(web.Id, apps.Id, "main", "compose.yaml", Ct));
         Assert.Equal(0, unitOfWork.Saves);
@@ -134,7 +134,7 @@ public class StackServiceTests
     public async Task Deployed_stack_or_one_with_a_deployment_in_progress_is_not_removed()
     {
         Grant(Role.Editor);
-        var deployment = Deployment.QueueManual(web.Id, alice.Id, ImagePullPolicy.Missing, Now);
+        var deployment = Deployment.QueueManual(web.Id, alice.Id, "alice", ImagePullPolicy.Missing, Now);
         deployments.Add(deployment);
 
         await Assert.ThrowsAsync<DomainConflictException>(() => service.RemoveAsync(web.Id, Ct));

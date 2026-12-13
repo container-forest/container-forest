@@ -203,7 +203,7 @@ public class StackTests
         var stack = Stack(EnvironmentId.New());
         stack.RecordDeployment(SucceededDeployment(stack, CommitB, Now), withSecrets: false);
 
-        stack.RecordDeployment(Succeed(Deployment.QueueRollback(stack.Id, UserId.New(), CommitA, Now), CommitA, Now.AddMinutes(1)), withSecrets: false);
+        stack.RecordDeployment(Succeed(Deployment.QueueRollback(stack.Id, UserId.New(), "alice", CommitA, Now), CommitA, Now.AddMinutes(1)), withSecrets: false);
 
         Assert.Equal((CommitA, CommitA, Now.AddMinutes(1)), (stack.DeployedCommit, stack.HeldCommit, stack.HeldSince));
         Assert.True(stack.IsHeld);
@@ -213,13 +213,13 @@ public class StackTests
     public void Deploying_the_branch_by_hand_releases_the_hold_and_rehydration_keeps_it()
     {
         var stack = Stack(EnvironmentId.New());
-        stack.RecordDeployment(Succeed(Deployment.QueueRollback(stack.Id, UserId.New(), CommitA, Now), CommitA, Now), withSecrets: true);
+        stack.RecordDeployment(Succeed(Deployment.QueueRollback(stack.Id, UserId.New(), "alice", CommitA, Now), CommitA, Now), withSecrets: true);
 
         stack.RecordDeployment(Succeed(Deployment.QueueRehydrate(stack.Id, CommitA, Now), CommitA, Now.AddMinutes(1)), withSecrets: true);
         Assert.Equal(CommitA, stack.HeldCommit);
 
         stack.RecordDeployment(
-            Succeed(Deployment.QueueManual(stack.Id, UserId.New(), ImagePullPolicy.Missing, Now), CommitB, Now.AddMinutes(2)), withSecrets: true);
+            Succeed(Deployment.QueueManual(stack.Id, UserId.New(), "alice", ImagePullPolicy.Missing, Now), CommitB, Now.AddMinutes(2)), withSecrets: true);
         Assert.Equal((null, null, false), (stack.HeldCommit, stack.HeldSince, stack.IsHeld));
     }
 
@@ -227,7 +227,7 @@ public class StackTests
     public void Releasing_the_hold_keeps_the_deployed_commit()
     {
         var stack = Stack(EnvironmentId.New());
-        stack.RecordDeployment(Succeed(Deployment.QueueRollback(stack.Id, UserId.New(), CommitA, Now), CommitA, Now), withSecrets: false);
+        stack.RecordDeployment(Succeed(Deployment.QueueRollback(stack.Id, UserId.New(), "alice", CommitA, Now), CommitA, Now), withSecrets: false);
 
         stack.ReleaseHold();
 

@@ -215,6 +215,29 @@ internal sealed partial class LibGit2SharpGitSource(
             return messages.Count > limit ? null : (IReadOnlyList<string>?)messages;
         }, cancellationToken);
 
+    public Task<IReadOnlyList<FileCommit>?> CommitsSinceAsync(
+        GitRepository repository, CommitSha head, CommitSha since, int limit, CancellationToken cancellationToken) =>
+        CommitsSinceAsync(repository.Id.ToString(), head, since, limit, cancellationToken);
+
+    internal Task<IReadOnlyList<FileCommit>?> CommitsSinceAsync(
+        string cacheKey, CommitSha head, CommitSha since, int limit, CancellationToken cancellationToken) =>
+        WithLockAsync(cacheKey, () =>
+        {
+            using var clone = OpenFetched(cacheKey, head, out var commit);
+            if (clone.Lookup<Commit>(since.Value) is not { } ancestor)
+            {
+                return null;
+            }
+
+            var walk = clone.Commits.QueryBy(new CommitFilter
+            {
+                IncludeReachableFrom = commit, ExcludeReachableFrom = ancestor, SortBy = CommitSortStrategies.Topological | CommitSortStrategies.Time,
+            });
+            return (IReadOnlyList<FileCommit>?)walk.Take(limit)
+                .Select(c => new FileCommit(CommitSha.Parse(c.Sha), c.Author.Name, c.Author.When, c.MessageShort))
+                .ToList();
+        }, cancellationToken);
+
     public Task PushAsync(GitRepository repository, GitAccess access, CommitSha commit, BranchName branch, CancellationToken cancellationToken) =>
         PushAsync(repository.Id.ToString(), access.Credentials, commit, branch, cancellationToken);
 
@@ -246,7 +269,9 @@ internal sealed partial class LibGit2SharpGitSource(
                 paths,
                 Content(before),
                 Content(after),
-                ModeChanged: before is not null && after is not null && before.Mode != after.Mode);
+                ModeChanged: before is not null && after is not null && before.Mode != after.Mode,
+                AfterExists: after is not null,
+                AfterIsRegular: after is { Mode: Mode.NonExecutableFile, TargetType: TreeEntryTargetType.Blob });
         }, cancellationToken);
 
     private static byte[]? Content(TreeEntry? entry)
@@ -273,15 +298,44 @@ internal sealed partial class LibGit2SharpGitSource(
         {
             using var repository = OpenFetched(cacheKey, file.Parent, out var parent);
             var definition = TreeDefinition.From(parent.Tree);
-            foreach (var change in file.Files)
+            foreach (var change in file.Changes)
             {
-                if (parent.Tree[change.Path] is not { TargetType: TreeEntryTargetType.Blob } existing || existing.Mode == Mode.SymbolicLink)
+                var existing = parent.Tree[change.Path];
+                var isFile = existing is { TargetType: TreeEntryTargetType.Blob } && existing.Mode != Mode.SymbolicLink;
+                if (change.Content is null)
+                {
+                    if (!isFile)
+                    {
+                        throw new DeploymentFailedException($"'{change.Path}' is not a file at commit {file.Parent.Short}.");
+                    }
+
+                    definition.Remove(change.Path);
+                    continue;
+                }
+
+                if (existing is null && change.MayCreate)
+                {
+                    // A new file must not be under a file or a link: git would refuse such a tree on checkout.
+                    var parts = change.Path.Split('/');
+                    for (var depth = 1; depth < parts.Length; depth++)
+                    {
+                        if (parent.Tree[string.Join('/', parts[..depth])] is { TargetType: not TreeEntryTargetType.Tree })
+                        {
+                            throw new DeploymentFailedException($"'{change.Path}' cannot be created: '{string.Join('/', parts[..depth])}' is a file.");
+                        }
+                    }
+
+                    definition.Add(change.Path, repository.ObjectDatabase.CreateBlob(new MemoryStream(change.Content)), Mode.NonExecutableFile);
+                    continue;
+                }
+
+                if (!isFile)
                 {
                     throw new DeploymentFailedException($"'{change.Path}' is not a file at commit {file.Parent.Short}.");
                 }
 
                 var blob = repository.ObjectDatabase.CreateBlob(new MemoryStream(change.Content));
-                definition.Add(change.Path, blob, existing.Mode);
+                definition.Add(change.Path, blob, existing!.Mode);
             }
 
             var tree = repository.ObjectDatabase.CreateTree(definition);
@@ -617,7 +671,7 @@ internal sealed partial class LibGit2SharpGitSource(
 
         var reader = new TreeReader(maxBytes, directory, cancellationToken);
         reader.Read(tree, prefix: "");
-        return new GitSnapshot(sha, reader.Files, reader.Skipped, OuterAttributes(commit, directory));
+        return new GitSnapshot(sha, reader.Files, reader.Skipped, OuterAttributes(commit, directory), commit.MessageShort);
     }
 
     /// <summary>The .gitattributes of the root and of each directory between it and the stack's directory.</summary>

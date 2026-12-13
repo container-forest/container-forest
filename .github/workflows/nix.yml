@@ -1,0 +1,55 @@
+name: Nix
+
+# Builds the forest CLI from flake.nix on every platform the flake supports. It fails when nix/forest-deps.json
+# misses a NuGet package the CLI restores: run scripts/update-nix-deps.sh and commit the file.
+
+on:
+  pull_request:
+    paths:
+      - src/Cli/**
+      - Directory.Build.props
+      - Directory.Packages.props
+      - global.json
+      - flake.nix
+      - flake.lock
+      - nix/**
+      - .github/workflows/nix.yml
+  push:
+    branches: [main]
+    paths:
+      - src/Cli/**
+      - Directory.Packages.props
+      - flake.nix
+      - flake.lock
+      - nix/**
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nix-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build (${{ matrix.system }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { system: x86_64-linux, os: ubuntu-latest }
+          - { system: aarch64-linux, os: ubuntu-24.04-arm }
+          - { system: aarch64-darwin, os: macos-latest }
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: cachix/install-nix-action@v31
+
+      - name: Build
+        run: nix build .#forest -L
+
+      - name: Run
+        run: ./result/bin/forest --version

@@ -7,7 +7,7 @@ import { ConfirmAction } from "@/components/confirm-action";
 import { CopyButton } from "@/components/copy-button";
 import { ErrorText } from "@/components/form-messages";
 import { Loader2Icon, Trash2Icon } from "@/components/icons";
-import { CreateChannelDialog, EditChannelDialog } from "@/components/notifications/channel-dialog";
+import { EditChannelDialog } from "@/components/notifications/channel-dialog";
 import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { type NotificationChannel, describeError } from "@/features/notifications/model";
@@ -28,23 +28,18 @@ function ChannelsScreen() {
 
   return (
     <div className="grid gap-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="font-heading text-2xl font-semibold">{t("notifications.channels.title")}</h1>
-          <p className="text-muted-foreground mt-1 max-w-2xl">{t("notifications.channels.description")}</p>
-        </div>
-        <CreateChannelDialog />
-      </div>
+      <p className="text-muted-foreground max-w-2xl text-sm">{t("notifications.channels.description")}</p>
 
       {channels.length === 0 ? (
         <p className="text-muted-foreground">{t("notifications.channels.empty")}</p>
       ) : (
+        <div className="bg-card rounded-[14px] border px-2 py-1">
         <Table>
           <TableHeader>
             <TableRow>
               <TableHead>{t("notifications.channels.columns.name")}</TableHead>
-              <TableHead className="hidden md:table-cell">{t("notifications.channels.columns.discordId")}</TableHead>
-              <TableHead className="hidden lg:table-cell">{t("notifications.channels.columns.created")}</TableHead>
+              <TableHead className="hidden @2xl:table-cell">{t("notifications.channels.columns.discordId")}</TableHead>
+              <TableHead className="hidden @4xl:table-cell">{t("notifications.channels.columns.created")}</TableHead>
               <TableHead>{t("notifications.channels.columns.enabled")}</TableHead>
               <TableHead className="text-right">{t("notifications.channels.columns.actions")}</TableHead>
             </TableRow>
@@ -55,6 +50,7 @@ function ChannelsScreen() {
             ))}
           </TableBody>
         </Table>
+        </div>
       )}
     </div>
   );
@@ -85,13 +81,13 @@ function ChannelRow({ channel }: { channel: NotificationChannel }) {
           </ErrorText>
         )}
       </TableCell>
-      <TableCell className={cn("hidden md:table-cell", rowActionsClass)}>
+      <TableCell className={cn("hidden @2xl:table-cell", rowActionsClass)}>
         <span className="flex items-center gap-1">
           <code className="font-mono text-sm">{channel.discordChannelId}</code>
           <CopyButton text={channel.discordChannelId} label={t("notifications.channels.copyId")} variant="ghost" />
         </span>
       </TableCell>
-      <TableCell className="text-muted-foreground hidden text-sm lg:table-cell">
+      <TableCell className="text-muted-foreground hidden text-sm @4xl:table-cell">
         {formatDate(channel.createdAt, i18n.resolvedLanguage)}
       </TableCell>
       <TableCell className={rowActionsClass}>

@@ -180,6 +180,58 @@ public sealed class GitWriterTests : IDisposable
         Assert.Empty((await source.MessagesSinceAsync("repo", head, head, 10, Ct))!);
     }
 
+    [Fact]
+    public async Task File_edit_commit_changes_creates_and_deletes_files_and_the_diff_says_so()
+    {
+        Push(new() { ["l1/compose.yaml"] = Compose, ["l1/config/old.conf"] = "old\n", ["l1/site.conf"] = "a\n" });
+        var head = await source.FetchAsync("repo", origin, null, Main, Ct);
+
+        var commit = await source.CreateCommitAsync(
+            "repo",
+            GitFileCommit.Of(
+                head,
+                [
+                    new GitFileChange("l1/site.conf", Encoding.UTF8.GetBytes("b\n")),
+                    new GitFileChange("l1/new/extra.conf", Encoding.UTF8.GetBytes("x\n"), MayCreate: true),
+                    new GitFileChange("l1/config/old.conf", null),
+                ],
+                "files: edit 3 files\n", "alice", "alice@example.com", DateTimeOffset.UtcNow, "container-forest", "forest@example.com"),
+            _ => Task.FromResult(""),
+            Ct);
+        await source.PushAsync("repo", null, commit, Main, Ct);
+
+        using (var bare = new Repository(origin))
+        {
+            var tip = bare.Branches["main"].Tip;
+            Assert.Equal("b\n", ((Blob)tip["l1/site.conf"].Target).GetContentText());
+            Assert.Equal(Mode.NonExecutableFile, tip["l1/new/extra.conf"].Mode);
+            Assert.Null(tip["l1/config/old.conf"]);
+            Assert.Null(tip["l1/config"]);
+            Assert.Equal(("alice", "container-forest"), (tip.Author.Name, tip.Committer.Name));
+        }
+
+        var created = await source.DiffAsync("repo", commit, "l1/new/extra.conf", Ct);
+        var deleted = await source.DiffAsync("repo", commit, "l1/config/old.conf", Ct);
+        Assert.Equal(["l1/config/old.conf", "l1/new/extra.conf", "l1/site.conf"], created!.ChangedPaths.Order(StringComparer.Ordinal));
+        Assert.Equal((null, true, true), (created.Before, created.AfterExists, created.AfterIsRegular));
+        Assert.Equal((false, null), (deleted!.AfterExists, deleted.After));
+    }
+
+    [Theory]
+    [InlineData("l1/site.conf/inner", true)]
+    [InlineData("l1/missing.conf", false)]
+    public async Task File_edit_cannot_create_under_a_file_or_change_a_missing_one(string path, bool mayCreate)
+    {
+        Push(new() { ["l1/site.conf"] = "a\n" });
+        var head = await source.FetchAsync("repo", origin, null, Main, Ct);
+
+        await Assert.ThrowsAnyAsync<Exception>(() => source.CreateCommitAsync(
+            "repo",
+            GitFileCommit.Of(head, [new GitFileChange(path, "x\n"u8.ToArray(), mayCreate)], "edit\n", "alice", "a@example.com", DateTimeOffset.UtcNow, null, null),
+            _ => Task.FromResult(""),
+            Ct));
+    }
+
     private void Push(Dictionary<string, string> files)
     {
         using var repository = new Repository(work);

@@ -18,7 +18,7 @@ namespace ContainerForest.Aggregator.Infrastructure.Agents;
 /// Adapter from <see cref="IAgentChannel"/> to the agent protocol. After a command that can change containers, open
 /// panels are told to reload them, whether the command succeeded or not: a failed compose may have changed some.
 /// </summary>
-internal sealed class GrpcAgentChannel(
+internal sealed partial class GrpcAgentChannel(
     AgentRegistry registry, TerminalBroker terminals, IOptions<AgentGatewayOptions> options, ILiveUpdates live)
     : IAgentChannel
 {
@@ -77,6 +77,78 @@ internal sealed class GrpcAgentChannel(
             new ControllerMessage { RemoveContainer = new RemoveContainer { ContainerId = containerId } },
             options.Value.CommandTimeout,
             cancellationToken));
+
+    public async Task<IReadOnlyList<HostStackFile>?> HashStackFilesAsync(
+        EnvironmentId environmentId, StackName stackName, CancellationToken cancellationToken)
+    {
+        var result = await SendAsync(
+            environmentId,
+            new ControllerMessage { HashStackFiles = new HashStackFiles { StackName = stackName.Value } },
+            options.Value.CommandTimeout,
+            cancellationToken);
+        if (result.PayloadCase != CommandResult.PayloadOneofCase.StackFileHashes)
+        {
+            throw new AgentCommandFailedException(environmentId, AgentErrorKind.Unsupported, "This agent version cannot check stack files.");
+        }
+
+        var hashes = result.StackFileHashes;
+        return hashes.Deployed
+            ? hashes.Files.Select(f => new HostStackFile(
+                f.Path,
+                f.State switch
+                {
+                    StackFileState.Present => HostFileState.Present,
+                    StackFileState.Missing => HostFileState.Missing,
+                    StackFileState.NotAFile => HostFileState.NotAFile,
+                    _ => HostFileState.TooLarge,
+                },
+                f.BlobSha.Length > 0 ? f.BlobSha : null)).ToList()
+            : null;
+    }
+
+    public async Task<ContainerInspection> InspectContainerAsync(
+        EnvironmentId environmentId, string containerId, CancellationToken cancellationToken)
+    {
+        var result = await SendAsync(
+            environmentId,
+            new ControllerMessage { InspectContainer = new InspectContainer { ContainerId = containerId } },
+            options.Value.CommandTimeout,
+            cancellationToken);
+        if (result.PayloadCase != CommandResult.PayloadOneofCase.ContainerDetails)
+        {
+            throw new AgentCommandFailedException(environmentId, AgentErrorKind.Unsupported, "This agent version cannot inspect containers.");
+        }
+
+        var d = result.ContainerDetails;
+        return new ContainerInspection(
+            d.Id,
+            d.Image,
+            d.ImageId,
+            [.. d.Entrypoint],
+            [.. d.Command],
+            Empty(d.WorkingDir),
+            Empty(d.User),
+            Empty(d.Hostname),
+            d.RestartPolicy is { Length: > 0 } policy ? policy : "no",
+            d.RestartMaxRetries,
+            d.RestartCount,
+            Time(d.StartedUnixMs),
+            Time(d.FinishedUnixMs),
+            d.ExitCode,
+            [.. d.Ports.Select(p => new ContainerPort(p.ContainerPort, p.Protocol, Empty(p.HostIp), Empty(p.HostPort)))],
+            [.. d.Mounts.Select(m => new ContainerMountPoint(m.Type, Empty(m.Source), Empty(m.Name), m.Destination, m.ReadOnly))],
+            d.Labels.ToDictionary(),
+            [.. d.EnvNames],
+            [.. d.Networks.Select(n => new ContainerNetwork(n.Name, Empty(n.IpAddress), [.. n.Aliases]))],
+            d.Health is { } h
+                ? new ContainerHealthCheck(
+                    h.Status, h.FailingStreak, [.. h.Test], Time(h.LastCheckUnixMs),
+                    h.LastCheckUnixMs > 0 ? h.LastExitCode : null, Empty(h.LastOutput))
+                : null);
+
+        static string? Empty(string value) => value.Length > 0 ? value : null;
+        static DateTimeOffset? Time(long unixMs) => unixMs > 0 ? DateTimeOffset.FromUnixTimeMilliseconds(unixMs) : null;
+    }
 
     public async Task<IReadOnlyList<UnmanagedStackSnapshot>> ListUnmanagedStacksAsync(
         EnvironmentId environmentId, CancellationToken cancellationToken)
@@ -379,7 +451,11 @@ internal sealed class GrpcAgentChannel(
         NullIfEmpty(info.ServiceName),
         info.StatusText,
         info.CreatedUnixMs > 0 ? DateTimeOffset.FromUnixTimeMilliseconds(info.CreatedUnixMs) : null,
-        info.System);
+        info.System,
+        info.Completed,
+        NullIfEmpty(info.Component),
+        NullIfEmpty(info.ImageRevision),
+        NullIfEmpty(info.ImageVersion));
 
     private static ContainerState ToState(ProtoContainerState state) => state switch
     {

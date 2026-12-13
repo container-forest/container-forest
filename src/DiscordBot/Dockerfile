@@ -13,11 +13,15 @@ COPY src/DiscordBot/ContainerForest.DiscordBot.csproj src/DiscordBot/
 RUN dotnet restore src/DiscordBot/ContainerForest.DiscordBot.csproj
 
 COPY src/DiscordBot/ src/DiscordBot/
+# The commit goes into the informational version ("0.22.0+<sha>"), which the component reports (ADR-0027).
+ARG SOURCE_REVISION=
 RUN dotnet publish src/DiscordBot/ContainerForest.DiscordBot.csproj \
-    --configuration Release --no-restore --output /app -p:UseAppHost=false
+    --configuration Release --no-restore --output /app -p:UseAppHost=false \
+    -p:SourceRevisionId=$SOURCE_REVISION
 
 FROM mcr.microsoft.com/dotnet/runtime:10.0
 LABEL org.opencontainers.image.title="container-forest-discord-bot" \
+      com.container-forest.component="discord-bot" \
       org.opencontainers.image.source="https://github.com/container-forest/container-forest"
 
 # The content root must be the application directory, or appsettings.json is not found.

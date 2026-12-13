@@ -26,6 +26,10 @@ public interface IDockerGateway
     /// </summary>
     Task WatchContainerEventsAsync(Func<DockerContainerEvent, CancellationToken, Task> onEvent, CancellationToken cancellationToken);
 
+    /// <summary>docker inspect of one container, without the values of its environment variables.</summary>
+    /// <exception cref="ContainerNotFoundException">No such container.</exception>
+    Task<ContainerDetails> InspectContainerAsync(string containerId, CancellationToken cancellationToken);
+
     /// <summary>Succeeds when the container is already running.</summary>
     Task StartContainerAsync(string containerId, CancellationToken cancellationToken);
 

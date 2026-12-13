@@ -13,7 +13,8 @@ import { CopyButton } from "@/components/copy-button";
 import { ErrorText } from "@/components/form-messages";
 import { DownloadIcon, Loader2Icon, ShieldPlusIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { SettingRow, SettingsGroup } from "@/components/layout/setting-rows";
+import { StatePill } from "@/components/layout/state-pill";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { describeError } from "@/features/stacks/model";
@@ -66,29 +67,34 @@ export function TwoFactorCard() {
   const reset = () => [begin, enable, regenerate, disable].forEach((mutation) => mutation.reset());
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{t("twoFactor.title")}</CardTitle>
-        <CardDescription>{t("twoFactor.description")}</CardDescription>
-      </CardHeader>
-      <CardContent className="grid gap-4">
-        {me.data?.twoFactorSetupRequired && (
-          <p role="alert" className="rounded-md border border-amber-500/50 p-3 text-sm">
-            {t("twoFactor.requiredNotice")}
-          </p>
+    <SettingsGroup title={t("twoFactor.title")}>
+      {me.data?.twoFactorSetupRequired && (
+        <p role="alert" className="bg-warn/10 px-4 py-3 text-sm">
+          {t("twoFactor.requiredNotice")}
+        </p>
+      )}
+      <div aria-live="polite" className="px-4 py-3 empty:hidden">
+        {error && (
+          <ErrorText>
+            {t("twoFactor.failed")} {t(error.key)} {error.detail}
+          </ErrorText>
         )}
-
-        {status.isPending ? (
-          <p className="text-muted-foreground flex items-center gap-2 text-sm">
+      </div>
+      {status.isPending ? (
+          <p className="text-muted-foreground flex items-center gap-2 px-4 py-3.5 text-sm">
             <Loader2Icon className="animate-spin" />
             {t("twoFactor.loading")}
           </p>
         ) : status.isError ? (
-          <ErrorText>{t("twoFactor.loadFailed")}</ErrorText>
+          <div className="px-4 py-3.5">
+            <ErrorText>{t("twoFactor.loadFailed")}</ErrorText>
+          </div>
         ) : codes ? (
-          <RecoveryCodes codes={codes} userName={me.data?.userName ?? ""} onDone={() => setCodes(undefined)} />
+          <div className="px-4 py-3.5">
+            <RecoveryCodes codes={codes} userName={me.data?.userName ?? ""} onDone={() => setCodes(undefined)} />
+          </div>
         ) : setup ? (
-          <form className="grid gap-4" noValidate onSubmit={onEnable}>
+          <form className="grid gap-4 px-4 py-3.5" noValidate onSubmit={onEnable}>
             <p className="text-sm">{t("twoFactor.setup.scan")}</p>
             <QrCode text={setup.uri} label={t("twoFactor.setup.qrLabel")} />
             <div className="grid gap-1">
@@ -131,63 +137,72 @@ export function TwoFactorCard() {
             </div>
           </form>
         ) : status.data.enabled ? (
-          <div className="grid gap-3">
-            <p className="text-sm">{t("twoFactor.on", { count: status.data.recoveryCodesLeft })}</p>
-            <div className="flex flex-wrap gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                disabled={regenerate.isPending}
-                onClick={() => {
-                  reset();
-                  setConfirming("codes");
-                }}
-              >
-                {regenerate.isPending && <Loader2Icon data-icon="inline-start" className="animate-spin" />}
-                {t("twoFactor.newCodes")}
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                disabled={disable.isPending || status.data.required}
-                onClick={() => {
-                  reset();
-                  setConfirming("disable");
-                }}
-              >
-                {disable.isPending && <Loader2Icon data-icon="inline-start" className="animate-spin" />}
-                {t("twoFactor.disable")}
-              </Button>
-            </div>
-            {status.data.required && <p className="text-muted-foreground text-sm">{t("twoFactor.requiredHint")}</p>}
-          </div>
+          <>
+            <SettingRow
+              title={t("twoFactor.app")}
+              description={status.data.required ? t("twoFactor.requiredHint") : t("twoFactor.appOn")}
+              control={
+                <>
+                  <StatePill tone="ok">{t("twoFactor.onPill")}</StatePill>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={disable.isPending || status.data.required}
+                    onClick={() => {
+                      reset();
+                      setConfirming("disable");
+                    }}
+                  >
+                    {disable.isPending && <Loader2Icon data-icon="inline-start" className="animate-spin" />}
+                    {t("twoFactor.disable")}
+                  </Button>
+                </>
+              }
+            />
+            <SettingRow
+              title={t("twoFactor.codesTitle")}
+              description={t("twoFactor.codesLeft", { count: status.data.recoveryCodesLeft })}
+              control={
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={regenerate.isPending}
+                  onClick={() => {
+                    reset();
+                    setConfirming("codes");
+                  }}
+                >
+                  {regenerate.isPending && <Loader2Icon data-icon="inline-start" className="animate-spin" />}
+                  {t("twoFactor.newCodes")}
+                </Button>
+              }
+            />
+          </>
         ) : (
-          <div className="grid gap-3">
-            <p className="text-muted-foreground text-sm">{t("twoFactor.off")}</p>
-            <div>
-              <Button
-                type="button"
-                disabled={begin.isPending}
-                onClick={() => {
-                  reset();
-                  setConfirming("setup");
-                }}
-              >
-                {begin.isPending ? <Loader2Icon data-icon="inline-start" className="animate-spin" /> : <ShieldPlusIcon data-icon="inline-start" />}
-                {t("twoFactor.setUp")}
-              </Button>
-            </div>
-          </div>
+          <SettingRow
+            title={t("twoFactor.app")}
+            description={t("twoFactor.description")}
+            control={
+              <>
+                <StatePill tone="idle">{t("twoFactor.offPill")}</StatePill>
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={begin.isPending}
+                  onClick={() => {
+                    reset();
+                    setConfirming("setup");
+                  }}
+                >
+                  {begin.isPending ? <Loader2Icon data-icon="inline-start" className="animate-spin" /> : <ShieldPlusIcon data-icon="inline-start" />}
+                  {t("twoFactor.setUp")}
+                </Button>
+              </>
+            }
+          />
         )}
-
-        <div aria-live="polite">
-          {error && (
-            <ErrorText>
-              {t("twoFactor.failed")} {t(error.key)} {error.detail}
-            </ErrorText>
-          )}
-        </div>
-      </CardContent>
       <ConfirmIdentityDialog
         open={confirming !== undefined}
         description={t(confirming === "disable" ? "twoFactor.confirmDisable" : "twoFactor.confirm")}
@@ -198,7 +213,7 @@ export function TwoFactorCard() {
         }}
         onConfirmed={onConfirmed}
       />
-    </Card>
+    </SettingsGroup>
   );
 }
 

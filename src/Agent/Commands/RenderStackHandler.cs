@@ -62,10 +62,11 @@ public sealed class RenderStackHandler(
             StackDirectory = stackDirectory,
             AgentDirectories = { options.Value.DataDirectory, options.Value.StacksRoot, options.Value.SecretsDirectory },
         };
-        var secretLinks = inspector.SecretLinks(layout);
+        // The stack is not written yet: a file that was a secret in the previous deploy is still the agent's link.
+        var agentLinks = inspector.LinksBeforeWrite(layout);
         foreach (var source in model.MountSources())
         {
-            if (inspector.Inspect(source, secretLinks) is { } problem)
+            if (inspector.Inspect(source, agentLinks) is { } problem)
             {
                 rendered.InspectedPaths.Add(new InspectedPath { Path = problem.Path, Link = problem.Link ?? "", Unchecked = problem.Link is null });
             }

@@ -11,6 +11,13 @@ export const meQuery = queryOptions({
   staleTime: 60_000,
 });
 
+/** The aggregator's version; agents older than it are behind. An upgrade restarts the aggregator, which refetches everything. */
+export const aggregatorInfoQuery = queryOptions({
+  queryKey: ["info"],
+  queryFn: async ({ signal }) => unwrap(await api.GET("/api/info", { signal })),
+  staleTime: 10 * 60_000,
+});
+
 /** Whether backups run and how the latest ones went (ADR-0014). Administrators only. */
 export const backupStatusQuery = queryOptions({
   queryKey: ["backup", "status"],
@@ -90,6 +97,49 @@ export const stackSecretsQuery = (stackId: string, commit?: string) =>
       unwrap(await api.GET("/api/stacks/{id}/secrets", { params: { path: { id: stackId }, query: { commit } }, signal })),
   });
 
+/** The stack's files in git (the Compose tab): a deployment event makes all of them stale. */
+export const stackFilesKey = (stackId: string) => ["stacks", stackId, "files"] as const;
+
+/** The stack directory's files and its compose outline at a commit: the deployed one by default. */
+export const stackFilesQuery = (stackId: string, commit?: string) =>
+  queryOptions({
+    queryKey: [...stackFilesKey(stackId), "tree", commit ?? "deployed"],
+    queryFn: async ({ signal }) =>
+      unwrap(await api.GET("/api/stacks/{id}/files", { params: { path: { id: stackId }, query: { commit } }, signal })),
+    staleTime: 60_000,
+  });
+
+/** One file's text at a commit; sops files and binary files come without text. */
+export const stackFileContentQuery = (stackId: string, path: string, commit: string) =>
+  queryOptions({
+    queryKey: [...stackFilesKey(stackId), "content", commit, path],
+    queryFn: async ({ signal }) =>
+      unwrap(
+        await api.GET("/api/stacks/{id}/files/content", { params: { path: { id: stackId }, query: { path, commit } }, signal }),
+      ),
+    // Content at a commit never changes.
+    staleTime: Infinity,
+  });
+
+/** What the branch head changes against the deployed commit, and what deploying it would do. */
+export const stackFileChangesQuery = (stackId: string) =>
+  queryOptions({
+    queryKey: [...stackFilesKey(stackId), "changes"],
+    queryFn: async ({ signal }) =>
+      unwrap(await api.GET("/api/stacks/{id}/files/changes", { params: { path: { id: stackId } }, signal })),
+    staleTime: 60_000,
+  });
+
+/** The deployed files that differ on the host: asks the agent, so it is not retried and kept for a while. */
+export const stackFileDriftQuery = (stackId: string) =>
+  queryOptions({
+    queryKey: [...stackFilesKey(stackId), "drift"],
+    queryFn: async ({ signal }) =>
+      unwrap(await api.GET("/api/stacks/{id}/files/drift", { params: { path: { id: stackId } }, signal })),
+    staleTime: 5 * 60_000,
+    retry: false,
+  });
+
 /** The commits on the stack's branch that changed one of its secret files, newest first. */
 export const stackSecretHistoryQuery = (stackId: string, path: string) =>
   queryOptions({
@@ -161,6 +211,19 @@ export const containersQuery = (environmentId: string) =>
     queryKey: ["environments", environmentId, "containers"],
     queryFn: async ({ signal }) =>
       unwrap(await api.GET("/api/environments/{id}/containers", { params: { path: { id: environmentId } }, signal })),
+  });
+
+/** docker inspect of one container for its Details tab; environment variables by name only. */
+export const containerDetailsQuery = (environmentId: string, container: string) =>
+  queryOptions({
+    queryKey: ["environments", environmentId, "containers", container, "details"],
+    queryFn: async ({ signal }) =>
+      unwrap(
+        await api.GET("/api/environments/{id}/containers/{containerId}/details", {
+          params: { path: { id: environmentId, containerId: container } },
+          signal,
+        }),
+      ),
   });
 
 /**
@@ -292,11 +355,33 @@ export const unmanagedStacksQuery = (environmentId: string) =>
       unwrap(await api.GET("/api/environments/{id}/unmanaged-stacks", { params: { path: { id: environmentId } }, signal })),
   });
 
+/**
+ * Deployments across every stack the user sees, for the home page: the newest ones and the latest of each stack.
+ * Deployment events make it stale.
+ */
+export const deploymentOverviewQuery = queryOptions({
+  queryKey: ["deployments", "overview"],
+  queryFn: async ({ signal }) => unwrap(await api.GET("/api/deployments/overview", { params: { query: { recent: 8 } }, signal })),
+});
+
 /** One stack with what the user may do with it. */
 export const stackQuery = (id: string) =>
   queryOptions({
     queryKey: ["stacks", id],
     queryFn: async ({ signal }) => unwrap(await api.GET("/api/stacks/{id}", { params: { path: { id } }, signal })),
+  });
+
+/**
+ * How far the stack's branch is ahead of the deployed commit. The aggregator fetches the branch for it, so the key
+ * stays out of `["stacks", …]`, which live updates make stale often; a new deployed commit is a new key.
+ */
+export const stackBranchQuery = (stackId: string, deployedCommit: string | null | undefined) =>
+  queryOptions({
+    queryKey: ["stack-branch", stackId, deployedCommit ?? null],
+    queryFn: async ({ signal }) =>
+      unwrap(await api.GET("/api/stacks/{id}/branch", { params: { path: { id: stackId } }, signal })),
+    staleTime: 2 * 60_000,
+    retry: false,
   });
 
 /** The stack's latest deployments, newest first (at most 50). */
@@ -333,6 +418,20 @@ export const deploymentQuery = (id: string) =>
   queryOptions({
     queryKey: ["deployments", id],
     queryFn: async ({ signal }) => unwrap(await api.GET("/api/deployments/{id}", { params: { path: { id } }, signal })),
+  });
+
+/**
+ * The id of a stack's deployment by its number within the stack (the panel's URLs carry the number). The pair never
+ * changes, so it is asked once; the deployment itself is then `deploymentQuery`, which live updates keep fresh.
+ */
+export const deploymentIdByNumberQuery = (stackId: string, number: number) =>
+  queryOptions({
+    queryKey: ["stacks", stackId, "deployment-numbers", number],
+    staleTime: Infinity,
+    queryFn: async ({ signal }) =>
+      unwrap(
+        await api.GET("/api/stacks/{id}/deployments/{number}", { params: { path: { id: stackId, number } }, signal }),
+      ).id,
   });
 
 /** Ranges the metrics graphs offer; the aggregator picks raw samples, minutes or hours for each (ADR-0017). */
@@ -402,4 +501,30 @@ export const currentMetricsQuery = (environmentId: string) =>
 export const metricsSettingsQuery = queryOptions({
   queryKey: ["settings", "metrics"],
   queryFn: async ({ signal }) => unwrap(await api.GET("/api/settings/metrics", { signal })),
+});
+
+/** The parts of container-forest on every host and the current self-update run (ADR-0027). Administrators only. */
+export const systemUpdateQuery = queryOptions({
+  queryKey: ["system-update"],
+  queryFn: async ({ signal }) => unwrap(await api.GET("/api/system/update", { signal })),
+});
+
+/** What can be installed, from GitHub; the aggregator keeps it a few minutes. */
+export const systemReleasesQuery = queryOptions({
+  queryKey: ["system-update", "releases"],
+  queryFn: async ({ signal }) => unwrap(await api.GET("/api/system/update/releases", { signal })),
+  staleTime: 5 * 60_000,
+});
+
+/** The active self-update run, or the newest finished one; null before the first. */
+export const updateRunQuery = queryOptions({
+  queryKey: ["system-update", "run"],
+  queryFn: async ({ signal }) => {
+    const { data, error, response } = await api.GET("/api/system/update/run", { signal });
+    if (response.status === 404) {
+      return null;
+    }
+
+    return unwrap({ data, error, response });
+  },
 });

@@ -12,7 +12,7 @@ public class DeploymentTests
     [Fact]
     public void Goes_through_the_happy_path()
     {
-        var deployment = Deployment.QueueManual(StackId.New(), UserId.New(), ImagePullPolicy.Always, Now);
+        var deployment = Deployment.QueueManual(StackId.New(), UserId.New(), "alice", ImagePullPolicy.Always, Now);
 
         deployment.Start(Now.AddSeconds(1));
         deployment.ResolveCommit(Commit);
@@ -21,6 +21,33 @@ public class DeploymentTests
         Assert.Equal(DeploymentStatus.Succeeded, deployment.Status);
         Assert.True(deployment.IsFinished);
         Assert.Equal(TimeSpan.FromSeconds(30), deployment.Duration);
+    }
+
+    [Theory]
+    [InlineData("Bump bot to 1.14.2", "Bump bot to 1.14.2")]
+    [InlineData("  Subject\nBody line", "Subject")]
+    [InlineData("   ", null)]
+    [InlineData(null, null)]
+    public void Records_the_first_line_of_the_commit_message(string? message, string? expected)
+    {
+        var deployment = Deployment.QueueManual(StackId.New(), UserId.New(), "alice", ImagePullPolicy.Always, Now);
+        deployment.Start(Now);
+
+        deployment.RecordCommitSubject(message);
+
+        Assert.Equal(expected, deployment.CommitSubject);
+    }
+
+    [Fact]
+    public void Cuts_a_long_commit_subject()
+    {
+        var deployment = Deployment.QueueManual(StackId.New(), UserId.New(), "alice", ImagePullPolicy.Always, Now);
+        deployment.Start(Now);
+
+        deployment.RecordCommitSubject(new string('x', 500));
+
+        Assert.Equal(Deployment.MaxCommitSubjectLength, deployment.CommitSubject!.Length);
+        Assert.EndsWith("…", deployment.CommitSubject, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -41,7 +68,7 @@ public class DeploymentTests
     public void Rollback_is_pinned_by_hand_and_pulls_missing_images()
     {
         var user = UserId.New();
-        var deployment = Deployment.QueueRollback(StackId.New(), user, Commit, Now);
+        var deployment = Deployment.QueueRollback(StackId.New(), user, "alice", Commit, Now);
 
         Assert.Equal(
             (DeploymentTrigger.Rollback, Commit, true, true, false, user, ImagePullPolicy.Missing),
@@ -53,9 +80,9 @@ public class DeploymentTests
     public void Rollback_approves_only_its_own_commit()
     {
         Assert.Throws<DomainValidationException>(() =>
-            Deployment.QueueRollback(StackId.New(), UserId.New(), Commit, Now, CommitSha.Parse(new string('b', 40))));
+            Deployment.QueueRollback(StackId.New(), UserId.New(), "alice", Commit, Now, CommitSha.Parse(new string('b', 40))));
 
-        var deployment = Deployment.QueueRollback(StackId.New(), UserId.New(), Commit, Now, Commit);
+        var deployment = Deployment.QueueRollback(StackId.New(), UserId.New(), "alice", Commit, Now, Commit);
         deployment.Start(Now);
         deployment.ResolveCommit(Commit);
         deployment.RecordApprovedUnsigned(EndorsementProblem.Unsigned);
@@ -65,7 +92,7 @@ public class DeploymentTests
 
     [Fact]
     public void Manual_deployment_is_not_pinned() =>
-        Assert.False(Deployment.QueueManual(StackId.New(), UserId.New(), ImagePullPolicy.Missing, Now).IsPinned);
+        Assert.False(Deployment.QueueManual(StackId.New(), UserId.New(), "alice", ImagePullPolicy.Missing, Now).IsPinned);
 
     [Fact]
     public void Webhook_deployment_has_no_user_and_pulls_missing_images()

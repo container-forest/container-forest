@@ -4,6 +4,7 @@ using ContainerForest.Agent.Docker;
 using ContainerForest.Agent.Enrollment;
 using ContainerForest.Agent.Metrics;
 using ContainerForest.Agent.Platform;
+using ContainerForest.Agent.SystemUpdates;
 using ContainerForest.Agent.Terminals;
 using ContainerForest.Contracts.Agent;
 using Grpc.Core;
@@ -28,6 +29,9 @@ public sealed class AgentSessionRunner(
     ILogger<AgentSessionRunner> logger)
 {
     public const string AgentIdHeader = "x-agent-id";
+
+    /// <summary>How long a session must last before the agent counts itself connected for the self-update's helper.</summary>
+    public static readonly TimeSpan ConnectedAfter = TimeSpan.FromSeconds(5);
     public const string AgentSecretHeader = "x-agent-secret";
 
     /// <summary>Returns when the aggregator ends the stream or the connection breaks.</summary>
@@ -53,6 +57,7 @@ public sealed class AgentSessionRunner(
             hello.DownstreamBudgetBytes = (uint)budget.DownstreamBudgetBytes;
             hello.LinkAcks = true;
             hello.LinkAcked = link.Settled;
+            hello.LinkReportsLost = true;
         }
         else
         {
@@ -84,6 +89,7 @@ public sealed class AgentSessionRunner(
             "Connected to {ControllerUrl} as agent {AgentId} (boot {BootId}, Docker {DockerVersion})",
             options.Value.ControllerUrl, credentials.AgentId, hello.BootId, hello.DockerVersion is "" ? "unavailable" : hello.DockerVersion);
 
+        var connectedMarker = MarkConnectedAsync(session.Token);
         var heartbeats = SendHeartbeatsAsync(writer, heartbeatStop.Token, session);
         // With a link, events, resource usage and commands belong to the link and outlive the session.
         var events = link is null ? containerEvents.RunAsync(writer, session.Token) : Task.CompletedTask;
@@ -96,11 +102,12 @@ public sealed class AgentSessionRunner(
                 commands.RemoveAll(c => c.IsCompleted);
                 if (link is null)
                 {
-                    commands.Add(RunCommandAsync(call.ResponseStream.Current, writer, session.Token));
+                    commands.Add(RunCommandAsync(call.ResponseStream.Current, writer, session.Token, session.Token));
                 }
                 else if (link.Receive(call.ResponseStream.Current, budget!) is { } command)
                 {
-                    link.Track(RunCommandAsync(command, link, link.Commands));
+                    // The result of a command the lost link cancelled still goes, on the next session (Hello.link_reports_lost).
+                    link.Track(RunCommandAsync(command, link, link.Commands, stoppingToken));
                 }
             }
         }
@@ -114,6 +121,7 @@ public sealed class AgentSessionRunner(
             await heartbeats;
             await events;
             await samples;
+            await connectedMarker;
             await Task.WhenAll(commands);
         }
     }
@@ -175,6 +183,26 @@ public sealed class AgentSessionRunner(
         }
     }
 
+    /// <summary>
+    /// Writes the marker the self-update's helper waits for (ADR-0027) once the session has lasted
+    /// <see cref="ConnectedAfter"/>: the aggregator rejects bad credentials at once, so a session that lasts was accepted.
+    /// </summary>
+    private async Task MarkConnectedAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            await Task.Delay(ConnectedAfter, time, cancellationToken);
+            new SystemUpdateStore(options.Value.DataDirectory).MarkConnected(time.GetUtcNow());
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            logger.LogWarning("Could not write the connected marker for the self-update: {Reason}", ex.Message);
+        }
+    }
+
     private async Task SendHeartbeatsAsync(AgentStreamWriter writer, CancellationToken stop, CancellationTokenSource session)
     {
         try
@@ -195,17 +223,40 @@ public sealed class AgentSessionRunner(
         }
     }
 
-    private async Task RunCommandAsync(ControllerMessage message, IAgentMessageWriter writer, CancellationToken sessionToken)
+    /// <param name="commandToken">Cancels the command: the session's token, or the link's, which a lost link cancels.</param>
+    /// <param name="resultToken">
+    /// Stops sending the result. With a link only the agent's shutdown does, so the aggregator learns that the command was
+    /// cancelled; without one the session's token, since the aggregator has already failed the request.
+    /// </param>
+    private async Task RunCommandAsync(
+        ControllerMessage message, IAgentMessageWriter writer, CancellationToken commandToken, CancellationToken resultToken)
     {
+        CommandResult? result;
         try
         {
             var progress = new StreamCommandProgress(message.RequestId, writer);
-            if (await dispatcher.DispatchAsync(message, progress, sessionToken) is { } result)
-            {
-                await writer.WriteAsync(new AgentMessage { Result = result }, sessionToken);
-            }
+            result = await dispatcher.DispatchAsync(message, progress, commandToken);
         }
-        catch (OperationCanceledException) when (sessionToken.IsCancellationRequested)
+        catch (OperationCanceledException) when (commandToken.IsCancellationRequested)
+        {
+            result = new CommandResult { RequestId = message.RequestId, Error = new CommandError { Code = ErrorCode.Cancelled } };
+        }
+
+        if (result is null)
+        {
+            return;
+        }
+
+        if (commandToken.IsCancellationRequested && result.Error?.Code == ErrorCode.Cancelled)
+        {
+            result.Error.Message = LostConnectionMessage;
+        }
+
+        try
+        {
+            await writer.WriteAsync(new AgentMessage { Result = result }, resultToken);
+        }
+        catch (OperationCanceledException) when (resultToken.IsCancellationRequested)
         {
             // The connection is gone, so the result has nowhere to go; the aggregator already failed the request.
         }
@@ -214,6 +265,9 @@ public sealed class AgentSessionRunner(
             logger.LogWarning("Could not send the result of request {RequestId}: {Reason}", message.RequestId, ex.Message);
         }
     }
+
+    /// <summary>The error of a command cancelled because the connection to the aggregator was lost.</summary>
+    public const string LostConnectionMessage = "The agent lost its connection to the aggregator, which cancelled the command.";
 
     private static bool IsSessionCancellation(Exception ex, CancellationTokenSource session, CancellationToken stoppingToken) =>
         session.IsCancellationRequested

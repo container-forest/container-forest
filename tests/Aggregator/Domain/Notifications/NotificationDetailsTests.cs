@@ -15,7 +15,7 @@ public class NotificationDetailsTests
     [Fact]
     public void Succeeded_deployment_has_its_commit_and_no_error()
     {
-        var deployment = Deployment.QueueManual(stack.Id, UserId.New(), ImagePullPolicy.Always, Now);
+        var deployment = Deployment.QueueManual(stack.Id, UserId.New(), "alice", ImagePullPolicy.Always, Now);
         deployment.Start(Now);
         deployment.ResolveCommit(Commit);
         deployment.Succeed(Now);
@@ -33,7 +33,7 @@ public class NotificationDetailsTests
     [Fact]
     public void Failed_deployment_keeps_the_reason_even_without_a_commit()
     {
-        var deployment = Deployment.QueueManual(stack.Id, UserId.New(), ImagePullPolicy.Missing, Now);
+        var deployment = Deployment.QueueManual(stack.Id, UserId.New(), "alice", ImagePullPolicy.Missing, Now);
         deployment.Start(Now);
         deployment.Fail("Branch 'main' does not exist.", Now);
 
@@ -48,9 +48,9 @@ public class NotificationDetailsTests
     [Fact]
     public void Unfinished_or_cancelled_deployment_is_not_notified_about()
     {
-        var running = Deployment.QueueManual(stack.Id, UserId.New(), ImagePullPolicy.Missing, Now);
+        var running = Deployment.QueueManual(stack.Id, UserId.New(), "alice", ImagePullPolicy.Missing, Now);
         running.Start(Now);
-        var cancelled = Deployment.QueueManual(stack.Id, UserId.New(), ImagePullPolicy.Missing, Now);
+        var cancelled = Deployment.QueueManual(stack.Id, UserId.New(), "alice", ImagePullPolicy.Missing, Now);
         cancelled.Cancel(Now);
 
         Assert.Throws<DomainConflictException>(() => DeploymentNotificationDetails.Of(running, stack));
@@ -60,7 +60,7 @@ public class NotificationDetailsTests
     [Fact]
     public void Deployment_of_another_stack_is_rejected()
     {
-        var deployment = Deployment.QueueManual(StackId.New(), UserId.New(), ImagePullPolicy.Missing, Now);
+        var deployment = Deployment.QueueManual(StackId.New(), UserId.New(), "alice", ImagePullPolicy.Missing, Now);
         deployment.Fail("failed", Now);
 
         Assert.Throws<DomainValidationException>(() => DeploymentNotificationDetails.Of(deployment, stack));

@@ -231,3 +231,28 @@ export function describeError(error: unknown): { key: MessageKey; detail?: strin
       return { key: "notifications.errors.unexpected", detail: error.problem?.detail };
   }
 }
+
+/** The rows of the rules grid: every event kind, in groups. */
+export const eventGroups = [
+  { key: "deployments", kinds: ["DeploymentFailed", "DeploymentSucceeded"] },
+  { key: "containers", kinds: ["ContainerDied", "ContainerUnhealthy", "ContainerHealthy"] },
+  { key: "hosts", kinds: ["AgentOffline", "AgentOnline", "ResourceUsageHigh", "ResourceUsageNormal"] },
+  { key: "images", kinds: ["ImageUpdateFailed", "ImagePinned"] },
+  { key: "system", kinds: ["BackupFailed", "SettingsChanged", "AccountSecurityChanged"] },
+] as const satisfies readonly { key: string; kinds: readonly NotificationEventKind[] }[];
+
+/** Kinds that report something broken; their cells are tinted. */
+export const problemKinds: ReadonlySet<NotificationEventKind> = new Set([
+  "DeploymentFailed",
+  "ContainerDied",
+  "ContainerUnhealthy",
+  "AgentOffline",
+  "ResourceUsageHigh",
+  "ImageUpdateFailed",
+  "BackupFailed",
+]);
+
+/** The rules of one channel that send `kind`, enabled first. */
+export function rulesFor(rules: readonly NotificationRule[] | undefined, kind: NotificationEventKind): NotificationRule[] {
+  return (rules ?? []).filter((r) => r.events.includes(kind)).sort((a, b) => Number(b.isEnabled) - Number(a.isEnabled));
+}

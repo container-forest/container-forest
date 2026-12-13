@@ -121,3 +121,40 @@ internal sealed class ReencryptionRecordConfiguration : IEntityTypeConfiguration
         builder.HasOne<Domain.Repositories.GitRepository>().WithMany().HasForeignKey(r => r.RepositoryId).OnDelete(DeleteBehavior.Cascade);
     }
 }
+
+internal sealed class FileEditRecordConfiguration : IEntityTypeConfiguration<FileEditRecord>
+{
+    private static readonly ValueConverter<List<EditedFile>, string> FilesConverter = new(
+        files => JsonSerializer.Serialize(files, JsonSerializerOptions.Default),
+        json => JsonSerializer.Deserialize<List<EditedFile>>(json, JsonSerializerOptions.Default) ?? new List<EditedFile>());
+
+    private static readonly ValueComparer<List<EditedFile>> FilesComparer = new(
+        (a, b) => a!.SequenceEqual(b!),
+        list => list.Aggregate(0, (hash, item) => HashCode.Combine(hash, item.GetHashCode())),
+        list => list.ToList());
+
+    public void Configure(EntityTypeBuilder<FileEditRecord> builder)
+    {
+        builder.ToTable("FileEditRecords");
+        builder.HasKey(r => r.Id);
+        builder.Property(r => r.Id).ValueGeneratedNever();
+
+        builder.Property(r => r.Commit)
+            .HasConversion(sha => sha.Value, value => CommitSha.Parse(value))
+            .HasMaxLength(64);
+        builder.Property(r => r.Parent)
+            .HasConversion(sha => sha.Value, value => CommitSha.Parse(value))
+            .HasMaxLength(64);
+        builder.HasIndex(r => new { r.StackId, r.Commit }).IsUnique();
+
+        builder.Property(r => r.EditedByName).HasMaxLength(FileEditRecord.MaxNameLength);
+        builder.Property<List<EditedFile>>("files")
+            .HasColumnName("Files")
+            .HasConversion(FilesConverter, FilesComparer)
+            .IsRequired();
+        builder.Ignore(r => r.Files);
+
+        // Records go with the stack, as secret edits do; the editor's permissions are checked again at every deployment.
+        builder.HasOne<Stack>().WithMany().HasForeignKey(r => r.StackId).OnDelete(DeleteBehavior.Cascade);
+    }
+}

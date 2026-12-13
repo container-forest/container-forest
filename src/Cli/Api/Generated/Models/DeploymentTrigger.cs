@@ -36,5 +36,9 @@ namespace ContainerForest.Cli.Api.Generated.Models
         #pragma warning disable CS1591
         SecretEdit,
         #pragma warning restore CS1591
+        [EnumMember(Value = "FileEdit")]
+        #pragma warning disable CS1591
+        FileEdit,
+        #pragma warning restore CS1591
     }
 }

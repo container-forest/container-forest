@@ -47,3 +47,13 @@ So delivery from the agent no longer depends on a connection getting its bytes t
 Both sides stay compatible: an aggregator that doesn't know acks never sends `LinkAck`, and the agent then sends nothing again (it only starts once the first ack has come). An agent that doesn't number its messages gets no acks, and its messages are handled as they come.
 
 At the same time the agent disposes each session's HTTP handler with its channel (`GrpcChannelOptions.DisposeHttpClient`). Before, a retired session's connection stayed open with HTTP/2 pings every 20 s until the network froze it; dozens of such connections were open on a capped host at any time.
+
+## Amendment (2026-12-07): a stalled session's reset
+
+A deployment on R1 failed with "disconnected before answering" although compose finished a second later. A message waited 10 s for its ack, so the agent opened the next session and cancelled the stalled one at once. The reset reached the aggregator 5 ms before the next session's Hello: the aggregator saw a lost connection, the link had no successor yet, and the deployment's request failed. The result came on the next session and was dropped.
+
+1. **The agent cancels a stalled session only after the aggregator's first `LinkAck` on the next one** (at most 5 s). The aggregator sends that ack right after it has registered the session, so the link has moved there by then. The stalled connection carries nothing anyway, so the wait costs nothing.
+2. **A command the lost link cancelled answers on the next session** with `ERROR_CODE_CANCELLED` ("The agent lost its connection to the aggregator ..."), where it used to send nothing. The agent says so in `Hello.link_reports_lost`.
+3. **For such an agent the aggregator treats an abrupt end like a graceful one**: the session waits up to `HelloTimeout` for its successor, its writes going there, before it is closed. Requests then fail only when no session of the link comes: when the link was lost, they get the agent's failed results instead of waiting until their timeout.
+
+Older agents don't send `link_reports_lost`, so an abrupt end still fails their requests at once (their commands are cancelled without a result). An older aggregator ignores the field and has the race until it is upgraded; the agent's own part (1) already avoids it.

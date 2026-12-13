@@ -49,10 +49,34 @@ internal static class EnvironmentEndpoints
                         v.IsSystem,
                         v.CanRemove && !v.IsSystem,
                         v.CanExec,
-                        v.CanAttach))
+                        v.CanAttach,
+                        v.Container.Completed))
                     .ToList())
             .WithName("ListContainers")
             .ProducesProblem(StatusCodes.Status404NotFound)
+            .WithAgentProblems();
+
+        group.MapGet(
+                "/{id:guid}/containers/{containerId}/details",
+                async (Guid id, string containerId, ContainerInspectionService service, CancellationToken ct) =>
+                {
+                    var d = await service.InspectAsync(EnvironmentId.From(id), containerId, ct);
+                    return new ContainerDetailsResponse(
+                        d.Id, d.Image, d.ImageId, d.Entrypoint, d.Command, d.WorkingDir, d.User, d.Hostname, d.RestartPolicy,
+                        d.RestartMaxRetries, d.RestartCount, d.StartedAt, d.FinishedAt, d.ExitCode,
+                        d.Ports.Select(p => new ContainerPortResponse(p.Port, p.Protocol, p.HostIp, p.HostPort)).ToList(),
+                        d.Mounts.Select(m => new ContainerMountResponse(m.Type, m.Source, m.Name, m.Destination, m.ReadOnly)).ToList(),
+                        d.Labels,
+                        d.EnvNames,
+                        d.Networks.Select(n => new ContainerNetworkResponse(n.Name, n.IpAddress, n.Aliases)).ToList(),
+                        d.Health is { } h
+                            ? new ContainerHealthResponse(h.Status, h.FailingStreak, h.Test, h.LastCheckAt, h.LastExitCode, h.LastOutput)
+                            : null);
+                })
+            .WithName("GetContainerDetails")
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
             .WithAgentProblems();
 
         group.MapGet(
@@ -236,17 +260,17 @@ internal static class EnvironmentEndpoints
     {
         group.MapPost("/", async (CreateEnvironmentRequest request, EnvironmentService environments, CancellationToken ct) =>
             {
-                var created = await environments.CreateAsync(request.Name, request.IsPrivate, ct);
+                var created = await environments.CreateAsync(request.Name, request.Slug, request.IsPrivate, ct);
                 return TypedResults.Created(
                     $"/api/environments/{created.Id}",
-                    new EnvironmentCreatedResponse(created.Id.Value, created.Name, created.EnrollmentToken.Token, created.EnrollmentToken.ExpiresAt));
+                    new EnvironmentCreatedResponse(created.Id.Value, created.Name, created.EnrollmentToken.Token, created.EnrollmentToken.ExpiresAt, created.Slug));
             })
             .WithName("CreateEnvironment")
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status409Conflict);
 
         group.MapPut("/{id:guid}", async (Guid id, UpdateEnvironmentRequest request, EnvironmentService environments, CancellationToken ct) =>
-                ToResponse(await environments.UpdateAsync(EnvironmentId.From(id), request.Name, request.IsPrivate, ct)))
+                ToResponse(await environments.UpdateAsync(EnvironmentId.From(id), request.Name, request.Slug, request.IsPrivate, ct)))
             .WithName("UpdateEnvironment")
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status404NotFound)
@@ -358,7 +382,7 @@ internal static class EnvironmentEndpoints
         new(v.Id.Value, v.UserId.Value, v.UserName, v.StackId?.Value, v.StackName, v.Role, v.GrantedAt);
 
     private static EnvironmentResponse ToResponse(EnvironmentSummary e) => new(
-        e.Id.Value, e.Name, e.IsPrivate, e.IsEnrolled, e.IsOnline, e.AgentHostname, e.AgentVersion, e.LastSeenAt, e.Role, e.EnrollmentTokenExpiresAt, e.CanAdminister);
+        e.Id.Value, e.Name, e.Slug, e.FormerSlugs, e.IsPrivate, e.IsEnrolled, e.IsOnline, e.AgentHostname, e.AgentVersion, e.LastSeenAt, e.Role, e.EnrollmentTokenExpiresAt, e.CanAdminister);
 
     private static RegistryCredentialResponse ToResponse(RegistryCredentialSummary c) =>
         new(c.Id.Value, c.Server, c.Username, c.CreatedAt, c.UpdatedAt);

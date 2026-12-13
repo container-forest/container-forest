@@ -47,7 +47,7 @@ public sealed partial class DockerDotNetGateway : IDockerGateway, IDockerMetrics
             async ct =>
             {
                 var containers = await client.Containers.ListContainersAsync(new ContainersListParameters { All = true }, ct);
-                return containers.Select(ContainerInfoMapper.ToContainerInfo).ToList();
+                return ContainerInfoMapper.ToContainerInfos(containers);
             },
             cancellationToken);
 
@@ -140,6 +140,13 @@ public sealed partial class DockerDotNetGateway : IDockerGateway, IDockerMetrics
             await monitor;
         }
     }
+
+    public Task<ContainerDetails> InspectContainerAsync(string containerId, CancellationToken cancellationToken) =>
+        CallAsync(
+            containerId,
+            RequestTimeout,
+            async ct => ContainerDetailsMapper.ToDetails(await client.Containers.InspectContainerAsync(containerId, ct)),
+            cancellationToken);
 
     public Task StartContainerAsync(string containerId, CancellationToken cancellationToken) =>
         CallAsync(

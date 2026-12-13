@@ -9,13 +9,12 @@ import type { UserStatusFilter } from "@/lib/users";
  * Where a detail page was opened from when that isn't its own list, so its back link returns there. It travels in the
  * `from` search param rather than history state, so it survives a reload and a link opened in a new tab.
  *
- * - `stack:<id>`: a managed stack's page (its containers, its deployments);
+ * - `stack:<name>`: a managed stack's page in the same environment (its containers, its deployments);
  * - `unmanaged:<name>`: an unmanaged stack's page in the same environment as the container (ADR-0016);
  * - `audit`: the audit log.
  */
-export type Origin = { kind: "stack"; stackId: string } | { kind: "unmanaged"; stackName: string } | { kind: "audit" };
+export type Origin = { kind: "stack"; stackName: string } | { kind: "unmanaged"; stackName: string } | { kind: "audit" };
 
-const guidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // The compose project name rule (`^[a-z0-9][a-z0-9_-]*`, up to 63 characters). JavaScript's `$` without the `m` flag
 // matches only at the end of the input, unlike .NET's.
 const stackNamePattern = /^[a-z0-9][a-z0-9_-]{0,62}$/;
@@ -31,8 +30,8 @@ export function parseOrigin(value: string | undefined): Origin | undefined {
   const separator = value.indexOf(":");
   const kind = value.slice(0, separator);
   const rest = value.slice(separator + 1);
-  if (separator > 0 && kind === "stack" && guidPattern.test(rest)) {
-    return { kind: "stack", stackId: rest };
+  if (separator > 0 && kind === "stack" && stackNamePattern.test(rest)) {
+    return { kind: "stack", stackName: rest };
   }
   if (separator > 0 && kind === "unmanaged" && stackNamePattern.test(rest)) {
     return { kind: "unmanaged", stackName: rest };
@@ -43,7 +42,7 @@ export function parseOrigin(value: string | undefined): Origin | undefined {
 export function originParam(origin: Origin): string {
   switch (origin.kind) {
     case "stack":
-      return `stack:${origin.stackId}`;
+      return `stack:${origin.stackName}`;
     case "unmanaged":
       return `unmanaged:${origin.stackName}`;
     case "audit":
@@ -63,8 +62,8 @@ export const fromSearchSchema = z
  * a new tab or a reload starts from the defaults, as the list itself would.
  */
 interface ListSearches {
-  containers: ContainersSearch;
-  stacks: StacksSearch;
+  containers: { environmentId: string; search: ContainersSearch };
+  stacks: { environmentId: string; search: StacksSearch };
   audit: AuditSearch;
   users: { q?: string; status?: UserStatusFilter };
   environments: EnvironmentsSearch;
@@ -81,39 +80,39 @@ export function rememberedListSearch<K extends keyof ListSearches>(list: K): Lis
 }
 
 /**
- * The search of a list filtered by environment (containers, stacks) for a back link from a page in `environmentId`:
- * the remembered filters when they were for that environment, else just the environment.
+ * The filters of a list of one environment (containers, stacks) for a back link from a page in `environmentId`:
+ * the remembered ones when they were for that environment, else none.
  */
-export function listSearchFor<K extends "containers" | "stacks">(list: K, environmentId: string): ListSearches[K] {
+export function listSearchFor<K extends "containers" | "stacks">(list: K, environmentId: string): ListSearches[K]["search"] {
   const last = rememberedListSearch(list);
-  return last?.environment === environmentId ? last : ({ environment: environmentId } as ListSearches[K]);
+  return last?.environmentId === environmentId ? last.search : {};
 }
 
 /** Where a back link can lead: a detail page's list (with its remembered filters) or one of the origins. */
 export type BackLinkTarget =
-  | { to: "/stacks/$stackId"; params: { stackId: string } }
-  | { to: "/stacks/unmanaged/$environmentId/$stackName"; params: { environmentId: string; stackName: string } }
-  | { to: "/stacks/$stackId/deployments"; params: { stackId: string } }
+  | { to: "/env/$env/stacks/$stack"; params: { env: string; stack: string } }
+  | { to: "/env/$env/unmanaged/$stackName"; params: { env: string; stackName: string } }
+  | { to: "/env/$env/stacks/$stack/deployments"; params: { env: string; stack: string } }
   | { to: "/audit"; search: AuditSearch }
-  | { to: "/containers"; search: ContainersSearch }
-  | { to: "/stacks"; search: StacksSearch }
+  | { to: "/env/$env/containers"; params: { env: string }; search: ContainersSearch }
+  | { to: "/env/$env/stacks"; params: { env: string }; search: StacksSearch }
   | { to: "/users"; search: ListSearches["users"] }
   | { to: "/environments"; search: EnvironmentsSearch };
 
 /**
- * The page an origin names. An unmanaged stack is addressed within an environment, so it needs the page's one;
- * a managed stack's id must be `stackId` when the page belongs to one stack (a deployment), else it is ignored.
+ * The page an origin names, in the page's environment (`env`, its slug). A managed stack must be `stack` when the
+ * page belongs to one stack (a deployment), else the origin is ignored.
  */
-export function originLink(origin: Origin | undefined, page: { environmentId?: string; stackId?: string }): BackLinkTarget | undefined {
+export function originLink(origin: Origin | undefined, page: { env?: string; stack?: string }): BackLinkTarget | undefined {
   switch (origin?.kind) {
     case "stack":
-      return page.stackId === undefined || page.stackId === origin.stackId
-        ? { to: "/stacks/$stackId", params: { stackId: origin.stackId } }
-        : undefined;
-    case "unmanaged":
-      return page.environmentId === undefined
+      return page.env === undefined || (page.stack !== undefined && page.stack !== origin.stackName)
         ? undefined
-        : { to: "/stacks/unmanaged/$environmentId/$stackName", params: { environmentId: page.environmentId, stackName: origin.stackName } };
+        : { to: "/env/$env/stacks/$stack", params: { env: page.env, stack: origin.stackName } };
+    case "unmanaged":
+      return page.env === undefined
+        ? undefined
+        : { to: "/env/$env/unmanaged/$stackName", params: { env: page.env, stackName: origin.stackName } };
     case "audit":
       return { to: "/audit", search: rememberedListSearch("audit") ?? {} };
     case undefined:

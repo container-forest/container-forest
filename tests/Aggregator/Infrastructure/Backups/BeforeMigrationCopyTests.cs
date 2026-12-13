@@ -51,6 +51,33 @@ public sealed class BeforeMigrationCopyTests : IDisposable
         Assert.True(File.Exists(DatabasePath + DatabaseMigrator.BeforeMigrationSuffix));
     }
 
+    [Fact]
+    public async Task Existing_environments_get_slugs_from_their_names()
+    {
+        await using var services = BuildServices();
+        await using (var scope = services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AggregatorDbContext>();
+            var migrations = db.Database.GetMigrations().ToList();
+            var before = migrations[migrations.FindIndex(m => m.EndsWith("_EnvironmentSlugsAndDeploymentNumbers", StringComparison.Ordinal)) - 1];
+            await db.GetInfrastructure().GetRequiredService<IMigrator>().MigrateAsync(before, cancellationToken: Ct);
+            foreach (var (name, createdAt) in new[] { ("Prod EU", 1L), ("prod/eu", 2L), ("L1", 3L) })
+            {
+                await db.Database.ExecuteSqlAsync(
+                    $"INSERT INTO Environments (Id, Name, IsPrivate, CreatedAt) VALUES ({Guid.NewGuid()}, {name}, 0, {createdAt})", Ct);
+            }
+        }
+
+        await new DatabaseMigrator(services.GetRequiredService<IServiceScopeFactory>(), NullLogger<DatabaseMigrator>.Instance).StartAsync(Ct);
+
+        await using (var scope = services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AggregatorDbContext>();
+            var slugs = await db.Environments.OrderBy(e => e.CreatedAt).Select(e => e.Slug).ToListAsync(Ct);
+            Assert.Equal(["prod-eu", "prod-eu-2", "l1"], slugs);
+        }
+    }
+
     private ServiceProvider BuildServices()
     {
         var services = new ServiceCollection();

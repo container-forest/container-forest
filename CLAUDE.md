@@ -23,6 +23,7 @@ This file is loaded into every session. A component's conventions load on their 
 | Environments, container actions, logs, container events | [docs/design/containers.md](docs/design/containers.md) |
 | Unmanaged stacks (compose projects started by hand on a host) | [docs/design/unmanaged-stacks.md](docs/design/unmanaged-stacks.md) |
 | Resource usage metrics and alerts | [docs/design/metrics.md](docs/design/metrics.md) |
+| Self-update of the system: update runs, the helper container | [docs/design/self-update.md](docs/design/self-update.md), [ADR-0027](docs/adr/0027-self-update.md) |
 | SignalR and live updates | [docs/design/live-updates.md](docs/design/live-updates.md) |
 | Notifications | [docs/design/notifications.md](docs/design/notifications.md) |
 | The bot gateway, the bot token, `/dashboard` | [docs/design/discord-bot.md](docs/design/discord-bot.md) |

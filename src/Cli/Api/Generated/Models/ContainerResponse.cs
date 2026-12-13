@@ -22,6 +22,8 @@ namespace ContainerForest.Cli.Api.Generated.Models
         public bool? CanExec { get; set; }
         /// <summary>The canRemove property</summary>
         public bool? CanRemove { get; set; }
+        /// <summary>The completed property</summary>
+        public bool? Completed { get; set; }
         /// <summary>The createdAt property</summary>
         public DateTimeOffset? CreatedAt { get; set; }
         /// <summary>The id property</summary>
@@ -105,6 +107,7 @@ namespace ContainerForest.Cli.Api.Generated.Models
                 { "canControl", n => { CanControl = n.GetBoolValue(); } },
                 { "canExec", n => { CanExec = n.GetBoolValue(); } },
                 { "canRemove", n => { CanRemove = n.GetBoolValue(); } },
+                { "completed", n => { Completed = n.GetBoolValue(); } },
                 { "createdAt", n => { CreatedAt = n.GetDateTimeOffsetValue(); } },
                 { "id", n => { Id = n.GetStringValue(); } },
                 { "image", n => { Image = n.GetStringValue(); } },
@@ -127,6 +130,7 @@ namespace ContainerForest.Cli.Api.Generated.Models
             writer.WriteBoolValue("canControl", CanControl);
             writer.WriteBoolValue("canExec", CanExec);
             writer.WriteBoolValue("canRemove", CanRemove);
+            writer.WriteBoolValue("completed", Completed);
             writer.WriteDateTimeOffsetValue("createdAt", CreatedAt);
             writer.WriteStringValue("id", Id);
             writer.WriteStringValue("image", Image);

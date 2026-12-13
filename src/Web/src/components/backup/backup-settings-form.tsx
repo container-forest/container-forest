@@ -9,7 +9,7 @@ import { ErrorText, FieldError } from "@/components/form-messages";
 import { Loader2Icon } from "@/components/icons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { SettingRow, SettingsGroup } from "@/components/layout/setting-rows";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -46,45 +46,40 @@ export function BackupSettingsForm({ settings }: { settings: BackupSettings }) {
   const removeSecret = form.watch("removeSecret");
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{t("backup.form.title")}</CardTitle>
-        <CardDescription>{t("backup.form.description")}</CardDescription>
-      </CardHeader>
-      <CardContent>
-        <form
-          className="grid max-w-xl gap-4"
-          noValidate
-          onSubmit={form.handleSubmit((values) => {
-            update.reset();
-            setConfirming(values);
-          })}
-        >
-          <div className="flex items-center gap-3">
-            <Controller
-              control={form.control}
-              name="enabled"
-              render={({ field }) => (
-                <Switch
-                  id="backup-enabled"
-                  checked={field.value}
-                  disabled={settings.enabled.locked}
-                  onCheckedChange={field.onChange}
-                />
-              )}
-            />
-            <Label htmlFor="backup-enabled">{t("backup.form.enabled")}</Label>
-            {settings.enabled.locked && <Badge variant="secondary">{t("backup.form.fromEnvironment")}</Badge>}
-          </div>
-
+    <>
+      <form
+        className="grid gap-4"
+        noValidate
+        onSubmit={form.handleSubmit((values) => {
+          update.reset();
+          setConfirming(values);
+        })}
+      >
+        <SettingsGroup title={t("backup.form.title")} description={t("backup.form.description")}>
+          <SettingRow
+            title={t("backup.form.enabled")}
+            htmlFor="backup-enabled"
+            description={settings.enabled.locked && t("backup.form.fromEnvironment")}
+            control={
+              <Controller
+                control={form.control}
+                name="enabled"
+                render={({ field }) => (
+                  <Switch id="backup-enabled" checked={field.value} disabled={settings.enabled.locked} onCheckedChange={field.onChange} />
+                )}
+              />
+            }
+          />
           {textFields.map(({ name, label, hint, mono }) => {
             const setting = settings[name];
             return (
-              <div key={name} className="grid gap-2">
-                <div className="flex items-center gap-2">
-                  <Label htmlFor={`backup-${name}`}>{t(label)}</Label>
-                  {setting.locked && <Badge variant="secondary">{t("backup.form.fromEnvironment")}</Badge>}
-                </div>
+              <SettingRow
+                key={name}
+                title={t(label)}
+                description={t(hint)}
+                htmlFor={`backup-${name}`}
+                control={setting.locked && <Badge variant="secondary">{t("backup.form.fromEnvironment")}</Badge>}
+              >
                 <Input
                   id={`backup-${name}`}
                   autoComplete="off"
@@ -92,20 +87,21 @@ export function BackupSettingsForm({ settings }: { settings: BackupSettings }) {
                   className={mono ? "font-mono" : undefined}
                   readOnly={setting.locked}
                   aria-invalid={errors[name] ? true : undefined}
+                  aria-describedby={errors[name] ? `backup-${name}-error` : undefined}
                   {...form.register(name)}
                 />
-                <p className="text-muted-foreground text-sm">{t(hint)}</p>
                 <FieldError id={`backup-${name}-error`} message={errors[name]?.message} />
                 {setting.problem && <ErrorText>{setting.problem}</ErrorText>}
-              </div>
+              </SettingRow>
             );
           })}
 
-          <div className="grid gap-2">
-            <div className="flex items-center gap-2">
-              <Label htmlFor="backup-secretAccessKey">{t("backup.form.secretAccessKey")}</Label>
-              {secret.locked && <Badge variant="secondary">{t("backup.form.fromEnvironment")}</Badge>}
-            </div>
+          <SettingRow
+            htmlFor="backup-secretAccessKey"
+            title={t("backup.form.secretAccessKey")}
+            description={t("backup.form.secretHint")}
+            control={secret.locked && <Badge variant="secondary">{t("backup.form.fromEnvironment")}</Badge>}
+          >
             <Input
               id="backup-secretAccessKey"
               type="password"
@@ -116,7 +112,6 @@ export function BackupSettingsForm({ settings }: { settings: BackupSettings }) {
               placeholder={secret.isSet ? t("backup.form.secretKept") : undefined}
               {...form.register("secretAccessKey")}
             />
-            <p className="text-muted-foreground text-sm">{t("backup.form.secretHint")}</p>
             {secret.problem && <ErrorText>{secret.problem}</ErrorText>}
             {secret.isSet && !secret.locked && (
               <div className="flex items-center gap-2">
@@ -124,14 +119,19 @@ export function BackupSettingsForm({ settings }: { settings: BackupSettings }) {
                   control={form.control}
                   name="removeSecret"
                   render={({ field }) => (
-                    <Checkbox id="backup-removeSecret" checked={field.value} onCheckedChange={(checked) => field.onChange(checked === true)} />
+                    <Checkbox
+                      id="backup-removeSecret"
+                      checked={field.value}
+                      onCheckedChange={(checked) => field.onChange(checked === true)}
+                    />
                   )}
                 />
                 <Label htmlFor="backup-removeSecret">{t("backup.form.removeSecret")}</Label>
               </div>
             )}
-          </div>
-
+          </SettingRow>
+        </SettingsGroup>
+        <div aria-live="polite">
           {saveError && (
             <ErrorText>
               {hasStatus(update.error, 403) ? t("backup.form.confirmationExpired") : t(saveError.key)} {saveError.detail}
@@ -142,31 +142,30 @@ export function BackupSettingsForm({ settings }: { settings: BackupSettings }) {
               {t("backup.form.saved")}
             </p>
           )}
+        </div>
+        <div>
+          <Button type="submit" disabled={update.isPending}>
+            {update.isPending && <Loader2Icon data-icon="inline-start" className="animate-spin" />}
+            {t("backup.form.save")}
+          </Button>
+        </div>
+      </form>
 
-          <div>
-            <Button type="submit" disabled={update.isPending}>
-              {update.isPending && <Loader2Icon data-icon="inline-start" className="animate-spin" />}
-              {t("backup.form.save")}
-            </Button>
-          </div>
-        </form>
-
-        <ConfirmIdentityDialog
-          open={confirming !== undefined}
-          description={t("backup.confirm.description")}
-          onOpenChange={(open) => {
-            if (!open) {
-              setConfirming(undefined);
-            }
-          }}
-          onConfirmed={(token) => {
-            if (confirming) {
-              // The answer has the saved values, and an empty secret field: what was typed must not stay on screen.
-              update.mutate(toUpdateRequest(confirming, token), { onSuccess: (saved) => form.reset(backupFormOf(saved)) });
-            }
-          }}
-        />
-      </CardContent>
-    </Card>
+      <ConfirmIdentityDialog
+        open={confirming !== undefined}
+        description={t("backup.confirm.description")}
+        onOpenChange={(open) => {
+          if (!open) {
+            setConfirming(undefined);
+          }
+        }}
+        onConfirmed={(token) => {
+          if (confirming) {
+            // The answer has the saved values, and an empty secret field: what was typed must not stay on screen.
+            update.mutate(toUpdateRequest(confirming, token), { onSuccess: (saved) => form.reset(backupFormOf(saved)) });
+          }
+        }}
+      />
+    </>
   );
 }

@@ -82,6 +82,7 @@ public static class DependencyInjection
         services.AddScoped<ISecretEditRecordRepository, SecretEditRecordRepository>();
         services.AddScoped<IRecoveryKeyRepository, RecoveryKeyRepository>();
         services.AddScoped<IReencryptionRecordRepository, ReencryptionRecordRepository>();
+        services.AddScoped<IFileEditRecordRepository, FileEditRecordRepository>();
         services.AddScoped<Application.Images.IImageTagCache, ImageTagCache>();
         services.AddScoped<Application.Images.IAggregatorSigningKeyRepository, AggregatorSigningKeyRepository>();
         services.AddScoped<IRegistryCredentialRepository, RegistryCredentialRepository>();
@@ -90,6 +91,7 @@ public static class DependencyInjection
         services.AddScoped<IAuditLog, AuditLog>();
         services.AddScoped<IStoredSettingRepository, StoredSettingRepository>();
         services.AddScoped<IBackupRunRepository, BackupRunRepository>();
+        services.AddScoped<Application.SystemUpdates.IUpdateRunRepository, UpdateRunRepository>();
         services.AddSingleton<ISettingOverrides>(new ConfigurationSettingOverrides(configuration));
 
         // Accounts for signing in; the Api adds the sign-in manager and the session cookie.
@@ -139,6 +141,7 @@ public static class DependencyInjection
             services.AddHostedService<Metrics.MetricsWriter>();
             services.AddHostedService<BackupScheduler>();
             services.AddHostedService<Images.ImageUpdateScheduler>();
+            services.AddHostedService<SystemUpdates.SystemUpdateScheduler>();
         }
 
         services.AddOptions<AgentGatewayOptions>()
@@ -147,7 +150,9 @@ public static class DependencyInjection
             .ValidateOnStart();
         services.AddSingleton<AgentRegistry>();
         services.AddSingleton<ContainerEventCoalescer>();
-        services.AddSingleton<IAgentChannel, GrpcAgentChannel>();
+        services.AddSingleton<GrpcAgentChannel>();
+        services.AddSingleton<IAgentChannel>(sp => sp.GetRequiredService<GrpcAgentChannel>());
+        services.AddSingleton<Application.SystemUpdates.ISystemUpdateChannel>(sp => sp.GetRequiredService<GrpcAgentChannel>());
         services.AddSingleton<TerminalBroker>();
 
         services.AddOptions<DeploymentOptions>()
@@ -184,6 +189,7 @@ public static class DependencyInjection
             .ValidateOnStart();
         services.AddSingleton<ICommitSignatureVerifier, SshKeygenSignatureVerifier>();
         services.AddSingleton<IComposeParser, YamlComposeParser>();
+        services.AddSingleton<Application.Stacks.IComposeOutliner, YamlComposeOutliner>();
         services.AddOptions<Application.Images.ImageUpdateOptions>()
             .Bind(configuration.GetSection(Application.Images.ImageUpdateOptions.SectionName))
             .Validate(o => o.IsValid(), "ImageUpdates limits must be positive, and the author's name and email valid.")
@@ -207,10 +213,18 @@ public static class DependencyInjection
         services.AddSingleton<ISopsValueReader, YamlSopsValueReader>();
         services.AddSingleton<IAgeKeyGenerator, AgeKeygenCli>();
         services.AddSingleton<IBackupStorage, S3BackupStorage>();
-        services.AddSingleton<IBackupArchiver>(sp => new SqliteBackupArchiver(
+        services.AddSingleton(sp => new SqliteBackupArchiver(
             connectionString,
             Path.GetFullPath((configuration.GetSection(SecretProtectionOptions.SectionName).Get<SecretProtectionOptions>() ?? new()).KeyDirectory),
             sp.GetRequiredService<IOptions<SopsOptions>>().Value.AgePath));
+        services.AddSingleton<IBackupArchiver>(sp => sp.GetRequiredService<SqliteBackupArchiver>());
+        services.AddSingleton<Application.SystemUpdates.ILocalBackupWriter>(sp => sp.GetRequiredService<SqliteBackupArchiver>());
+        services.AddOptions<Application.SystemUpdates.SystemUpdateOptions>()
+            .Bind(configuration.GetSection(Application.SystemUpdates.SystemUpdateOptions.SectionName))
+            .Validate(o => o.IsValid(), "SystemUpdates: Repository must be owner/name, GitHubApiUrl HTTPS, HealthTimeoutSeconds 30-3600 and AgentParallelism 1-16.")
+            .ValidateOnStart();
+        services.AddSingleton(sp => sp.GetRequiredService<IOptions<Application.SystemUpdates.SystemUpdateOptions>>().Value);
+        services.AddSingleton<Application.SystemUpdates.IReleaseCatalog, SystemUpdates.GitHubReleaseCatalog>();
         services.AddSingleton<DeploymentQueue>();
         services.AddSingleton<IDeploymentQueue>(sp => sp.GetRequiredService<DeploymentQueue>());
 

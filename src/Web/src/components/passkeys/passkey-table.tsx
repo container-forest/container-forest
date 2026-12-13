@@ -25,7 +25,7 @@ export function PasskeyTable({
       <TableHeader>
         <TableRow>
           <TableHead>{t("passkeys.columns.name")}</TableHead>
-          <TableHead className="hidden sm:table-cell">{t("passkeys.columns.created")}</TableHead>
+          <TableHead className="hidden @lg:table-cell">{t("passkeys.columns.created")}</TableHead>
           <TableHead className="sr-only">{t("passkeys.columns.actions")}</TableHead>
         </TableRow>
       </TableHeader>
@@ -38,7 +38,7 @@ export function PasskeyTable({
                 {passkey.isBackedUp && <Badge variant="outline">{t("passkeys.synced")}</Badge>}
               </div>
             </TableCell>
-            <TableCell className="hidden text-sm whitespace-nowrap sm:table-cell">{formatDate(passkey.createdAt, i18n.resolvedLanguage)}</TableCell>
+            <TableCell className="hidden text-sm whitespace-nowrap @lg:table-cell">{formatDate(passkey.createdAt, i18n.resolvedLanguage)}</TableCell>
             <TableCell>
               <div className="flex justify-end gap-2">
                 {extraAction?.(passkey)}

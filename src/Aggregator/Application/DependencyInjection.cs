@@ -37,6 +37,10 @@ public static class DependencyInjection
         services.AddScoped<BackupRunner>();
         services.AddScoped<BackupService>();
         services.AddScoped<BackupSettingsService>();
+        services.AddSingleton<SystemUpdates.SystemUpdateGate>();
+        services.AddSingleton<SystemUpdates.SystemUpdateWorker>();
+        services.AddScoped<SystemUpdates.SystemComponentDiscovery>();
+        services.AddScoped<SystemUpdates.SystemUpdateService>();
         services.AddScoped<ISystemNotifier, SystemNotifier>();
         services.AddScoped<DiscordLinkService>();
         services.AddScoped<ApiTokenService>();
@@ -47,6 +51,7 @@ public static class DependencyInjection
         services.AddScoped<ContainerCommandService>();
         services.AddScoped<ContainerQueryService>();
         services.AddScoped<ContainerLogService>();
+        services.AddScoped<ContainerInspectionService>();
         services.AddScoped<TerminalService>();
         services.AddSingleton<TerminalSessions>();
         services.AddSingleton<LogFollowLimiter>();
@@ -66,6 +71,9 @@ public static class DependencyInjection
         services.AddScoped<SopsSecretsService>();
         services.AddScoped<StackSecretsService>();
         services.AddScoped<StackService>();
+        services.AddScoped<StackBranchService>();
+        services.AddScoped<StackFilesService>();
+        services.AddScoped<StackFileEditService>();
         services.AddScoped<StackCommandService>();
         services.AddScoped<UnmanagedStackService>();
         services.AddScoped<DeploymentService>();

@@ -254,6 +254,7 @@ The address is the panel's (the Vite dev server): the CLI opens its confirmation
 
 - Changed the aggregator's API: after building `src/Aggregator/Api`, regenerate the client with `dotnet tool restore && scripts/generate-cli-client.sh` and commit the generated files (CI checks them).
 - A single binary with no runtime (NativeAOT, needs clang): `dotnet publish src/Cli -r linux-x64 -c Release -o out` → `out/forest`.
+- **Nix.** `flake.nix` builds the same binary from source with `buildDotnetModule` (`nix/forest.nix`): `nix build .#forest` → `result/bin/forest`. The build restores offline from `nix/forest-deps.json`, so after changing the CLI's packages (`Directory.Packages.props`, its `.csproj`) or `nix flake update`, run `scripts/update-nix-deps.sh` and commit the file; the `Nix` workflow fails while it's stale. The ILCompiler packages come with nixpkgs' .NET SDK, not from that file. The package has no wrapper: `libssl`, which .NET loads with `dlopen`, is in the binary's RUNPATH, so no `LD_LIBRARY_PATH` reaches the `git` processes the CLI starts.
 
 ## Running the whole system in Docker
 
@@ -297,6 +298,8 @@ GitHub Actions (`.github/workflows/ci.yml`) runs on every PR and every push to `
 3. `dotnet test --solution ContainerForest.slnx`.
 4. A separate job for the panel (`src/Web`): `npm ci`, a check that `src/api/schema.gen.ts` matches the OpenAPI document, `npm run build` (type checks and the build), and a check that `src/routeTree.gen.ts` is committed up to date.
 
+The `Nix` workflow (`.github/workflows/nix.yml`) builds the flake's CLI on x86_64-linux, aarch64-linux and aarch64-darwin when the CLI, its packages or the Nix files change.
+
 The documentation workflow (`.github/workflows/docs.yml`) builds the site and runs `scripts/check-docs`:
 
 - every Mermaid diagram in Markdown files parses;
@@ -310,7 +313,7 @@ Run the docs checks locally with `cd scripts/check-docs && npm ci && npm run che
 All components (aggregator, panel, agent, bot and CLI) share one version `X.Y.Z` following [semver](https://semver.org/), so the number tells you what works with what: agent 0.9.x works with aggregator 0.9.x. The protocol changes only compatibly, so an older agent or bot also works with a newer aggregator.
 
 - **release-please computes the version** (the `googleapis/release-please-action` GitHub Action, workflow `Release`) from the Conventional Commits on `main`. While the version is 0.x, `feat` bumps the minor version, `fix` and `perf` the patch version, and a breaking change (`feat!:` or `BREAKING CHANGE:` in the body) also bumps the minor version. `docs`, `ci`, `chore`, `test` and `refactor` don't change the version and don't appear in the changelog.
-- **The release PR.** After every push to `main`, release-please opens or updates the PR `chore(main): release X.Y.Z` with `CHANGELOG.md`, `version.txt` and `<Version>` in `Directory.Build.props`. Merging it releases: the tag `vX.Y.Z` and a GitHub Release are created, and the same workflow publishes the images and attaches the CLI binaries (linux x64/arm64, macOS arm64, Windows x64, with `SHA256SUMS`). The PR is created with `GITHUB_TOKEN`, so CI doesn't run on it; it only changes the version and the changelog.
+- **The release PR.** After every push to `main`, release-please opens or updates the PR `chore(main): release X.Y.Z` with `CHANGELOG.md`, `version.txt` and `<Version>` in `Directory.Build.props`. Merging it releases: the tag `vX.Y.Z` and a GitHub Release are created, and the same workflow publishes the images and attaches the CLI binaries (linux x64/arm64, macOS arm64, Windows x64, with `SHA256SUMS` and `SHA256SUMS.sig`, signed with the repository secret `CLI_RELEASE_SIGNING_KEY`, ADR-0029). The PR is created with `GITHUB_TOKEN`, so CI doesn't run on it; it only changes the version and the changelog.
 - **Image tags.** `ghcr.io/container-forest/<name>:X.Y.Z`, `:X.Y` and `:latest` come only from releases, so `latest` is always the last release. Every push to `main` publishes `:main` and `:<sha>` for testing before a release.
 - **Upgrading.** You don't have to upgrade everything on every release: the changelog shows which components changed (`feat(web)`, `fix(agent)`), and those are the ones worth upgrading. To stay on a release, pin `:X.Y.Z` in compose instead of `:latest`.
 - **Builds outside a release** carry the last release's version from `Directory.Build.props`; the exact commit is in `InformationalVersion` (`0.8.0+<sha>`).

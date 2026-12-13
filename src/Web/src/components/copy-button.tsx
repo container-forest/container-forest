@@ -32,10 +32,20 @@ export function CopyButton({
     setTimeout(() => setState("idle"), 2_000);
   };
 
+  const message = state === "copied" ? t("copy.copied") : state === "failed" ? t("copy.failed") : label;
+  // An icon size shows only the icon; the label and the outcome go to its name and tooltip.
+  if (typeof size === "string" && size.startsWith("icon")) {
+    return (
+      <Button type="button" variant={variant} size={size} onClick={() => void copy()} aria-label={message} title={message}>
+        {state === "copied" ? <CheckIcon /> : <CopyIcon />}
+      </Button>
+    );
+  }
+
   return (
     <Button type="button" variant={variant} size={size} onClick={() => void copy()} aria-live="polite">
       {state === "copied" ? <CheckIcon data-icon="inline-start" /> : <CopyIcon data-icon="inline-start" />}
-      {state === "copied" ? t("copy.copied") : state === "failed" ? t("copy.failed") : label}
+      {message}
     </Button>
   );
 }

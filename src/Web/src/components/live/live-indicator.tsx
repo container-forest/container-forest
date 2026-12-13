@@ -2,9 +2,9 @@ import { useTranslation } from "react-i18next";
 import { useLiveStatus } from "./hub-provider";
 
 const dotClass = {
-  live: "bg-emerald-500",
+  live: "bg-ok",
   connecting: "bg-muted-foreground",
-  reconnecting: "bg-amber-500 animate-pulse",
+  reconnecting: "bg-warn animate-pulse",
   offline: "bg-muted-foreground",
 } as const;
 

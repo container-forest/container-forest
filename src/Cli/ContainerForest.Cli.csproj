@@ -19,6 +19,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The public key release checksums are signed with (ADR-0029); CI verifies its signature with the same file. -->
+    <EmbeddedResource Include="Updates/cli-release-key.pem" LogicalName="ContainerForest.Cli.Updates.cli-release-key.pem" />
+  </ItemGroup>
+
+  <ItemGroup>
     <InternalsVisibleTo Include="ContainerForest.Cli.Tests" />
     <!-- End-to-end tests run the CLI against an aggregator in memory there. -->
     <InternalsVisibleTo Include="ContainerForest.Aggregator.Api.Tests" />

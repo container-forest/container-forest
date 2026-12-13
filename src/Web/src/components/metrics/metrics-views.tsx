@@ -188,8 +188,8 @@ function ContainerTable({ series }: { series: readonly ContainerSeries[] }) {
           <TableHead>{t("metrics.columns.container")}</TableHead>
           <TableHead className="text-right">{t("metrics.cpu")}</TableHead>
           <TableHead className="text-right">{t("metrics.memory")}</TableHead>
-          <TableHead className="hidden text-right md:table-cell">{t("metrics.columns.peakMemory")}</TableHead>
-          <TableHead className="hidden text-right md:table-cell">{t("metrics.network")}</TableHead>
+          <TableHead className="hidden text-right @2xl:table-cell">{t("metrics.columns.peakMemory")}</TableHead>
+          <TableHead className="hidden text-right @2xl:table-cell">{t("metrics.network")}</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -203,10 +203,10 @@ function ContainerTable({ series }: { series: readonly ContainerSeries[] }) {
                 {formatBytes(last(s.memory))}
                 {limit ? <span className="text-muted-foreground"> / {formatBytes(limit)}</span> : null}
               </TableCell>
-              <TableCell className="hidden text-right font-mono tabular-nums md:table-cell">
+              <TableCell className="hidden text-right font-mono tabular-nums @2xl:table-cell">
                 {formatBytes(peak(s.memoryMax))}
               </TableCell>
-              <TableCell className="hidden text-right font-mono tabular-nums md:table-cell">
+              <TableCell className="hidden text-right font-mono tabular-nums @2xl:table-cell">
                 {formatRate((last(s.networkRx) ?? 0) + (last(s.networkTx) ?? 0))}
               </TableCell>
             </TableRow>

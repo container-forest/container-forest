@@ -20,6 +20,8 @@ using ContainerForest.Aggregator.Domain.Notifications;
 using ContainerForest.Aggregator.Domain.Policies;
 using ContainerForest.Aggregator.Domain.Repositories;
 using ContainerForest.Aggregator.Domain.Stacks;
+using ContainerForest.Aggregator.Application.SystemUpdates;
+using ContainerForest.Aggregator.Domain.SystemUpdates;
 using Microsoft.EntityFrameworkCore;
 
 namespace ContainerForest.Aggregator.Infrastructure.Persistence;
@@ -141,6 +143,9 @@ internal sealed class RoleAssignmentRepository(AggregatorDbContext db)
     public async Task<IReadOnlyList<RoleAssignment>> ListForUserAsync(UserId userId, CancellationToken cancellationToken) =>
         await Set.Where(a => a.UserId == userId).ToListAsync(cancellationToken);
 
+    public async Task<IReadOnlyList<RoleAssignment>> ListAllAsync(CancellationToken cancellationToken) =>
+        await Set.ToListAsync(cancellationToken);
+
     public async Task<IReadOnlyList<RoleAssignment>> ListForEnvironmentAsync(EnvironmentId environmentId, CancellationToken cancellationToken)
     {
         var onEnvironment = await Db.Set<EnvironmentRoleAssignment>().Where(a => a.EnvironmentId == environmentId).ToListAsync(cancellationToken);
@@ -192,6 +197,9 @@ internal sealed class DeploymentRepository(AggregatorDbContext db)
     public Task<bool> HasSucceededAsync(StackId stackId, CommitSha commit, CancellationToken cancellationToken) =>
         Set.AnyAsync(d => d.StackId == stackId && d.Commit == commit && d.Status == DeploymentStatus.Succeeded, cancellationToken);
 
+    public Task<Deployment?> FindByNumberAsync(StackId stackId, int number, CancellationToken cancellationToken) =>
+        Set.FirstOrDefaultAsync(d => d.StackId == stackId && d.Number == number, cancellationToken);
+
     // The projection leaves the log out of the query.
     public async Task<IReadOnlyList<DeploymentSummary>> ListByStackAsync(
         StackId stackId, int limit, CancellationToken cancellationToken) =>
@@ -200,7 +208,27 @@ internal sealed class DeploymentRepository(AggregatorDbContext db)
             .Take(limit)
             .Select(d => new DeploymentSummary(
                 d.Id, d.Status, d.Trigger, d.PullPolicy, d.Commit, d.QueuedAt, d.StartedAt, d.FinishedAt, d.Error, d.Endorsement, d.SignerName,
-                d.Unchanged))
+                d.Unchanged, d.Number, d.CommitSubject, d.RequestedByName))
+            .ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<StackDeploymentSummary>> ListRecentAsync(
+        IReadOnlyCollection<StackId> stackIds, int limit, CancellationToken cancellationToken) =>
+        await Set.Where(d => stackIds.Contains(d.StackId))
+            .OrderByDescending(d => d.QueuedAt)
+            .Take(limit)
+            .Select(d => new StackDeploymentSummary(d.StackId, new DeploymentSummary(
+                d.Id, d.Status, d.Trigger, d.PullPolicy, d.Commit, d.QueuedAt, d.StartedAt, d.FinishedAt, d.Error, d.Endorsement, d.SignerName,
+                d.Unchanged, d.Number, d.CommitSubject, d.RequestedByName)))
+            .ToListAsync(cancellationToken);
+
+    // Numbers grow within a stack (the unique index on StackId, Number), so the latest is the one with the highest.
+    public async Task<IReadOnlyList<StackDeploymentSummary>> ListLatestAsync(
+        IReadOnlyCollection<StackId> stackIds, CancellationToken cancellationToken) =>
+        await Set.Where(d => stackIds.Contains(d.StackId)
+                && d.Number == Set.Where(o => o.StackId == d.StackId).Max(o => o.Number))
+            .Select(d => new StackDeploymentSummary(d.StackId, new DeploymentSummary(
+                d.Id, d.Status, d.Trigger, d.PullPolicy, d.Commit, d.QueuedAt, d.StartedAt, d.FinishedAt, d.Error, d.Endorsement, d.SignerName,
+                d.Unchanged, d.Number, d.CommitSubject, d.RequestedByName)))
             .ToListAsync(cancellationToken);
 }
 
@@ -266,6 +294,20 @@ internal sealed class BackupRunRepository(AggregatorDbContext db) : IBackupRunRe
             await db.BackupRuns.Where(r => expired.Contains(r.Id)).ExecuteDeleteAsync(cancellationToken);
         }
     }
+}
+
+internal sealed class UpdateRunRepository(AggregatorDbContext db) : IUpdateRunRepository
+{
+    public void Add(UpdateRun run) => db.UpdateRuns.Add(run);
+
+    public async Task<UpdateRun?> FindAsync(UpdateRunId id, CancellationToken cancellationToken) =>
+        await db.UpdateRuns.FindAsync([id], cancellationToken);
+
+    public Task<UpdateRun?> FindActiveAsync(CancellationToken cancellationToken) =>
+        db.UpdateRuns.Where(r => r.Status == UpdateRunStatus.Active).OrderByDescending(r => r.CreatedAt).FirstOrDefaultAsync(cancellationToken);
+
+    public Task<UpdateRun?> FindLatestAsync(CancellationToken cancellationToken) =>
+        db.UpdateRuns.OrderByDescending(r => r.CreatedAt).FirstOrDefaultAsync(cancellationToken);
 }
 
 internal sealed class RegistryCredentialRepository(AggregatorDbContext db)

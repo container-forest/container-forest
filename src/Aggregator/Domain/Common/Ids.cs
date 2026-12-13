@@ -179,3 +179,17 @@ public readonly record struct AggregatorSigningKeyId(Guid Value) : IStronglyType
     public static AggregatorSigningKeyId From(Guid value) => new(value);
     public override string ToString() => Value.ToString();
 }
+
+public readonly record struct UpdateRunId(Guid Value) : IStronglyTypedId<UpdateRunId>
+{
+    public static UpdateRunId New() => new(Guid.CreateVersion7());
+    public static UpdateRunId From(Guid value) => new(value);
+    public override string ToString() => Value.ToString();
+}
+
+public readonly record struct FileEditRecordId(Guid Value) : IStronglyTypedId<FileEditRecordId>
+{
+    public static FileEditRecordId New() => new(Guid.CreateVersion7());
+    public static FileEditRecordId From(Guid value) => new(value);
+    public override string ToString() => Value.ToString();
+}

@@ -19,9 +19,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import {
   type AllowanceKind,
   allowanceKinds,
+  allowanceRisk,
   commonCapabilities,
   formatAllowance,
-  givesRoot,
   hostNamespaces,
   isProtected,
   kindOf,
@@ -81,25 +81,29 @@ export function AllowanceList({
         <p className="text-muted-foreground text-sm">{t("allowances.none")}</p>
       ) : (
         <ul className="grid gap-2">
-          {allowances.map((allowance) => (
-            <li key={allowance} className="flex items-start justify-between gap-3 rounded-md border p-3">
-              <div className="flex min-w-0 flex-wrap items-start gap-2">
-                <AllowanceLabel allowance={allowance} />
-                {givesRoot(allowance, protectedPaths) && <Badge variant="destructive">{t("allowances.rootBadge")}</Badge>}
-              </div>
-              {canChange && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  disabled={pending}
-                  onClick={() => onChange(allowances.filter((a) => a !== allowance))}
-                >
-                  <Trash2Icon data-icon="inline-start" />
-                  <span className="sr-only sm:not-sr-only">{t("allowances.remove")}</span>
-                </Button>
-              )}
-            </li>
-          ))}
+          {allowances.map((allowance) => {
+            const risk = allowanceRisk(allowance, protectedPaths);
+            return (
+              <li key={allowance} className="flex items-start justify-between gap-3 rounded-md border p-3">
+                <div className="flex min-w-0 flex-wrap items-start gap-2">
+                  <AllowanceLabel allowance={allowance} />
+                  {risk === "root" && <Badge variant="destructive">{t("allowances.rootBadge")}</Badge>}
+                  {risk === "protected" && <Badge variant="secondary">{t("allowances.protectedBadge")}</Badge>}
+                </div>
+                {canChange && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    disabled={pending}
+                    onClick={() => onChange(allowances.filter((a) => a !== allowance))}
+                  >
+                    <Trash2Icon data-icon="inline-start" />
+                    <span className="sr-only sm:not-sr-only">{t("allowances.remove")}</span>
+                  </Button>
+                )}
+              </li>
+            );
+          })}
         </ul>
       )}
       {canChange && (
@@ -136,7 +140,8 @@ function AddAllowanceDialog({
   const effectiveValue = input === "namespace" && value === "" ? hostNamespaces[0] : value;
   const problem = takesValue ? valueProblem(input, effectiveValue) : undefined;
   const allowance = formatAllowance(kind, takesValue ? normalizeValue(input, effectiveValue) : null, writable);
-  const root = !problem && givesRoot(allowance, protectedPaths);
+  const risk = problem ? undefined : allowanceRisk(allowance, protectedPaths);
+  const root = risk === "root";
   const protectedPath = kind === "path" && !problem && isProtected(normalizeValue(input, value), protectedPaths);
 
   const reset = () => {
@@ -269,6 +274,9 @@ function AddAllowanceDialog({
           )}
 
           {protectedPath && <p className="text-sm">{t("allowances.protectedPath")}</p>}
+          {risk === "protected" && (
+            <p className="text-sm">{t(writable ? "allowances.confirmProtectedWrite" : "allowances.confirmProtectedRead")}</p>
+          )}
           {root && <p className="text-destructive text-sm">{t("allowances.confirmRoot")}</p>}
           <p className="text-muted-foreground font-mono text-xs">{allowance}</p>
 

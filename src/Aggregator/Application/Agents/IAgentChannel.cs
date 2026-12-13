@@ -100,6 +100,14 @@ public interface IAgentChannel
     /// <summary>Reads the end of a container's log without following it; returns once the agent has sent all of it.</summary>
     /// <param name="containerId">The container's full id.</param>
     /// <returns>Oldest first, at most <see cref="ContainerLogQuery.TailLines"/> lines.</returns>
+    /// <summary>What docker inspect says about the container, without the values of environment variables.</summary>
+    /// <exception cref="AgentCommandFailedException">With <see cref="AgentErrorKind.Unsupported"/> for an agent too old for it.</exception>
+    Task<ContainerInspection> InspectContainerAsync(EnvironmentId environmentId, string containerId, CancellationToken cancellationToken);
+
+    /// <summary>Git's blob ids of the stack's deployed files on the host, except secrets; null when it was never deployed there.</summary>
+    /// <exception cref="AgentCommandFailedException">With <see cref="AgentErrorKind.Unsupported"/> for an agent too old for it.</exception>
+    Task<IReadOnlyList<HostStackFile>?> HashStackFilesAsync(EnvironmentId environmentId, StackName stackName, CancellationToken cancellationToken);
+
     Task<IReadOnlyList<ContainerLogLine>> ReadContainerLogsAsync(
         EnvironmentId environmentId, string containerId, ContainerLogQuery query, CancellationToken cancellationToken);
 
@@ -183,6 +191,12 @@ public sealed record BundleFile(StackFilePath Path, byte[] Content, int Mode, bo
 /// Labelled as a part of container-forest itself (the aggregator, the panel's Caddy, an agent) in its compose file.
 /// Such containers are deployed by hand, not as managed stacks, so the label is how the aggregator knows them.
 /// </param>
+/// <param name="Component">
+/// "aggregator", "web", "agent" or "discord-bot" for a part of container-forest an agent of ADR-0027 recognises by its
+/// image's labels; null otherwise and from older agents.
+/// </param>
+/// <param name="ImageRevision">The commit the component's image was built from, from its labels.</param>
+/// <param name="ImageVersion">The release the component's image was built for, or "main".</param>
 public sealed record ContainerSnapshot(
     string Id,
     string Name,
@@ -192,7 +206,55 @@ public sealed record ContainerSnapshot(
     string? ServiceName,
     string StatusText,
     DateTimeOffset? CreatedAt,
-    bool IsSystem = false);
+    bool IsSystem = false,
+    bool Completed = false,
+    string? Component = null,
+    string? ImageRevision = null,
+    string? ImageVersion = null);
+
+/// <summary>
+/// docker inspect of one container, as the agent sends it; not stored. Environment variables come by name only: the
+/// agent never sends their values, which may be secrets.
+/// </summary>
+/// <param name="Image">As configured, e.g. "redis:7".</param>
+/// <param name="ImageId">"sha256:…" of the image the container runs.</param>
+/// <param name="RestartPolicy">Docker's name: "no", "always", "unless-stopped", "on-failure".</param>
+public sealed record ContainerInspection(
+    string Id,
+    string Image,
+    string ImageId,
+    IReadOnlyList<string> Entrypoint,
+    IReadOnlyList<string> Command,
+    string? WorkingDir,
+    string? User,
+    string? Hostname,
+    string RestartPolicy,
+    int RestartMaxRetries,
+    int RestartCount,
+    DateTimeOffset? StartedAt,
+    DateTimeOffset? FinishedAt,
+    int ExitCode,
+    IReadOnlyList<ContainerPort> Ports,
+    IReadOnlyList<ContainerMountPoint> Mounts,
+    IReadOnlyDictionary<string, string> Labels,
+    IReadOnlyList<string> EnvNames,
+    IReadOnlyList<ContainerNetwork> Networks,
+    ContainerHealthCheck? Health);
+
+/// <param name="HostPort">Null for a port the image exposes but nothing publishes.</param>
+public sealed record ContainerPort(int Port, string Protocol, string? HostIp, string? HostPort);
+
+/// <param name="Source">The host path of a bind mount; null for volumes and tmpfs.</param>
+/// <param name="Name">The volume's name.</param>
+public sealed record ContainerMountPoint(string Type, string? Source, string? Name, string Destination, bool ReadOnly);
+
+public sealed record ContainerNetwork(string Name, string? IpAddress, IReadOnlyList<string> Aliases);
+
+/// <param name="Status">"starting", "healthy" or "unhealthy".</param>
+/// <param name="Test">The check as configured, e.g. ["CMD-SHELL", "redis-cli ping"].</param>
+/// <param name="LastOutput">What the last check printed, cut by the agent.</param>
+public sealed record ContainerHealthCheck(
+    string Status, int FailingStreak, IReadOnlyList<string> Test, DateTimeOffset? LastCheckAt, int? LastExitCode, string? LastOutput);
 
 /// <summary>A compose project the host's administrator runs by hand, as the agent finds it (ADR-0016); not stored.</summary>
 /// <param name="Name">The compose project name; containers carry it as their stack name.</param>
@@ -243,4 +305,17 @@ public enum LogStream
 {
     Stdout,
     Stderr,
+}
+
+/// <summary>A deployed file of a stack as it is on the host.</summary>
+/// <param name="Path">Relative to the stack directory; the compose file is <see cref="StackBundle.ComposeFileName"/>.</param>
+/// <param name="BlobSha">Git's blob id of its content; null unless <paramref name="State"/> is <see cref="HostFileState.Present"/>.</param>
+public sealed record HostStackFile(string Path, HostFileState State, string? BlobSha);
+
+public enum HostFileState
+{
+    Present,
+    Missing,
+    NotAFile,
+    TooLarge,
 }

@@ -181,6 +181,41 @@ public sealed class BackupArchiveTests : IDisposable
         Assert.EndsWith("\r\n\r\ncontent", request);
     }
 
+    [Fact]
+    public async Task The_update_backup_is_a_plain_archive_only_its_owner_can_read()
+    {
+        await using var writer = await CreateDatabaseAsync();
+        WriteKey("key-1.xml", "<key/>");
+        var archiver = new SqliteBackupArchiver(ConnectionString, KeyDirectory, "age");
+        var path = Path.Combine(archiver.DataDirectory, "backups", "forest-update.tar.gz");
+
+        var size = await archiver.WriteAsync(path, Ct);
+
+        Assert.Equal(new FileInfo(path).Length, size);
+        if (!OperatingSystem.IsWindows())
+        {
+            Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(path));
+            Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute, File.GetUnixFileMode(Path.GetDirectoryName(path)!));
+        }
+
+        var target = Path.Combine(directory, "unpacked");
+        Directory.CreateDirectory(target);
+        await using (var file = File.OpenRead(path))
+        await using (var gzip = new GZipStream(file, CompressionMode.Decompress))
+        {
+            await TarFile.ExtractToDirectoryAsync(gzip, target, overwriteFiles: true, Ct);
+        }
+
+        Assert.Equal("<key/>", File.ReadAllText(Path.Combine(target, "data-protection-keys", "key-1.xml")));
+        await using var restored = new SqliteConnection($"Data Source={Path.Combine(target, "aggregator.db")};Pooling=False");
+        await restored.OpenAsync(Ct);
+        await using var query = restored.CreateCommand();
+        query.CommandText = "SELECT value FROM data;";
+        Assert.Equal("in the wal", await query.ExecuteScalarAsync(Ct));
+        Assert.False(Directory.Exists(Path.Combine(directory, ".update-backup-tmp")));
+        Assert.False(File.Exists(path + ".partial"));
+    }
+
     /// <summary>Leaves a connection open with a row still in the WAL, like the running aggregator.</summary>
     private async Task<SqliteConnection> CreateDatabaseAsync()
     {

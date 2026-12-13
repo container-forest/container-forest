@@ -60,7 +60,7 @@ public sealed class DeploymentService(
     {
         var operation = pullPolicy == ImagePullPolicy.Always ? StackOperation.RedeployWithPull : StackOperation.Redeploy;
         await EnsureCanQueueAsync(actor, stack, environment, assignments, operation, cancellationToken);
-        var deployment = Deployment.QueueManual(stack.Id, actor.Id, pullPolicy, time.GetUtcNow(), approvedCommit);
+        var deployment = Deployment.QueueManual(stack.Id, actor.Id, actor.UserName, pullPolicy, time.GetUtcNow(), approvedCommit);
         deployments.Add(deployment);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
@@ -127,7 +127,7 @@ public sealed class DeploymentService(
                     $"Stack '{stack.Name}' never deployed commit {commit.Short} successfully; only such a commit can be rolled back to.");
             }
 
-            var deployment = Deployment.QueueRollback(stack.Id, actor.Id, commit, time.GetUtcNow(), approve ? commit : null);
+            var deployment = Deployment.QueueRollback(stack.Id, actor.Id, actor.UserName, commit, time.GetUtcNow(), approve ? commit : null);
             deployments.Add(deployment);
             await unitOfWork.SaveChangesAsync(cancellationToken);
 
@@ -141,6 +141,47 @@ public sealed class DeploymentService(
     {
         await LoadVisibleStackAsync(stackId, cancellationToken);
         return await deployments.ListByStackAsync(stackId, HistoryLimit, cancellationToken);
+    }
+
+    /// <summary>
+    /// Deployments across every stack the user may see, for the home page: the newest ones, and the latest one of each
+    /// stack (a stack whose last deployment failed needs attention however long ago that was).
+    /// </summary>
+    public async Task<DeploymentOverview> OverviewAsync(int recentLimit, CancellationToken cancellationToken)
+    {
+        var actor = await currentActor.GetAsync(cancellationToken);
+        var assignments = await roleAssignments.ListForUserAsync(actor.Id, cancellationToken);
+        var visible = new Dictionary<StackId, (Stack Stack, DockerEnvironment Environment)>();
+        foreach (var environment in await environments.ListAsync(cancellationToken))
+        {
+            if (!AccessPolicy.CanSee(actor, environment, assignments))
+            {
+                continue;
+            }
+
+            foreach (var stack in await stacks.ListByEnvironmentAsync(environment.Id, cancellationToken))
+            {
+                if (AccessPolicy.CanSee(actor, environment, stack, assignments))
+                {
+                    visible[stack.Id] = (stack, environment);
+                }
+            }
+        }
+
+        if (visible.Count == 0)
+        {
+            return new DeploymentOverview([], []);
+        }
+
+        var ids = visible.Keys.ToList();
+        var recent = await deployments.ListRecentAsync(ids, Math.Clamp(recentLimit, 1, HistoryLimit), cancellationToken);
+        var latest = await deployments.ListLatestAsync(ids, cancellationToken);
+        return new DeploymentOverview(
+            recent.Select(d => Place(d, visible[d.StackId])).ToList(),
+            latest.Select(d => Place(d, visible[d.StackId])).OrderByDescending(d => d.Deployment.QueuedAt).ToList());
+
+        static PlacedDeployment Place(StackDeploymentSummary d, (Stack Stack, DockerEnvironment Environment) where) =>
+            new(d.StackId, where.Stack.Name, where.Environment.Id, d.Deployment);
     }
 
     /// <summary>One deployment with its log.</summary>
@@ -158,6 +199,14 @@ public sealed class DeploymentService(
         }
 
         return deployment;
+    }
+
+    /// <summary>One deployment of a stack by its number within the stack, with its log.</summary>
+    public async Task<Deployment> GetByNumberAsync(StackId stackId, int number, CancellationToken cancellationToken)
+    {
+        await LoadVisibleStackAsync(stackId, cancellationToken);
+        return await deployments.FindByNumberAsync(stackId, number, cancellationToken)
+            ?? throw new NotFoundException("Deployment", $"{stackId}#{number}");
     }
 
     /// <exception cref="NotFoundException">The stack does not exist or the user may not see it.</exception>
@@ -179,3 +228,10 @@ public sealed class DeploymentService(
     private sealed record VisibleStack(
         Actor Actor, Stack Stack, DockerEnvironment Environment, IReadOnlyList<RoleAssignment> Assignments);
 }
+
+/// <summary>A deployment with the stack and environment it belongs to.</summary>
+public sealed record PlacedDeployment(StackId StackId, StackName StackName, EnvironmentId EnvironmentId, DeploymentSummary Deployment);
+
+/// <param name="Recent">The newest deployments across the stacks, newest first.</param>
+/// <param name="Latest">The latest deployment of each stack that has one, newest first.</param>
+public sealed record DeploymentOverview(IReadOnlyList<PlacedDeployment> Recent, IReadOnlyList<PlacedDeployment> Latest);

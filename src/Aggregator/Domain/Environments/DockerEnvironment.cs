@@ -1,4 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
+using System.Text;
+using System.Text.RegularExpressions;
 using ContainerForest.Aggregator.Domain.Common;
 
 namespace ContainerForest.Aggregator.Domain.Environments;
@@ -8,18 +10,27 @@ namespace ContainerForest.Aggregator.Domain.Environments;
 /// so the environment of a connection always follows from the agent's credentials.
 /// </summary>
 /// <remarks>Named DockerEnvironment to avoid clashing with <see cref="System.Environment"/>.</remarks>
-public sealed class DockerEnvironment : Entity<EnvironmentId>
+public sealed partial class DockerEnvironment : Entity<EnvironmentId>
 {
     public const int MaxNameLength = 64;
+
+    /// <summary>The longest slug; the panel's URLs carry it (<c>/env/&lt;slug&gt;/…</c>).</summary>
+    public const int MaxSlugLength = 63;
+
+    /// <summary>How many earlier slugs an environment keeps for redirecting old links.</summary>
+    public const int MaxFormerSlugs = 20;
+
+    private readonly List<string> formerSlugs = [];
 
     public const int MaxHostnameLength = 253;
 
     public static readonly TimeSpan DefaultEnrollmentTokenLifetime = TimeSpan.FromHours(24);
 
-    private DockerEnvironment(EnvironmentId id, string name, bool isPrivate, DateTimeOffset createdAt)
+    private DockerEnvironment(EnvironmentId id, string name, string slug, bool isPrivate, DateTimeOffset createdAt)
         : base(id)
     {
         Name = name;
+        Slug = slug;
         IsPrivate = isPrivate;
         CreatedAt = createdAt;
     }
@@ -28,9 +39,19 @@ public sealed class DockerEnvironment : Entity<EnvironmentId>
     private DockerEnvironment()
     {
         Name = null!;
+        Slug = null!;
     }
 
     public string Name { get; private set; }
+
+    /// <summary>
+    /// The environment's name in the panel's URLs: lowercase letters, digits and hyphens. Made from the name when the
+    /// environment is created and changed only on purpose, so renaming an environment keeps its links.
+    /// </summary>
+    public string Slug { get; private set; }
+
+    /// <summary>Slugs the environment had before, newest last: old links to them still lead here.</summary>
+    public IReadOnlyList<string> FormerSlugs => formerSlugs;
 
     /// <summary>A private environment is visible only to users with a role on it or on one of its stacks.</summary>
     public bool IsPrivate { get; private set; }
@@ -57,10 +78,93 @@ public sealed class DockerEnvironment : Entity<EnvironmentId>
 
     public bool IsEnrolled => AgentSecretHash is not null;
 
-    public static DockerEnvironment Create(string name, bool isPrivate, DateTimeOffset now) =>
-        new(EnvironmentId.New(), NormalizeName(name), isPrivate, now);
+    /// <param name="slug">Null makes one from the name; the caller checks that it is unique.</param>
+    public static DockerEnvironment Create(string name, bool isPrivate, DateTimeOffset now, string? slug = null)
+    {
+        var normalized = NormalizeName(name);
+        return new(EnvironmentId.New(), normalized, slug is null ? SlugFrom(normalized) : NormalizeSlug(slug), isPrivate, now);
+    }
 
     public void Rename(string name) => Name = NormalizeName(name);
+
+    /// <summary>
+    /// Gives the environment a new slug; the old one is kept in <see cref="FormerSlugs"/> so links to it still work.
+    /// The caller checks that no other environment has the new slug.
+    /// </summary>
+    public void ChangeSlug(string slug)
+    {
+        var normalized = NormalizeSlug(slug);
+        if (normalized == Slug)
+        {
+            return;
+        }
+
+        formerSlugs.Remove(normalized);
+        formerSlugs.Remove(Slug);
+        formerSlugs.Add(Slug);
+        if (formerSlugs.Count > MaxFormerSlugs)
+        {
+            formerSlugs.RemoveAt(0);
+        }
+
+        Slug = normalized;
+    }
+
+    /// <summary>Lets another environment take a slug this one used to have; its old links then lead there.</summary>
+    public void ForgetFormerSlug(string slug) => formerSlugs.Remove(slug);
+
+    public static bool IsValidSlug(string slug) => slug.Length <= MaxSlugLength && SlugPattern().IsMatch(slug);
+
+    /// <summary>
+    /// A slug made from a name: lowercase ASCII letters and digits, with a hyphen for every run of anything else
+    /// ("Prod EU" → "prod-eu"). A name with no such characters gives "env".
+    /// </summary>
+    public static string SlugFrom(string name)
+    {
+        var builder = new StringBuilder();
+        foreach (var c in name.Normalize(NormalizationForm.FormD).ToLowerInvariant())
+        {
+            if (c is >= 'a' and <= 'z' or >= '0' and <= '9')
+            {
+                builder.Append(c);
+            }
+            else if (char.GetUnicodeCategory(c) == System.Globalization.UnicodeCategory.NonSpacingMark)
+            {
+                // A diacritic of the letter before it ("é" → "e").
+            }
+            else if (builder.Length > 0 && builder[^1] != '-')
+            {
+                builder.Append('-');
+            }
+        }
+
+        var slug = builder.ToString().TrimEnd('-');
+        if (slug.Length > MaxSlugLength)
+        {
+            slug = slug[..MaxSlugLength].TrimEnd('-');
+        }
+
+        return slug.Length == 0 ? "env" : slug;
+    }
+
+    /// <summary>The slug, or the slug with "-2", "-3", … when <paramref name="taken"/> already has it.</summary>
+    public static string UniqueSlug(string slug, Func<string, bool> taken)
+    {
+        if (!taken(slug))
+        {
+            return slug;
+        }
+
+        for (var n = 2; ; n++)
+        {
+            var suffix = $"-{n}";
+            var candidate = (slug.Length + suffix.Length > MaxSlugLength ? slug[..(MaxSlugLength - suffix.Length)] : slug) + suffix;
+            if (!taken(candidate))
+            {
+                return candidate;
+            }
+        }
+    }
 
     public void MakePrivate() => IsPrivate = true;
 
@@ -184,4 +288,19 @@ public sealed class DockerEnvironment : Entity<EnvironmentId>
 
         return trimmed;
     }
+
+    private static string NormalizeSlug(string slug)
+    {
+        var trimmed = slug.Trim();
+        if (!IsValidSlug(trimmed))
+        {
+            throw new DomainValidationException(
+                $"Environment slug must be 1-{MaxSlugLength} lowercase letters, digits and hyphens, starting with a letter or digit.");
+        }
+
+        return trimmed;
+    }
+
+    [GeneratedRegex(@"^[a-z0-9][a-z0-9-]*\z")]
+    private static partial Regex SlugPattern();
 }

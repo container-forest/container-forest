@@ -22,8 +22,20 @@ namespace ContainerForest.Cli.Api.Generated.Models
         public bool? IsActive { get; set; }
         /// <summary>The isAdmin property</summary>
         public bool? IsAdmin { get; set; }
+        /// <summary>The lastSignInAt property</summary>
+        public DateTimeOffset? LastSignInAt { get; set; }
+        /// <summary>The lastSignInMethod property</summary>
+        public global::ContainerForest.Cli.Api.Generated.Models.SignInMethod? LastSignInMethod { get; set; }
         /// <summary>The lockedOutUntil property</summary>
         public DateTimeOffset? LockedOutUntil { get; set; }
+        /// <summary>The roles property</summary>
+#if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
+#nullable enable
+        public List<global::ContainerForest.Cli.Api.Generated.Models.RoleAssignmentResponse>? Roles { get; set; }
+#nullable restore
+#else
+        public List<global::ContainerForest.Cli.Api.Generated.Models.RoleAssignmentResponse> Roles { get; set; }
+#endif
         /// <summary>The twoFactorEnabled property</summary>
         public bool? TwoFactorEnabled { get; set; }
         /// <summary>The userName property</summary>
@@ -64,7 +76,10 @@ namespace ContainerForest.Cli.Api.Generated.Models
                 { "id", n => { Id = n.GetGuidValue(); } },
                 { "isActive", n => { IsActive = n.GetBoolValue(); } },
                 { "isAdmin", n => { IsAdmin = n.GetBoolValue(); } },
+                { "lastSignInAt", n => { LastSignInAt = n.GetDateTimeOffsetValue(); } },
+                { "lastSignInMethod", n => { LastSignInMethod = n.GetEnumValue<global::ContainerForest.Cli.Api.Generated.Models.SignInMethod>(); } },
                 { "lockedOutUntil", n => { LockedOutUntil = n.GetDateTimeOffsetValue(); } },
+                { "roles", n => { Roles = n.GetCollectionOfObjectValues<global::ContainerForest.Cli.Api.Generated.Models.RoleAssignmentResponse>(global::ContainerForest.Cli.Api.Generated.Models.RoleAssignmentResponse.CreateFromDiscriminatorValue)?.AsList(); } },
                 { "twoFactorEnabled", n => { TwoFactorEnabled = n.GetBoolValue(); } },
                 { "userName", n => { UserName = n.GetStringValue(); } },
             };
@@ -80,7 +95,10 @@ namespace ContainerForest.Cli.Api.Generated.Models
             writer.WriteGuidValue("id", Id);
             writer.WriteBoolValue("isActive", IsActive);
             writer.WriteBoolValue("isAdmin", IsAdmin);
+            writer.WriteDateTimeOffsetValue("lastSignInAt", LastSignInAt);
+            writer.WriteEnumValue<global::ContainerForest.Cli.Api.Generated.Models.SignInMethod>("lastSignInMethod", LastSignInMethod);
             writer.WriteDateTimeOffsetValue("lockedOutUntil", LockedOutUntil);
+            writer.WriteCollectionOfObjectValues<global::ContainerForest.Cli.Api.Generated.Models.RoleAssignmentResponse>("roles", Roles);
             writer.WriteBoolValue("twoFactorEnabled", TwoFactorEnabled);
             writer.WriteStringValue("userName", UserName);
             writer.WriteAdditionalData(AdditionalData);

@@ -197,7 +197,7 @@ function DecisionDone({ decision, notified }: { decision: Decision; notified: bo
       </CardHeader>
       {decision === "approved" && (
         <CardContent>
-          <Link to="/tokens" className="text-sm underline underline-offset-4">
+          <Link to="/me/tokens" className="text-sm underline underline-offset-4">
             {t("cliLogin.done.tokens")}
           </Link>
         </CardContent>

@@ -13,7 +13,8 @@ namespace ContainerForest.Aggregator.Api.Access;
 /// Signing in without a password, with a passkey (WebAuthn) of ASP.NET Core Identity (ADR-0009). The browser asks
 /// for options first; the challenge stays in a short-lived cookie of Identity until the browser answers.
 /// </summary>
-internal sealed class PasskeySignIn(SignInManager<AccountUser> signInManager, IUserRepository users, IAuditTrail audit)
+internal sealed class PasskeySignIn(
+    SignInManager<AccountUser> signInManager, IUserRepository users, SignInRecorder signIns, IAuditTrail audit)
 {
     /// <summary>Options for <c>navigator.credentials.get()</c>, for any user: the browser offers the passkeys it has.</summary>
     public Task<string> MakeRequestOptionsAsync() => signInManager.MakePasskeyRequestOptionsAsync(null);
@@ -65,7 +66,7 @@ internal sealed class PasskeySignIn(SignInManager<AccountUser> signInManager, IU
         }
 
         await signInManager.SignInAsync(assertion.User, isPersistent: rememberMe, authenticationMethod: SignInMethods.Passkey);
-        await PasswordSignIn.RecordSignInAsync(audit, user, "Passkey", cancellationToken);
+        await signIns.RecordAsync(user, SignInMethod.Passkey, "Passkey", cancellationToken);
         return user;
     }
 

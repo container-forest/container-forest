@@ -17,6 +17,10 @@ public sealed partial class ForestApi(ForestApiClient client, Uri server)
     public async Task<MeResponse> GetMeAsync(CancellationToken cancellationToken) =>
         Required(await Api.Me.GetAsync(cancellationToken: cancellationToken), "the signed-in user");
 
+    /// <summary>The aggregator's version (without build metadata) and commit.</summary>
+    public async Task<AggregatorInfoResponse> GetInfoAsync(CancellationToken cancellationToken) =>
+        Required(await Api.Info.GetAsync(cancellationToken: cancellationToken), "the aggregator's version");
+
     /// <summary>Revokes the token the CLI uses; it stops working at once.</summary>
     public Task RevokeCurrentTokenAsync(CancellationToken cancellationToken) =>
         Api.Me.Tokens.Current.DeleteAsync(cancellationToken: cancellationToken);

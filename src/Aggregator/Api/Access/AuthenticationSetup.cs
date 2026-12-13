@@ -29,6 +29,7 @@ internal static class AuthenticationSetup
     public static IServiceCollection AddSessionAuthentication(this IServiceCollection services, IHostEnvironment environment)
     {
         new IdentityBuilder(typeof(AccountUser), services).AddSignInManager();
+        services.AddScoped<SignInRecorder>();
         services.AddScoped<PasswordSignIn>();
         services.AddScoped<TwoFactorSignIn>();
         services.AddScoped<TwoFactorManagement>();

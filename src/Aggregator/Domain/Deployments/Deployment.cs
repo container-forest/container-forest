@@ -34,6 +34,9 @@ public enum DeploymentTrigger
 
     /// <summary>The aggregator committed a secret a user edited in the panel (ADR-0020) and deploys exactly that commit.</summary>
     SecretEdit,
+
+    /// <summary>The aggregator committed plain files a user edited in the panel (ADR-0028) and deploys exactly that commit.</summary>
+    FileEdit,
 }
 
 /// <summary>Whether someone who may deploy the stack endorsed the deployed content (ADR-0011).</summary>
@@ -72,6 +75,13 @@ public enum CommitEndorsement
 
     /// <summary>Not endorsed; the deployment failed before the secrets were decrypted.</summary>
     Rejected,
+
+    /// <summary>
+    /// A file edit commit of the aggregator (ADR-0028) on top of endorsed content, possibly among other aggregator
+    /// commits: its record matches and the editor may deploy the stack. <see cref="Deployment.SignedBy"/> is the signer
+    /// of the content under the aggregator's commits, if signed.
+    /// </summary>
+    FileEdit,
 }
 
 /// <summary>Why a commit was not endorsed.</summary>
@@ -108,6 +118,9 @@ public enum EndorsementProblem
 
     /// <summary>A re-encryption commit whose record does not match, or whose files no longer decrypt to the parent's plain text.</summary>
     ReencryptionMismatch,
+
+    /// <summary>A file edit commit whose record does not match, or whose editor may no longer deploy the stack.</summary>
+    FileEditMismatch,
 }
 
 public enum DeploymentLogLevel
@@ -139,6 +152,7 @@ public sealed class Deployment : Entity<DeploymentId>
     public const int MaxErrorLength = 2000;
     public const int MaxLogLines = 5000;
     public const int MaxLogLineLength = 2000;
+    public const int MaxCommitSubjectLength = 200;
 
     private readonly List<DeploymentLogLine> log = [];
 
@@ -147,11 +161,18 @@ public sealed class Deployment : Entity<DeploymentId>
         StackId stackId,
         DeploymentTrigger trigger,
         UserId? requestedBy,
+        string? requestedByName,
         ImagePullPolicy pullPolicy,
         DateTimeOffset queuedAt,
         CommitSha? approvedCommit = null)
         : base(id)
     {
+        if (requestedBy is not null && string.IsNullOrWhiteSpace(requestedByName))
+        {
+            throw new DomainValidationException("A deployment a user started needs the user's name.");
+        }
+
+        RequestedByName = requestedByName;
         ApprovedCommit = approvedCommit;
         StackId = stackId;
         Trigger = trigger;
@@ -164,12 +185,40 @@ public sealed class Deployment : Entity<DeploymentId>
     // For EF Core.
     private Deployment() { }
 
+    /// <summary>Gives a new deployment its number within the stack; done once, when it is saved.</summary>
+    public void AssignNumber(int number)
+    {
+        if (Number != 0)
+        {
+            throw new DomainConflictException("The deployment already has a number.");
+        }
+
+        if (number <= 0)
+        {
+            throw new DomainValidationException("A deployment number must be positive.");
+        }
+
+        Number = number;
+    }
+
     public StackId StackId { get; private init; }
+
+    /// <summary>
+    /// The deployment's number within its stack: 1 for the first, and so on. 0 until it is saved, when the database
+    /// gives it the next number (the panel's URLs carry it).
+    /// </summary>
+    public int Number { get; private set; }
 
     public DeploymentTrigger Trigger { get; private init; }
 
     /// <summary>User who started a manual deployment or a rollback; null when no user did (webhook, deploy hook, rehydration).</summary>
     public UserId? RequestedBy { get; private init; }
+
+    /// <summary>
+    /// The name of <see cref="RequestedBy"/> at the time, so history reads correctly after the user is renamed or
+    /// removed; null when no user started it, and for deployments made before it was recorded whose user is gone.
+    /// </summary>
+    public string? RequestedByName { get; private init; }
 
     public ImagePullPolicy PullPolicy { get; private init; }
 
@@ -198,6 +247,9 @@ public sealed class Deployment : Entity<DeploymentId>
     /// <summary>Commit being deployed; known once the pipeline has fetched the repository.</summary>
     public CommitSha? Commit { get; private set; }
 
+    /// <summary>The first line of the commit's message, cut to <see cref="MaxCommitSubjectLength"/>; null until it is read, and for deployments made before it was recorded.</summary>
+    public string? CommitSubject { get; private set; }
+
     public DateTimeOffset QueuedAt { get; private init; }
 
     /// <summary>The image update that endorsed the commit, or that queued an <see cref="DeploymentTrigger.ImageUpdate"/>.</summary>
@@ -208,6 +260,9 @@ public sealed class Deployment : Entity<DeploymentId>
 
     /// <summary>The re-encryption commit (ADR-0024) on top of the endorsed content, when one endorsed the commit.</summary>
     public ReencryptionRecordId? ReencryptionId { get; private set; }
+
+    /// <summary>The file edit that endorsed the commit, or that queued a <see cref="DeploymentTrigger.FileEdit"/>.</summary>
+    public FileEditRecordId? FileEditId { get; private set; }
 
     /// <summary>
     /// The deployment found that the commit changes nothing the stack runs: only recipients of sops files whose plain
@@ -235,18 +290,23 @@ public sealed class Deployment : Entity<DeploymentId>
 
     /// <param name="approvedCommit">An unsigned commit the user approves for a stack that requires signed commits.</param>
     public static Deployment QueueManual(
-        StackId stackId, UserId requestedBy, ImagePullPolicy pullPolicy, DateTimeOffset now, CommitSha? approvedCommit = null) =>
-        new(DeploymentId.New(), stackId, DeploymentTrigger.Manual, requestedBy, pullPolicy, now, approvedCommit);
+        StackId stackId,
+        UserId requestedBy,
+        string requestedByName,
+        ImagePullPolicy pullPolicy,
+        DateTimeOffset now,
+        CommitSha? approvedCommit = null) =>
+        new(DeploymentId.New(), stackId, DeploymentTrigger.Manual, requestedBy, requestedByName, pullPolicy, now, approvedCommit);
 
     public static Deployment QueueFromWebhook(StackId stackId, DateTimeOffset now) =>
-        new(DeploymentId.New(), stackId, DeploymentTrigger.Webhook, requestedBy: null, ImagePullPolicy.Missing, now);
+        new(DeploymentId.New(), stackId, DeploymentTrigger.Webhook, requestedBy: null, requestedByName: null, ImagePullPolicy.Missing, now);
 
     /// <summary>
     /// Deploys the branch head and pulls every image again: CI has just pushed a new image under a moving tag, which
     /// a deployment pulling only missing images would not see.
     /// </summary>
     public static Deployment QueueFromDeployHook(StackId stackId, DateTimeOffset now) =>
-        new(DeploymentId.New(), stackId, DeploymentTrigger.DeployHook, requestedBy: null, ImagePullPolicy.Always, now);
+        new(DeploymentId.New(), stackId, DeploymentTrigger.DeployHook, requestedBy: null, requestedByName: null, ImagePullPolicy.Always, now);
 
     /// <summary>
     /// Re-deploys <paramref name="commit"/>, the one already running, after the host lost its file secrets in a reboot.
@@ -254,7 +314,7 @@ public sealed class Deployment : Entity<DeploymentId>
     /// anything nobody asked for. Images are pulled only when missing, as they normally are already there.
     /// </summary>
     public static Deployment QueueRehydrate(StackId stackId, CommitSha commit, DateTimeOffset now) =>
-        new(DeploymentId.New(), stackId, DeploymentTrigger.Rehydrate, requestedBy: null, ImagePullPolicy.Missing, now)
+        new(DeploymentId.New(), stackId, DeploymentTrigger.Rehydrate, requestedBy: null, requestedByName: null, ImagePullPolicy.Missing, now)
         {
             Commit = commit,
         };
@@ -264,7 +324,7 @@ public sealed class Deployment : Entity<DeploymentId>
     /// the time the deployment runs. Images are pulled when missing: the tag is new, so the image is.
     /// </summary>
     public static Deployment QueueFromImageUpdate(StackId stackId, CommitSha commit, ImageUpdateRecordId recordId, DateTimeOffset now) =>
-        new(DeploymentId.New(), stackId, DeploymentTrigger.ImageUpdate, requestedBy: null, ImagePullPolicy.Missing, now)
+        new(DeploymentId.New(), stackId, DeploymentTrigger.ImageUpdate, requestedBy: null, requestedByName: null, ImagePullPolicy.Missing, now)
         {
             Commit = commit,
             ImageUpdateId = recordId,
@@ -275,11 +335,23 @@ public sealed class Deployment : Entity<DeploymentId>
     /// to it as for an image update. Images are pulled only when missing: the edit changed a secret, not an image.
     /// </summary>
     public static Deployment QueueFromSecretEdit(
-        StackId stackId, CommitSha commit, SecretEditRecordId recordId, UserId editedBy, DateTimeOffset now) =>
-        new(DeploymentId.New(), stackId, DeploymentTrigger.SecretEdit, editedBy, ImagePullPolicy.Missing, now)
+        StackId stackId, CommitSha commit, SecretEditRecordId recordId, UserId editedBy, string editedByName, DateTimeOffset now) =>
+        new(DeploymentId.New(), stackId, DeploymentTrigger.SecretEdit, editedBy, editedByName, ImagePullPolicy.Missing, now)
         {
             Commit = commit,
             SecretEditId = recordId,
+        };
+
+    /// <summary>
+    /// Deploys the file edit commit the aggregator has just pushed (ADR-0028) for <paramref name="editedBy"/>, pinned to
+    /// it as for a secret edit. Images are pulled only when missing; a new image in the compose file is missing anyway.
+    /// </summary>
+    public static Deployment QueueFromFileEdit(
+        StackId stackId, CommitSha commit, FileEditRecordId recordId, UserId editedBy, string editedByName, DateTimeOffset now) =>
+        new(DeploymentId.New(), stackId, DeploymentTrigger.FileEdit, editedBy, editedByName, ImagePullPolicy.Missing, now)
+        {
+            Commit = commit,
+            FileEditId = recordId,
         };
 
     /// <summary>
@@ -289,7 +361,7 @@ public sealed class Deployment : Entity<DeploymentId>
     /// <param name="approvedCommit">The commit itself, when the user approves it unsigned for a stack that requires signed commits.</param>
     /// <exception cref="DomainValidationException">An approved commit other than the one rolled back to.</exception>
     public static Deployment QueueRollback(
-        StackId stackId, UserId requestedBy, CommitSha commit, DateTimeOffset now, CommitSha? approvedCommit = null)
+        StackId stackId, UserId requestedBy, string requestedByName, CommitSha commit, DateTimeOffset now, CommitSha? approvedCommit = null)
     {
         if (approvedCommit is not null && approvedCommit != commit)
         {
@@ -297,7 +369,8 @@ public sealed class Deployment : Entity<DeploymentId>
                 $"A rollback to {commit.Short} can approve only that commit, not {approvedCommit.Short}.");
         }
 
-        return new(DeploymentId.New(), stackId, DeploymentTrigger.Rollback, requestedBy, ImagePullPolicy.Missing, now, approvedCommit)
+        return new(
+            DeploymentId.New(), stackId, DeploymentTrigger.Rollback, requestedBy, requestedByName, ImagePullPolicy.Missing, now, approvedCommit)
         {
             Commit = commit,
         };
@@ -305,7 +378,7 @@ public sealed class Deployment : Entity<DeploymentId>
 
     /// <summary>True when the deployment must use <see cref="Commit"/> instead of the branch head.</summary>
     public bool IsPinned => Trigger is DeploymentTrigger.Rehydrate or DeploymentTrigger.ImageUpdate or DeploymentTrigger.Rollback
-        or DeploymentTrigger.SecretEdit;
+        or DeploymentTrigger.SecretEdit or DeploymentTrigger.FileEdit;
 
     /// <summary>True for deployments a user started by hand.</summary>
     public bool IsByHand => Trigger is DeploymentTrigger.Manual or DeploymentTrigger.Rollback;
@@ -325,6 +398,15 @@ public sealed class Deployment : Entity<DeploymentId>
         }
 
         Commit = commit;
+    }
+
+    /// <summary>Records the first line of the deployed commit's message, for the panel's history.</summary>
+    public void RecordCommitSubject(string? subject)
+    {
+        EnsureStatus(DeploymentStatus.Running);
+        var line = subject?.Split('\n', 2)[0].Trim();
+        CommitSubject = string.IsNullOrEmpty(line) ? null
+            : line.Length > MaxCommitSubjectLength ? line[..(MaxCommitSubjectLength - 1)] + "…" : line;
     }
 
     /// <summary>True for deployments nobody started by hand: they must not move a stack off the line of its deployed commit.</summary>
@@ -361,6 +443,19 @@ public sealed class Deployment : Entity<DeploymentId>
         Endorsement = CommitEndorsement.SecretEdit;
         EndorsementProblem = null;
         SecretEditId = recordId;
+        SignedBy = signer?.Id;
+        SignerName = signer?.Name;
+        SigningKeyFingerprint = signer?.Fingerprint;
+    }
+
+    /// <summary>The commit is a file edit commit of the aggregator on endorsed content (ADR-0028).</summary>
+    /// <param name="signer">Who signed the content under the aggregator's commits; null when it was approved by its SHA instead.</param>
+    public void RecordFileEdit(FileEditRecordId recordId, (UserId Id, string Name, string Fingerprint)? signer)
+    {
+        EnsureStatus(DeploymentStatus.Running);
+        Endorsement = CommitEndorsement.FileEdit;
+        EndorsementProblem = null;
+        FileEditId = recordId;
         SignedBy = signer?.Id;
         SignerName = signer?.Name;
         SigningKeyFingerprint = signer?.Fingerprint;

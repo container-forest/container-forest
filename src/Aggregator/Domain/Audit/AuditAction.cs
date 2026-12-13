@@ -54,6 +54,7 @@ public enum AuditAction
     StackEndorsementChanged,
     StackPolicyAllowancesChanged,
     StackPolicyUnrestrictedChanged,
+    StackFilesEdited,
     StackHoldReleased,
     ImagePolicyAdded,
     ImagePolicyChanged,
@@ -101,6 +102,11 @@ public enum AuditAction
     GitPushCredentialChanged,
     AggregatorSigningKeyRotated,
     AggregatorSigningKeyTokenSigned,
+    SystemUpdateStarted,
+    SystemUpdateStepStarted,
+    SystemUpdateItemSkipped,
+    SystemUpdateCancelled,
+    SystemUpdateCompleted,
 }
 
 /// <summary>Groups of actions, for filtering the log.</summary>
@@ -147,7 +153,7 @@ public static class AuditActions
         AuditAction.StackCreated or AuditAction.StackRemoved or AuditAction.StackSourceChanged or AuditAction.DeployHookCreated
             or AuditAction.DeployHookRemoved or AuditAction.StackRestarted or AuditAction.StackTakenDown
             or AuditAction.StackEndorsementChanged or AuditAction.StackPolicyAllowancesChanged
-            or AuditAction.StackPolicyUnrestrictedChanged or AuditAction.StackHoldReleased or AuditAction.ImagePolicyAdded or AuditAction.ImagePolicyChanged
+            or AuditAction.StackPolicyUnrestrictedChanged or AuditAction.StackHoldReleased or AuditAction.StackFilesEdited or AuditAction.ImagePolicyAdded or AuditAction.ImagePolicyChanged
             or AuditAction.ImagePolicyRemoved or AuditAction.ImagePinned or AuditAction.ImageUnpinned
             or AuditAction.ImageHookCreated or AuditAction.ImageHookRemoved or AuditAction.UnmanagedStackStarted
             or AuditAction.UnmanagedStackPulled or AuditAction.UnmanagedStackRestarted
@@ -162,7 +168,9 @@ public static class AuditActions
             or AuditAction.ReencryptionRun or AuditAction.ReencryptionCommitted or AuditAction.ReencryptionFailed => AuditCategory.Secrets,
         AuditAction.IdentityConfirmed or AuditAction.SettingsChanged or AuditAction.BackupRequested
             or AuditAction.GitPushCredentialChanged or AuditAction.AggregatorSigningKeyRotated
-            or AuditAction.AggregatorSigningKeyTokenSigned => AuditCategory.System,
+            or AuditAction.AggregatorSigningKeyTokenSigned or AuditAction.SystemUpdateStarted
+            or AuditAction.SystemUpdateStepStarted or AuditAction.SystemUpdateItemSkipped
+            or AuditAction.SystemUpdateCancelled or AuditAction.SystemUpdateCompleted => AuditCategory.System,
         _ => throw new ArgumentOutOfRangeException(nameof(action), action, "Unknown audit action."),
     };
 }

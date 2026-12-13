@@ -163,12 +163,37 @@ public sealed record GitFileCommit(
     /// <summary>Every file the commit replaces: <see cref="Path"/> and <see cref="OtherFiles"/>.</summary>
     public IEnumerable<GitFileChange> Files => (OtherFiles ?? []).Prepend(new GitFileChange(Path, Content));
 
+    /// <summary>A commit of several changes, the first of which may also create or delete its file.</summary>
+    public static GitFileCommit Of(
+        CommitSha parent,
+        IReadOnlyList<GitFileChange> changes,
+        string message,
+        string authorName,
+        string authorEmail,
+        DateTimeOffset when,
+        string? committerName,
+        string? committerEmail) =>
+        new(parent, changes[0].Path, changes[0].Content!, message, authorName, authorEmail, when, committerName, committerEmail, [.. changes.Skip(1)])
+        {
+            First = changes[0],
+        };
+
+    /// <summary>The first change as given to <see cref="Of"/>; otherwise <see cref="Path"/> replaced with <see cref="Content"/>.</summary>
+    private GitFileChange? First { get; init; }
+
+    /// <summary>Every change the commit makes, in order.</summary>
+    public IEnumerable<GitFileChange> Changes => (OtherFiles ?? []).Prepend(First ?? new GitFileChange(Path, Content));
+
     // Records print every property; the content of a secret edit is ciphertext, but it does not belong in a log.
     public override string ToString() => $"{nameof(GitFileCommit)} {{ Parent = {Parent}, Path = {Path}, Others = {OtherFiles?.Count ?? 0} }}";
 }
 
-/// <summary>A file a commit replaces with new content; it must be a regular file at the parent already.</summary>
-public sealed record GitFileChange(string Path, byte[] Content)
+/// <summary>
+/// A file a commit replaces with new content; it must be a regular file at the parent already, unless
+/// <paramref name="MayCreate"/>, when a missing file is created as a regular, non-executable one.
+/// </summary>
+/// <param name="Content">Null deletes the file, which must be a regular file at the parent.</param>
+public sealed record GitFileChange(string Path, byte[]? Content, bool MayCreate = false)
 {
     public override string ToString() => $"{nameof(GitFileChange)} {{ Path = {Path} }}";
 }

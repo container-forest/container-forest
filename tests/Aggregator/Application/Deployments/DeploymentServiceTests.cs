@@ -58,6 +58,7 @@ public class DeploymentServiceTests
         Assert.Equal(DeploymentStatus.Queued, deployment.Status);
         Assert.Equal(ImagePullPolicy.Always, deployment.PullPolicy);
         Assert.Equal(alice.Id, deployment.RequestedBy);
+        Assert.Equal("alice", deployment.RequestedByName);
         Assert.Equal([deployment.Id], queue.Queued);
     }
 
@@ -90,7 +91,7 @@ public class DeploymentServiceTests
     [Fact]
     public async Task Deployment_of_an_invisible_stack_looks_missing()
     {
-        var deployment = Deployment.QueueManual(stack.Id, UserId.New(), ImagePullPolicy.Missing, Now);
+        var deployment = Deployment.QueueManual(stack.Id, UserId.New(), "alice", ImagePullPolicy.Missing, Now);
         deployments.Add(deployment);
 
         await Assert.ThrowsAsync<NotFoundException>(() => service.GetAsync(deployment.Id, Ct));
@@ -134,8 +135,8 @@ public class DeploymentServiceTests
     public async Task History_is_newest_first()
     {
         Grant(Role.Viewer);
-        var older = Deployment.QueueManual(stack.Id, alice.Id, ImagePullPolicy.Missing, Now.AddHours(-1));
-        var newer = Deployment.QueueManual(stack.Id, alice.Id, ImagePullPolicy.Missing, Now);
+        var older = Deployment.QueueManual(stack.Id, alice.Id, "alice", ImagePullPolicy.Missing, Now.AddHours(-1));
+        var newer = Deployment.QueueManual(stack.Id, alice.Id, "alice", ImagePullPolicy.Missing, Now);
         deployments.Add(older);
         deployments.Add(newer);
 
@@ -173,13 +174,13 @@ public class DeploymentServiceTests
     public async Task Rollback_only_to_a_commit_that_succeeded_on_this_stack()
     {
         Grant(Role.Editor);
-        var failed = Deployment.QueueManual(stack.Id, alice.Id, ImagePullPolicy.Missing, Now);
+        var failed = Deployment.QueueManual(stack.Id, alice.Id, "alice", ImagePullPolicy.Missing, Now);
         failed.Start(Now);
         failed.ResolveCommit(CommitSha.Parse(new string('b', 40)));
         failed.Fail("boom", Now);
         deployments.Add(failed);
         var other = AddStack("db");
-        var elsewhere = Deployment.QueueManual(other.Id, alice.Id, ImagePullPolicy.Missing, Now);
+        var elsewhere = Deployment.QueueManual(other.Id, alice.Id, "alice", ImagePullPolicy.Missing, Now);
         elsewhere.Start(Now);
         elsewhere.ResolveCommit(CommitSha.Parse(new string('c', 40)));
         elsewhere.Succeed(Now);
@@ -207,7 +208,7 @@ public class DeploymentServiceTests
 
     private CommitSha AddSucceeded(CommitSha commit)
     {
-        var deployment = Deployment.QueueManual(stack.Id, alice.Id, ImagePullPolicy.Missing, Now.AddHours(-1));
+        var deployment = Deployment.QueueManual(stack.Id, alice.Id, "alice", ImagePullPolicy.Missing, Now.AddHours(-1));
         deployment.Start(Now.AddHours(-1));
         deployment.ResolveCommit(commit);
         deployment.Succeed(Now.AddHours(-1));

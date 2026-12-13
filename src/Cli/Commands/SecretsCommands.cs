@@ -315,7 +315,7 @@ internal sealed class SecretsInitCommand(string name = "init")
         foreach (var rule in context.Value(rules) ?? [])
         {
             var (prefix, target) = rule.Split('=', 2) is [var p, var e] && p.Length > 0 && e.Length > 0
-                ? (p.TrimStart('/'), e)
+                ? (SopsConfigEditing.PathPrefix(p), e)
                 : throw new CliException($"--rule {rule}: expected <path prefix>=<environment> or <environment>/<stack>.", ExitCodes.Usage);
             var (name, recipient) = await SecretsFiles.ResolveKeyAsync(context, target);
             config.AddPrefixRule(prefix, [name], [recipient, .. Recovery([name])], selected);

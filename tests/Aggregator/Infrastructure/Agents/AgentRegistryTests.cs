@@ -49,6 +49,20 @@ public class AgentRegistryTests
         Assert.False(registry.IsOnline(environmentId));
     }
 
-    private AgentSession NewSession() =>
-        new(environmentId, new RecordingWriter(), DateTimeOffset.UnixEpoch, NullLogger.Instance);
+    [Fact]
+    public void A_session_of_the_same_link_is_online_while_it_takes_over()
+    {
+        var first = NewSession("link-1");
+        var second = NewSession("link-1");
+        registry.Open(first);
+
+        // What Open does before it registers the new session: a request in between must find the agent online.
+        second.TakeOver(first);
+
+        Assert.True(registry.TryGet(environmentId, out var current));
+        Assert.Same(second, current);
+    }
+
+    private AgentSession NewSession(string linkId = "") =>
+        new(environmentId, new RecordingWriter(), DateTimeOffset.UnixEpoch, NullLogger.Instance) { LinkId = linkId };
 }

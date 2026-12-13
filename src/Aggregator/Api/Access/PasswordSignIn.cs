@@ -27,6 +27,7 @@ internal sealed class PasswordSignIn(
     IUserRepository users,
     CurrentActor currentActor,
     ICurrentUser currentUser,
+    SignInRecorder signIns,
     IAuditTrail audit)
 {
     private const string IncorrectPassword = "Incorrect password.";
@@ -79,7 +80,7 @@ internal sealed class PasswordSignIn(
         }
 
         await signInManager.SignInAsync(account, isPersistent: rememberMe, authenticationMethod: SignInMethods.Password);
-        await RecordSignInAsync(audit, user, "Password", cancellationToken);
+        await signIns.RecordAsync(user, SignInMethod.Password, "Password", cancellationToken);
         return new PasswordSignInResult(user, false);
     }
 
@@ -94,12 +95,6 @@ internal sealed class PasswordSignIn(
 
         await signInManager.SignOutAsync();
     }
-
-    /// <summary>Records a successful sign-in; the request has no session yet, so the user is named explicitly.</summary>
-    public static Task RecordSignInAsync(IAuditTrail audit, User user, string method, CancellationToken cancellationToken) =>
-        audit.RecordAsync(
-            AuditAction.SignedIn, AuditOutcome.Succeeded, new UserAuditTarget(user.Id, user.UserName), method, cancellationToken,
-            new AuditPerson(user.Id, user.UserName, AuditChannel.Panel));
 
     /// <summary>A failed sign-in, by the name it gave: whose account someone is trying matters most.</summary>
     private Task RecordFailureAsync(UserId? userId, string userName, string reason, CancellationToken cancellationToken) =>

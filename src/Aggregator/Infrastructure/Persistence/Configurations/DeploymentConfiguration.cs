@@ -27,9 +27,12 @@ internal sealed class DeploymentConfiguration : IEntityTypeConfiguration<Deploym
         builder.Property(d => d.Endorsement).HasConversion<string>().HasMaxLength(16);
         builder.Property(d => d.EndorsementProblem).HasConversion<string>().HasMaxLength(32);
         builder.Property(d => d.SignerName).HasMaxLength(User.MaxUserNameLength);
+        builder.Property(d => d.RequestedByName).HasMaxLength(User.MaxUserNameLength);
         builder.Property(d => d.SigningKeyFingerprint).HasMaxLength(SigningKeyConfiguration.FingerprintLength);
+        builder.Property(d => d.CommitSubject).HasMaxLength(Deployment.MaxCommitSubjectLength);
 
         builder.HasIndex(d => new { d.StackId, d.QueuedAt });
+        builder.HasIndex(d => new { d.StackId, d.Number }).IsUnique();
 
         // Removing a stack takes its history with it (StackService.RemoveAsync); deployments never outlive their stack otherwise.
         builder.HasOne<Stack>().WithMany().HasForeignKey(d => d.StackId).OnDelete(DeleteBehavior.Cascade);

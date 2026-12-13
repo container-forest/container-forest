@@ -62,11 +62,13 @@ public sealed record GitAccess(GitCredentials? Credentials, bool IsTrustedHost)
 /// The .gitattributes files of the directories above the one read (from the root down); those inside it are among
 /// <paramref name="Files"/>. They say which files the forest git filter encrypts (ADR-0010).
 /// </param>
+/// <param name="Subject">The first line of the commit's message; null when unknown.</param>
 public sealed record GitSnapshot(
     CommitSha Commit,
     IReadOnlyList<SourceFile> Files,
     IReadOnlyList<string> SkippedPaths,
-    IReadOnlyList<GitAttributesFile>? OuterAttributes = null);
+    IReadOnlyList<GitAttributesFile>? OuterAttributes = null,
+    string? Subject = null);
 
 /// <param name="IsSecret">Decrypted from SOPS: the agent keeps it in memory (tmpfs), never on the host's disk.</param>
 public sealed record SourceFile(StackFilePath Path, byte[] Content, bool IsExecutable, bool IsSecret = false);
@@ -117,9 +119,23 @@ public interface IDeploymentRepository : IRepository<Deployment, DeploymentId>
     /// <summary>True when a deployment of the stack deployed the commit successfully: only such a commit is rolled back to.</summary>
     Task<bool> HasSucceededAsync(StackId stackId, CommitSha commit, CancellationToken cancellationToken);
 
+    /// <summary>The stack's deployment with this <see cref="Deployment.Number"/>, with its log.</summary>
+    Task<Deployment?> FindByNumberAsync(StackId stackId, int number, CancellationToken cancellationToken);
+
     /// <summary>Newest first, without logs.</summary>
     Task<IReadOnlyList<DeploymentSummary>> ListByStackAsync(StackId stackId, int limit, CancellationToken cancellationToken);
+
+    /// <summary>The newest deployments of these stacks together, newest first, without logs.</summary>
+    Task<IReadOnlyList<StackDeploymentSummary>> ListRecentAsync(
+        IReadOnlyCollection<StackId> stackIds, int limit, CancellationToken cancellationToken);
+
+    /// <summary>The latest deployment (highest <see cref="Deployment.Number"/>) of each of these stacks that has one.</summary>
+    Task<IReadOnlyList<StackDeploymentSummary>> ListLatestAsync(
+        IReadOnlyCollection<StackId> stackIds, CancellationToken cancellationToken);
 }
+
+/// <summary>A deployment with the stack it belongs to.</summary>
+public sealed record StackDeploymentSummary(StackId StackId, DeploymentSummary Deployment);
 
 public sealed record DeploymentSummary(
     DeploymentId Id,
@@ -133,7 +149,10 @@ public sealed record DeploymentSummary(
     string? Error,
     CommitEndorsement Endorsement = CommitEndorsement.NotChecked,
     string? SignerName = null,
-    bool Unchanged = false);
+    bool Unchanged = false,
+    int Number = 0,
+    string? CommitSubject = null,
+    string? RequestedByName = null);
 
 /// <summary>Configuration section "Deployments" (env: CF_DEPLOYMENTS__...).</summary>
 public sealed class DeploymentOptions
@@ -213,6 +232,14 @@ public interface ICommitInspector
     /// <exception cref="DeploymentFailedException">The head has not been fetched.</exception>
     Task<IReadOnlyList<string>?> MessagesSinceAsync(
         GitRepository repository, CommitSha head, CommitSha since, int limit, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The commits reachable from <paramref name="head"/> and not from <paramref name="since"/>, newest first, at most
+    /// <paramref name="limit"/>; null when <paramref name="since"/> is not in the clone.
+    /// </summary>
+    /// <exception cref="DeploymentFailedException">The head has not been fetched.</exception>
+    Task<IReadOnlyList<FileCommit>?> CommitsSinceAsync(
+        GitRepository repository, CommitSha head, CommitSha since, int limit, CancellationToken cancellationToken);
 }
 
 /// <summary>A file of a repository at a commit.</summary>
@@ -251,7 +278,16 @@ public static class GitObjects
 /// <param name="Before">The file at the parent; null when absent.</param>
 /// <param name="After">The file at the commit; null when absent.</param>
 /// <param name="ModeChanged">The file's mode differs between the two.</param>
-public sealed record CommitDiff(CommitSha Parent, IReadOnlyList<string> ChangedPaths, byte[]? Before, byte[]? After, bool ModeChanged = false);
+/// <param name="AfterExists">The commit has an entry at the path, of any kind: <paramref name="After"/> is null for a link too.</param>
+/// <param name="AfterIsRegular">The commit's entry at the path is a regular, non-executable file.</param>
+public sealed record CommitDiff(
+    CommitSha Parent,
+    IReadOnlyList<string> ChangedPaths,
+    byte[]? Before,
+    byte[]? After,
+    bool ModeChanged = false,
+    bool AfterExists = false,
+    bool AfterIsRegular = false);
 
 /// <summary>Checks an SSH signature cryptographically. Implemented with <c>ssh-keygen -Y verify</c>.</summary>
 public interface ICommitSignatureVerifier

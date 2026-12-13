@@ -17,7 +17,10 @@ namespace ContainerForest.Aggregator.Api.Contracts;
 /// <param name="DataRoot">Each stack may mount &lt;DataRoot&gt;/&lt;stack&gt; read-write.</param>
 /// <param name="SystemReadOnlyPaths">Host paths every stack may mount read-only.</param>
 /// <param name="Allowances">Allowances for every stack of the environment.</param>
-/// <param name="ProtectedPaths">Host paths only a stack's allowance with the exact path opens; fixed.</param>
+/// <param name="ProtectedPaths">
+/// Host paths only a stack's allowance with the exact path opens: a fixed list and the data root. The agent's own
+/// directories, if moved from their defaults, are protected too but known only during a deployment.
+/// </param>
 /// <param name="CanChange">Whether the user may change the policy; for hiding buttons only.</param>
 public sealed record ComposePolicyResponse(
     ComposePolicyMode Mode,

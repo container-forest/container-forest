@@ -101,7 +101,7 @@ function AgentFile({ id, title, copyLabel, text }: { id: string; title: string; 
         <Label htmlFor={id}>{title}</Label>
         <CopyButton text={text} label={copyLabel} />
       </div>
-      <pre id={id} tabIndex={0} className="bg-muted/40 max-h-72 overflow-auto rounded-lg border p-3 font-mono text-xs">
+      <pre id={id} tabIndex={0} className="bg-muted/40 max-h-72 overflow-y-auto rounded-lg border p-3 font-mono text-xs break-all whitespace-pre-wrap">
         {text}
       </pre>
     </div>

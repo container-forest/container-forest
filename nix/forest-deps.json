@@ -1,0 +1,57 @@
+[
+  {
+    "pname": "Microsoft.Extensions.DependencyInjection.Abstractions",
+    "version": "8.0.0",
+    "hash": "sha256-75KzEGWjbRELczJpCiJub+ltNUMMbz5A/1KQU+5dgP8="
+  },
+  {
+    "pname": "Microsoft.IO.RecyclableMemoryStream",
+    "version": "3.0.1",
+    "hash": "sha256-unFg/5EcU/XKJbob4GtQC43Ydgi5VjeBGs7hfhj4EYo="
+  },
+  {
+    "pname": "Microsoft.Kiota.Abstractions",
+    "version": "2.1.2",
+    "hash": "sha256-uDu4gcfhH4V7OshHzv9l3wUo4J//eW+ehd3QFdAB9Q8="
+  },
+  {
+    "pname": "Microsoft.Kiota.Bundle",
+    "version": "2.1.2",
+    "hash": "sha256-niY64p4ymoc9z9m/0LWbsbFwim0209+d68et3MsalVY="
+  },
+  {
+    "pname": "Microsoft.Kiota.Http.HttpClientLibrary",
+    "version": "2.1.2",
+    "hash": "sha256-Is0c8orx/NObD+w72MDho5u1Sd9YmwQWMRd06boqgxE="
+  },
+  {
+    "pname": "Microsoft.Kiota.Serialization.Form",
+    "version": "2.1.2",
+    "hash": "sha256-OWlVJZXtXaskv+ent8091Z4zxE3aU/i2lIW79s50wUA="
+  },
+  {
+    "pname": "Microsoft.Kiota.Serialization.Json",
+    "version": "2.1.2",
+    "hash": "sha256-CSVX0F6WgDHAv7w0MaImprJFeARSwZToVJhMFyiYmV4="
+  },
+  {
+    "pname": "Microsoft.Kiota.Serialization.Multipart",
+    "version": "2.1.2",
+    "hash": "sha256-N790zFns4U1EhY5Oy+OZUnl59sEQ/aORcF3solv1j4A="
+  },
+  {
+    "pname": "Microsoft.Kiota.Serialization.Text",
+    "version": "2.1.2",
+    "hash": "sha256-Y2eWWY/RWVoROdY8IeOaAcPrH7YZDgJSk9h8gUzfC+w="
+  },
+  {
+    "pname": "Std.UriTemplate",
+    "version": "2.0.12",
+    "hash": "sha256-7dERVW30P2H0YukiuxZ91d4DZyfxnv3Uf9AKVLFAMD0="
+  },
+  {
+    "pname": "System.CommandLine",
+    "version": "2.0.12",
+    "hash": "sha256-SUCaKOYrCvfw3JjQcJhyXryXaa8ao7BmctGfYoR7zuk="
+  }
+]

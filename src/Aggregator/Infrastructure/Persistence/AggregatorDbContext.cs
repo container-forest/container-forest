@@ -13,6 +13,7 @@ using ContainerForest.Aggregator.Domain.Repositories;
 using ContainerForest.Aggregator.Domain.Secrets;
 using ContainerForest.Aggregator.Domain.Settings;
 using ContainerForest.Aggregator.Domain.Stacks;
+using ContainerForest.Aggregator.Domain.SystemUpdates;
 using ContainerForest.Aggregator.Infrastructure.Accounts;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
@@ -84,6 +85,8 @@ public sealed class AggregatorDbContext : IdentityUserContext<AccountUser, Guid>
 
     public DbSet<BackupRun> BackupRuns => Set<BackupRun>();
 
+    public DbSet<UpdateRun> UpdateRuns => Set<UpdateRun>();
+
     public DbSet<ImagePolicy> ImagePolicies => Set<ImagePolicy>();
 
     public DbSet<ImageUpdateRecord> ImageUpdateRecords => Set<ImageUpdateRecord>();
@@ -98,16 +101,52 @@ public sealed class AggregatorDbContext : IdentityUserContext<AccountUser, Guid>
 
     public DbSet<ReencryptionRecord> ReencryptionRecords => Set<ReencryptionRecord>();
 
+    public DbSet<FileEditRecord> FileEditRecords => Set<FileEditRecord>();
+
     public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
     {
         var changes = LiveChanges.Collect(ChangeTracker);
-        var saved = await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        var newDeployments = ChangeTracker.Entries<Deployment>()
+            .Where(e => e.State == EntityState.Added && e.Entity.Number == 0)
+            .Select(e => e.Entity)
+            .ToList();
+        int saved;
+        if (newDeployments.Count > 0 && Database.CurrentTransaction is null && Database.IsRelational())
+        {
+            // An immediate SQLite transaction: no other writer can take the same number between reading and saving.
+            await using var transaction = await Database.BeginTransactionAsync(cancellationToken);
+            await NumberDeploymentsAsync(newDeployments, cancellationToken);
+            saved = await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+        }
+        else
+        {
+            await NumberDeploymentsAsync(newDeployments, cancellationToken);
+            saved = await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        }
+
         if (!changes.IsEmpty)
         {
             await changes.PublishAsync(live, Stacks);
         }
 
         return saved;
+    }
+
+    /// <summary>Numbers new deployments after the last one of their stack (<see cref="Deployment.Number"/>).</summary>
+    private async Task NumberDeploymentsAsync(List<Deployment> newDeployments, CancellationToken cancellationToken)
+    {
+        foreach (var stack in newDeployments.GroupBy(d => d.StackId))
+        {
+            var stackId = stack.Key;
+            var last = await Deployments.AsNoTracking()
+                .Where(d => d.StackId == stackId)
+                .MaxAsync(d => (int?)d.Number, cancellationToken) ?? 0;
+            foreach (var deployment in stack.OrderBy(d => d.QueuedAt))
+            {
+                deployment.AssignNumber(++last);
+            }
+        }
     }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -136,12 +175,14 @@ public sealed class AggregatorDbContext : IdentityUserContext<AccountUser, Guid>
         configurationBuilder.AddStronglyTypedId<AuditEntryId>();
         configurationBuilder.AddStronglyTypedId<StoredSettingId>();
         configurationBuilder.AddStronglyTypedId<BackupRunId>();
+        configurationBuilder.AddStronglyTypedId<UpdateRunId>();
         configurationBuilder.AddStronglyTypedId<ImagePolicyId>();
         configurationBuilder.AddStronglyTypedId<ImageUpdateRecordId>();
         configurationBuilder.AddStronglyTypedId<AggregatorSigningKeyId>();
         configurationBuilder.AddStronglyTypedId<SecretEditRecordId>();
         configurationBuilder.AddStronglyTypedId<RecoveryKeyId>();
         configurationBuilder.AddStronglyTypedId<ReencryptionRecordId>();
+        configurationBuilder.AddStronglyTypedId<FileEditRecordId>();
 
         // SQLite has no DateTimeOffset type: stored as text it cannot be compared or ordered in queries.
         configurationBuilder.Properties<DateTimeOffset>().HaveConversion<DateTimeOffsetToBinaryConverter>();

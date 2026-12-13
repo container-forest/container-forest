@@ -107,7 +107,7 @@ Every violation names the **allowance** (a `PolicyAllowance` string) that lifts 
 Paths are compared after normalisation, by segments, case-sensitively. Allowed without allowances:
 
 - **the stack directory** (files from git). For writing, with a warning "move the data to the data directory". The root of the stack directory itself is allowed for writing only with a `path-rw:` allowance with the exact path;
-- **the stack's data directory** `<DataRoot>/<stack>`, for reading and writing. `DataRoot` is set on the environment, `/var/lib/container-forest/data` by default. Docker creates missing directories itself;
+- **the stack's data directory** `<DataRoot>/<stack>`, for reading and writing. `DataRoot` is set on the environment, `/var/lib/container-forest/data` by default. Docker creates missing directories itself. A data directory that reaches a host's protected path (data root `/var/lib`, stack `docker`) isn't exempt: it opens only like a protected path;
 - **system paths, read-only**: a list on the environment, by default `/etc/localtime`, `/etc/timezone`, `/usr/share/zoneinfo`, `/etc/locale.conf`, `/etc/default/locale`, `/etc/os-release`, `/etc/ssl/certs`.
 
 **Protected paths** (`/`, `/bin`, `/boot`, `/dev`, `/etc`, `/home`, `/lib*`, `/proc`, `/root`, `/run`, `/sbin`, `/sys`, `/usr`, `/var/run`, `/var/lib/docker`, `/var/lib/containerd`, `/opt/container-forest`, `DataRoot` and other stacks' directories in it):

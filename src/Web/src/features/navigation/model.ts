@@ -6,34 +6,26 @@ export type EnvironmentSection = (typeof environmentSections)[number];
 /** Where the current environment is remembered between visits, like the language. */
 export const ENVIRONMENT_STORAGE_KEY = "cf-environment";
 
-/** Which environment section a path belongs to; a stack's pages and its deployments count as stacks. */
-export function sectionOf(pathname: string): EnvironmentSection | undefined {
-  if (pathname.startsWith("/stacks") || pathname.startsWith("/deployments")) {
-    return "stacks";
+/** The environment slug and section of a path under `/env/<slug>/`; a stack's pages and deployments count as stacks. */
+export function environmentPathOf(pathname: string): { slug: string; section: EnvironmentSection } | undefined {
+  const match = /^\/env\/([^/]+)(?:\/([^/]+))?/.exec(pathname);
+  if (match === null) {
+    return undefined;
   }
 
-  if (pathname.startsWith("/containers")) {
-    return "containers";
+  const slug = decodeURIComponent(match[1] ?? "");
+  switch (match[2]) {
+    case "stacks":
+    case "unmanaged":
+      return { slug, section: "stacks" };
+    case "containers":
+      return { slug, section: "containers" };
+    case "keys":
+      return { slug, section: "keys" };
+    default:
+      // `/env/<slug>` itself is the environment's own page: its settings.
+      return { slug, section: "settings" };
   }
-
-  if (pathname.startsWith("/keys")) {
-    return "keys";
-  }
-
-  // The list of all environments is administration; only one environment's page is its settings.
-  return /^\/environments\/[^/]+/.test(pathname) ? "settings" : undefined;
-}
-
-/**
- * The environment the open page is about: a path parameter wins over the `environment` search parameter, which wins
- * over the environment of the stack the page shows. Undefined for pages about no environment.
- */
-export function environmentOfPage(page: {
-  environmentIdParam?: string;
-  environmentSearch?: string;
-  stackEnvironmentId?: string;
-}): string | undefined {
-  return page.environmentIdParam ?? page.environmentSearch ?? page.stackEnvironmentId;
 }
 
 /**

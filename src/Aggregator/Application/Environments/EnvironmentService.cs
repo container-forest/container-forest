@@ -12,7 +12,7 @@ namespace ContainerForest.Aggregator.Application.Environments;
 
 public sealed record EnrollmentToken(string Token, DateTimeOffset ExpiresAt);
 
-public sealed record EnvironmentCreated(EnvironmentId Id, string Name, EnrollmentToken EnrollmentToken);
+public sealed record EnvironmentCreated(EnvironmentId Id, string Name, EnrollmentToken EnrollmentToken, string Slug = "");
 
 /// <param name="Role">
 /// The user's role on the environment as a whole; null when the user sees it only through stack roles.
@@ -28,6 +28,8 @@ public sealed record EnvironmentCreated(EnvironmentId Id, string Name, Enrollmen
 public sealed record EnvironmentSummary(
     EnvironmentId Id,
     string Name,
+    string Slug,
+    IReadOnlyList<string> FormerSlugs,
     bool IsPrivate,
     bool IsEnrolled,
     bool IsOnline,
@@ -54,7 +56,11 @@ public sealed class EnvironmentService(
     IAuditTrail audit,
     TimeProvider time)
 {
-    public Task<EnvironmentCreated> CreateAsync(string name, bool isPrivate, CancellationToken cancellationToken)
+    public Task<EnvironmentCreated> CreateAsync(string name, bool isPrivate, CancellationToken cancellationToken) =>
+        CreateAsync(name, slug: null, isPrivate, cancellationToken);
+
+    /// <param name="slug">Null makes one from the name, with a number added when another environment has it.</param>
+    public Task<EnvironmentCreated> CreateAsync(string name, string? slug, bool isPrivate, CancellationToken cancellationToken)
     {
         var draft = new AuditDraft(AuditAction.EnvironmentCreated, new EnvironmentAuditTarget(null, name.Trim())) { Details = isPrivate ? "Private" : "Public" };
         return audit.RunAsync(draft, async () =>
@@ -62,17 +68,25 @@ public sealed class EnvironmentService(
             await currentActor.GetAdministratorAsync(cancellationToken);
 
             var now = time.GetUtcNow();
-            var environment = DockerEnvironment.Create(name, isPrivate, now);
+            var all = await environments.ListAsync(cancellationToken);
+            var environment = DockerEnvironment.Create(
+                name,
+                isPrivate,
+                now,
+                slug ?? DockerEnvironment.UniqueSlug(
+                    DockerEnvironment.SlugFrom(name), s => all.Any(e => e.Slug == s || e.FormerSlugs.Contains(s))));
             draft.Target = new EnvironmentAuditTarget(environment.Id, environment.Name);
             if (await environments.NameExistsAsync(environment.Name, cancellationToken))
             {
                 throw new DomainConflictException($"Environment '{environment.Name}' already exists.");
             }
 
+            ClaimSlug(environment, environment.Slug, all);
+
             var token = IssueToken(environment, now);
             environments.Add(environment);
             await unitOfWork.SaveChangesAsync(cancellationToken);
-            return new EnvironmentCreated(environment.Id, environment.Name, token);
+            return new EnvironmentCreated(environment.Id, environment.Name, token, environment.Slug);
         }, cancellationToken);
     }
 
@@ -91,14 +105,21 @@ public sealed class EnvironmentService(
     }
 
     /// <summary>Renames the environment and makes it private or public.</summary>
-    public Task<EnvironmentSummary> UpdateAsync(EnvironmentId id, string name, bool isPrivate, CancellationToken cancellationToken)
+    public Task<EnvironmentSummary> UpdateAsync(EnvironmentId id, string name, bool isPrivate, CancellationToken cancellationToken) =>
+        UpdateAsync(id, name, slug: null, isPrivate, cancellationToken);
+
+    /// <summary>Renames the environment, changes its slug (null keeps it) and makes it private or public.</summary>
+    public Task<EnvironmentSummary> UpdateAsync(
+        EnvironmentId id, string name, string? slug, bool isPrivate, CancellationToken cancellationToken)
     {
         var draft = new AuditDraft(AuditAction.EnvironmentUpdated, new EnvironmentAuditTarget(id, id.ToString()));
         return audit.RunAsync(draft, async () =>
         {
             var (admin, environment) = await administration.GetAsync(id, cancellationToken);
             draft.Target = new EnvironmentAuditTarget(environment.Id, environment.Name);
-            draft.Details = $"Name: {name.Trim()}, {(isPrivate ? "private" : "public")}";
+            draft.Details = slug is null || slug.Trim() == environment.Slug
+                ? $"Name: {name.Trim()}, {(isPrivate ? "private" : "public")}"
+                : $"Name: {name.Trim()}, slug: {slug.Trim()}, {(isPrivate ? "private" : "public")}";
 
             // Compared with the others after normalizing the name, so the environment does not clash with itself.
             var all = await environments.ListAsync(cancellationToken);
@@ -106,6 +127,12 @@ public sealed class EnvironmentService(
             if (all.Any(e => e.Id != environment.Id && string.Equals(e.Name, environment.Name, StringComparison.OrdinalIgnoreCase)))
             {
                 throw new DomainConflictException($"Environment '{environment.Name}' already exists.");
+            }
+
+            if (slug is not null)
+            {
+                environment.ChangeSlug(slug);
+                ClaimSlug(environment, environment.Slug, all);
             }
 
             if (isPrivate)
@@ -194,6 +221,8 @@ public sealed class EnvironmentService(
         return new(
             environment.Id,
             environment.Name,
+            environment.Slug,
+            environment.FormerSlugs.ToList(),
             environment.IsPrivate,
             environment.IsEnrolled,
             agents.IsOnline(environment.Id),
@@ -203,6 +232,23 @@ public sealed class EnvironmentService(
             AccessPolicy.EffectiveRole(user, environment, assignments),
             canAdminister ? environment.EnrollmentTokenExpiresAt : null,
             canAdminister);
+    }
+
+    /// <summary>
+    /// Checks that no other environment has the slug now, and takes it from one that had it before: its old links then
+    /// lead to this environment.
+    /// </summary>
+    private static void ClaimSlug(DockerEnvironment environment, string slug, IReadOnlyList<DockerEnvironment> all)
+    {
+        if (all.Any(e => e.Id != environment.Id && e.Slug == slug))
+        {
+            throw new DomainConflictException($"Another environment already has the slug '{slug}'.");
+        }
+
+        foreach (var other in all.Where(e => e.Id != environment.Id && e.FormerSlugs.Contains(slug)))
+        {
+            other.ForgetFormerSlug(slug);
+        }
     }
 
     private static EnrollmentToken IssueToken(DockerEnvironment environment, DateTimeOffset now)

@@ -22,6 +22,14 @@ namespace ContainerForest.Cli.Api.Generated.Models
 #else
         public string Commit { get; set; }
 #endif
+        /// <summary>The commitSubject property</summary>
+#if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
+#nullable enable
+        public string? CommitSubject { get; set; }
+#nullable restore
+#else
+        public string CommitSubject { get; set; }
+#endif
         /// <summary>The endorsement property</summary>
         public global::ContainerForest.Cli.Api.Generated.Models.CommitEndorsement? Endorsement { get; set; }
         /// <summary>The error property</summary>
@@ -36,10 +44,20 @@ namespace ContainerForest.Cli.Api.Generated.Models
         public DateTimeOffset? FinishedAt { get; set; }
         /// <summary>The id property</summary>
         public Guid? Id { get; set; }
+        /// <summary>The number property</summary>
+        public int? Number { get; set; }
         /// <summary>The pullPolicy property</summary>
         public global::ContainerForest.Cli.Api.Generated.Models.ImagePullPolicy? PullPolicy { get; set; }
         /// <summary>The queuedAt property</summary>
         public DateTimeOffset? QueuedAt { get; set; }
+        /// <summary>The requestedBy property</summary>
+#if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
+#nullable enable
+        public string? RequestedBy { get; set; }
+#nullable restore
+#else
+        public string RequestedBy { get; set; }
+#endif
         /// <summary>The signedBy property</summary>
 #if NETSTANDARD2_1_OR_GREATER || NETCOREAPP3_1_OR_GREATER
 #nullable enable
@@ -62,6 +80,7 @@ namespace ContainerForest.Cli.Api.Generated.Models
         public DeploymentResponse()
         {
             AdditionalData = new Dictionary<string, object>();
+            Number = 0;
             Unchanged = false;
         }
         /// <summary>
@@ -83,12 +102,15 @@ namespace ContainerForest.Cli.Api.Generated.Models
             return new Dictionary<string, Action<IParseNode>>
             {
                 { "commit", n => { Commit = n.GetStringValue(); } },
+                { "commitSubject", n => { CommitSubject = n.GetStringValue(); } },
                 { "endorsement", n => { Endorsement = n.GetEnumValue<global::ContainerForest.Cli.Api.Generated.Models.CommitEndorsement>(); } },
                 { "error", n => { Error = n.GetStringValue(); } },
                 { "finishedAt", n => { FinishedAt = n.GetDateTimeOffsetValue(); } },
                 { "id", n => { Id = n.GetGuidValue(); } },
+                { "number", n => { Number = n.GetIntValue(); } },
                 { "pullPolicy", n => { PullPolicy = n.GetEnumValue<global::ContainerForest.Cli.Api.Generated.Models.ImagePullPolicy>(); } },
                 { "queuedAt", n => { QueuedAt = n.GetDateTimeOffsetValue(); } },
+                { "requestedBy", n => { RequestedBy = n.GetStringValue(); } },
                 { "signedBy", n => { SignedBy = n.GetStringValue(); } },
                 { "startedAt", n => { StartedAt = n.GetDateTimeOffsetValue(); } },
                 { "status", n => { Status = n.GetEnumValue<global::ContainerForest.Cli.Api.Generated.Models.DeploymentStatus>(); } },
@@ -104,12 +126,15 @@ namespace ContainerForest.Cli.Api.Generated.Models
         {
             if(ReferenceEquals(writer, null)) throw new ArgumentNullException(nameof(writer));
             writer.WriteStringValue("commit", Commit);
+            writer.WriteStringValue("commitSubject", CommitSubject);
             writer.WriteEnumValue<global::ContainerForest.Cli.Api.Generated.Models.CommitEndorsement>("endorsement", Endorsement);
             writer.WriteStringValue("error", Error);
             writer.WriteDateTimeOffsetValue("finishedAt", FinishedAt);
             writer.WriteGuidValue("id", Id);
+            writer.WriteIntValue("number", Number);
             writer.WriteEnumValue<global::ContainerForest.Cli.Api.Generated.Models.ImagePullPolicy>("pullPolicy", PullPolicy);
             writer.WriteDateTimeOffsetValue("queuedAt", QueuedAt);
+            writer.WriteStringValue("requestedBy", RequestedBy);
             writer.WriteStringValue("signedBy", SignedBy);
             writer.WriteDateTimeOffsetValue("startedAt", StartedAt);
             writer.WriteEnumValue<global::ContainerForest.Cli.Api.Generated.Models.DeploymentStatus>("status", Status);

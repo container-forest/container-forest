@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { ApiError } from "@/api/client";
 import type { components } from "@/api/schema.gen";
+import { type Health, containerHealth, hasCrashed, isUnhealthy } from "@/features/home/model";
 import type { MessageKey } from "@/i18n";
 
 // What the containers screen shows and allows, without React: filters, actions per state, error texts.
@@ -15,24 +16,29 @@ export type ContainerAction = "start" | "stop" | "restart" | "remove";
 export const ALL_STACKS = "all";
 export const NO_STACK = "none";
 
-export const stateFilters = ["all", "running", "stopped", "other"] as const;
+/** The chips over the list; "problems" are crashed or unhealthy containers (the home page's rules). */
+export const stateFilters = ["all", "problems", "running", "stopped", "other"] as const;
 export type StateFilter = (typeof stateFilters)[number];
 
-/** The screen's URL: which environment, and the table filters, so a link shows the same view. */
+/** The screen's table filters in its URL, so a link shows the same view; the environment is in the path. */
 export const containersSearchSchema = z.object({
-  environment: z.string().optional().catch(undefined),
   stack: z.string().optional().catch(undefined),
   state: z.enum(stateFilters).optional().catch(undefined),
   q: z.string().optional().catch(undefined),
+  /** One flat table instead of a group per compose project. */
+  group: z.enum(["none"]).optional().catch(undefined),
 });
 
 export type ContainersSearch = z.infer<typeof containersSearchSchema>;
+
+/** The old `/containers?environment=<id>` URL, which redirects to the environment's path with the same filters. */
+export const legacyContainersSearchSchema = containersSearchSchema.extend({ environment: z.string().optional().catch(undefined) });
 
 /** Seconds Docker waits for the process to exit before killing it; the aggregator accepts 0..300 and defaults to 10. */
 export const DEFAULT_STOP_TIMEOUT = 10;
 export const MAX_STOP_TIMEOUT = 300;
 
-export function stateFilterOf(state: ContainerState): Exclude<StateFilter, "all"> {
+export function stateFilterOf(state: ContainerState): "running" | "stopped" | "other" {
   switch (state) {
     case "Running":
     case "Restarting":
@@ -53,7 +59,7 @@ export function filterContainers(containers: readonly Container[], search: Conta
 
   return containers
     .filter((c) => stack === ALL_STACKS || (stack === NO_STACK ? c.stackName === null : c.stackName === stack))
-    .filter((c) => state === "all" || stateFilterOf(c.state) === state)
+    .filter((c) => state === "all" || (state === "problems" ? hasCrashed(c) || isUnhealthy(c) : stateFilterOf(c.state) === state))
     .filter(
       (c) =>
         text === "" ||
@@ -71,21 +77,6 @@ export function compareContainers(a: Container, b: Container): number {
   }
 
   return (a.stackName ?? "").localeCompare(b.stackName ?? "") || a.name.localeCompare(b.name);
-}
-
-/** The stacks present in the list, for the stack filter, and whether any container is outside compose. */
-export function stackOptions(containers: readonly Container[]): { stacks: string[]; hasUnmanaged: boolean } {
-  const stacks = new Set<string>();
-  let hasUnmanaged = false;
-  for (const container of containers) {
-    if (container.stackName === null) {
-      hasUnmanaged = true;
-    } else {
-      stacks.add(container.stackName);
-    }
-  }
-
-  return { stacks: [...stacks].sort((a, b) => a.localeCompare(b)), hasUnmanaged };
 }
 
 /**
@@ -167,4 +158,131 @@ export function describeError(error: unknown): { key: MessageKey; detail?: strin
     default:
       return { key: "containers.errors.unexpected", detail: error.problem?.detail };
   }
+}
+
+/** Whether a container is under a state chip; for the chips' counts. */
+export function matchesStateFilter(container: Container, state: StateFilter): boolean {
+  return state === "all" || (state === "problems" ? hasCrashed(container) || isUnhealthy(container) : stateFilterOf(container.state) === state);
+}
+
+export interface ContainerGroup {
+  /** The compose project, or null for containers outside compose. */
+  stackName: string | null;
+  containers: Container[];
+  /** Crashed or unhealthy containers in the group. */
+  problems: number;
+  health: Health;
+}
+
+const groupRank: Record<Health, number> = { bad: 0, warn: 1, unknown: 2, ok: 3, idle: 4 };
+
+/** Containers by compose project: groups with problems first, then by name; containers outside compose last. */
+export function groupContainers(containers: readonly Container[]): ContainerGroup[] {
+  const byStack = new Map<string | null, Container[]>();
+  for (const container of containers) {
+    byStack.set(container.stackName, [...(byStack.get(container.stackName) ?? []), container]);
+  }
+
+  return [...byStack.entries()]
+    .map(([stackName, own]) => {
+      const healths = own.map(containerHealth);
+      const health = healths.reduce<Health>((worst, h) => (groupRank[h] < groupRank[worst] ? h : worst), "idle");
+      return { stackName, containers: own, problems: own.filter((c) => hasCrashed(c) || isUnhealthy(c)).length, health };
+    })
+    .sort(
+      (a, b) =>
+        Number(a.stackName === null) - Number(b.stackName === null) ||
+        Number(a.problems === 0) - Number(b.problems === 0) ||
+        (a.stackName ?? "").localeCompare(b.stackName ?? ""),
+    );
+}
+
+
+/** What the state pill of a container row says, and its colour: health counts for a running container. */
+export type ContainerStateLabel = "healthy" | "unhealthy" | "starting" | "Completed" | ContainerState;
+export type StateTone = "ok" | "warn" | "bad" | "idle";
+
+export function containerStateLabel(container: Pick<Container, "state" | "statusText" | "completed">): {
+  label: ContainerStateLabel;
+  tone: StateTone;
+} {
+  if (container.completed) {
+    return { label: "Completed", tone: "idle" };
+  }
+
+  if (container.state === "Running") {
+    if (/\(unhealthy\)/i.test(container.statusText)) {
+      return { label: "unhealthy", tone: "bad" };
+    }
+    if (/\(health: starting\)/i.test(container.statusText)) {
+      return { label: "starting", tone: "warn" };
+    }
+    return /\(healthy\)/i.test(container.statusText) ? { label: "healthy", tone: "ok" } : { label: "Running", tone: "ok" };
+  }
+
+  switch (container.state) {
+    case "Restarting":
+      return { label: "Restarting", tone: "warn" };
+    case "Dead":
+      return { label: "Dead", tone: "bad" };
+    case "Exited":
+      return { label: "Exited", tone: /^Exited \((?!0\))/.test(container.statusText) ? "bad" : "idle" };
+    default:
+      return { label: container.state, tone: "idle" };
+  }
+}
+
+/** How long a running container has been up, from docker's status ("Up 2 days (healthy)" → "2 days"); null otherwise. */
+export function uptimeOf(container: Pick<Container, "state" | "statusText">): string | null {
+  if (container.state !== "Running") {
+    return null;
+  }
+  const match = /^Up (.+?)(?: \(.*\))?$/.exec(container.statusText);
+  return match?.[1] ?? null;
+}
+
+export type ContainerDetails = components["schemas"]["ContainerDetailsResponse"];
+
+/** Words as a shell would read them back: an argument with spaces or quotes goes in single quotes. */
+export function shellJoin(words: readonly string[]): string {
+  return words.map((word) => (word !== "" && /^[\w@%+=:,./-]+$/u.test(word) ? word : `'${word.replaceAll("'", `'\\''`)}'`)).join(" ");
+}
+
+/** Compose's own labels (com.docker.compose.*) apart from the rest, each sorted by key. */
+export function splitLabels(labels: Readonly<Record<string, string>>): { own: [string, string][]; compose: [string, string][] } {
+  const entries = Object.entries(labels).sort(([a], [b]) => a.localeCompare(b));
+  return {
+    own: entries.filter(([key]) => !key.startsWith("com.docker.compose.")),
+    compose: entries.filter(([key]) => key.startsWith("com.docker.compose.")),
+  };
+}
+
+/**
+ * What changes a container's details: a new container (compose recreated it), a start or stop, a health change. The
+ * Details query is keyed by it, so it reloads when the list shows such a change, without polling.
+ */
+export function detailsVersion(container: Pick<Container, "id" | "state" | "statusText"> | undefined): string {
+  if (container === undefined) {
+    return "";
+  }
+
+  const health = /\((healthy|unhealthy|health: starting)\)/u.exec(container.statusText)?.[1] ?? "";
+  return `${container.id}:${container.state}:${health}`;
+}
+
+export function describeDetailsError(error: unknown): { key: MessageKey; detail?: string } {
+  if (error instanceof ApiError) {
+    switch (error.status) {
+      case 403:
+        return { key: "containerDetails.errors.forbidden" };
+      case 404:
+        return { key: "containerDetails.errors.notFound" };
+      case 501:
+        return { key: "containerDetails.errors.agentOutdated" };
+      case 503:
+        return { key: "containerDetails.errors.agentOffline" };
+    }
+  }
+
+  return describeError(error);
 }

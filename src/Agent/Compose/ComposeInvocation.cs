@@ -124,6 +124,30 @@ public sealed class ComposeInvocation
             stack.Directory,
             NoEnvironment);
 
+    /// <summary>
+    /// For the self-update's helper (ADR-0027): recreates one service of a component's compose project with the image
+    /// its moving tag now names, without touching the services it depends on and without pulling (the immutable tag
+    /// was pulled and retagged before). Files and project directory as the containers' labels say compose used them.
+    /// </summary>
+    public static ComposeInvocation SystemServiceUp(SystemUpdates.SystemUpdateTarget target) =>
+        SystemService("docker compose up", target, ["up", "-d", "--no-deps", "--pull", "never", target.Service]);
+
+    /// <summary>Stops one service of a component's compose project, for the helper's rollback of the aggregator.</summary>
+    public static ComposeInvocation SystemServiceStop(SystemUpdates.SystemUpdateTarget target) =>
+        SystemService("docker compose stop", target, ["stop", target.Service]);
+
+    private static ComposeInvocation SystemService(string operation, SystemUpdates.SystemUpdateTarget target, IEnumerable<string> command) =>
+        new(
+            operation,
+            [
+                .. Global, "-p", target.Project, "--project-directory", target.WorkingDirectory,
+                .. target.ConfigFiles.SelectMany(f => new[] { "-f", f }),
+                .. target.EnvFiles.SelectMany(f => new[] { "--env-file", f }),
+                .. command,
+            ],
+            target.WorkingDirectory,
+            NoEnvironment);
+
     private static IEnumerable<string> EnvFile(string? envFile) => envFile is null ? [] : ["--env-file", envFile];
 
     // Plain progress without colours: every line goes to the deployment log as text.

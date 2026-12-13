@@ -118,7 +118,7 @@ public class StackCommandServiceTests
     public async Task Stack_with_a_deployment_in_progress_is_a_conflict()
     {
         Grant(Role.Editor);
-        deployments.Add(Deployment.QueueManual(stack.Id, alice.Id, ImagePullPolicy.Missing, Now));
+        deployments.Add(Deployment.QueueManual(stack.Id, alice.Id, "alice", ImagePullPolicy.Missing, Now));
 
         await Assert.ThrowsAsync<DomainConflictException>(() => service.ExecuteAsync(stack.Id, StackAction.Restart, null, Ct));
         Assert.Empty(agent.Calls);
@@ -263,7 +263,7 @@ public class StackCommandServiceTests
 
     private void RecordDeployment()
     {
-        var deployment = Deployment.QueueManual(stack.Id, alice.Id, ImagePullPolicy.Missing, Now);
+        var deployment = Deployment.QueueManual(stack.Id, alice.Id, "alice", ImagePullPolicy.Missing, Now);
         deployment.Start(Now);
         deployment.ResolveCommit(Commit);
         deployment.Succeed(Now);

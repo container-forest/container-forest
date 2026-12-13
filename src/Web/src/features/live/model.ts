@@ -33,10 +33,13 @@ export function invalidationsFor(event: LiveEvent): Invalidation[] {
       return [
         { queryKey: ["environments", event.environmentId, "stacks"], exact: true },
         { queryKey: ["stacks", event.stackId], exact: true },
+        // A removed stack leaves the home page's deployments.
+        { queryKey: ["deployments", "overview"], exact: true },
       ];
     case "DeploymentChanged":
       return [
         { queryKey: ["deployments", event.deploymentId], exact: true },
+        { queryKey: ["deployments", "overview"], exact: true },
         { queryKey: ["stacks", event.stackId], exact: false },
         { queryKey: ["environments", event.environmentId, "stacks"], exact: true },
       ];

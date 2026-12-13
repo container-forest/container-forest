@@ -50,7 +50,13 @@ internal sealed class ScriptedAggregator : IAsyncDisposable
     {
         var builder = WebApplication.CreateSlimBuilder();
         builder.Logging.ClearProviders();
-        builder.WebHost.ConfigureKestrel(k => k.Listen(IPAddress.Loopback, 0, o => o.Protocols = HttpProtocols.Http2));
+        builder.WebHost.ConfigureKestrel(k =>
+        {
+            k.Listen(IPAddress.Loopback, 0, o => o.Protocols = HttpProtocols.Http2);
+            // A quiet session sends far less than Kestrel's default minimum rate, which resets it after a few seconds;
+            // the real aggregator, a gRPC service, has no minimum for streaming calls.
+            k.Limits.MinRequestBodyDataRate = null;
+        });
         var app = builder.Build();
         var aggregator = new ScriptedAggregator(app);
         app.MapPost("/agent.AgentGateway/Connect", aggregator.ConnectAsync);
@@ -83,6 +89,7 @@ internal sealed class ScriptedAggregator : IAsyncDisposable
             }
 
             call.Hello = hello.Hello;
+            using var aborting = call.Aborting.Token.Register(context.Abort);
             Calls.Enqueue(call);
             Arrivals.Writer.TryWrite(call);
             var sending = SendAsync(call, context.Response.Body, context.RequestAborted);
@@ -166,5 +173,8 @@ internal sealed class ScriptedAggregator : IAsyncDisposable
         public Channel<AgentMessage> Received { get; } = Channel.CreateUnbounded<AgentMessage>();
 
         public TaskCompletionSource Closed { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        /// <summary>Cancel to break the call, as a lost connection would.</summary>
+        public CancellationTokenSource Aborting { get; } = new();
     }
 }

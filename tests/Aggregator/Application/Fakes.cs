@@ -189,6 +189,9 @@ internal sealed class InMemoryRoleAssignments : InMemoryRepository<RoleAssignmen
     public Task<IReadOnlyList<RoleAssignment>> ListForUserAsync(UserId userId, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<RoleAssignment>>(Items.Where(a => a.UserId == userId).ToList());
 
+    public Task<IReadOnlyList<RoleAssignment>> ListAllAsync(CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<RoleAssignment>>(Items.ToList());
+
     public Task<IReadOnlyList<RoleAssignment>> ListForEnvironmentAsync(EnvironmentId environmentId, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<RoleAssignment>>(Items.Where(a => a switch
         {
@@ -236,14 +239,37 @@ internal sealed class InMemoryDeployments : InMemoryRepository<Deployment, Deplo
     public Task<bool> HasSucceededAsync(StackId stackId, CommitSha commit, CancellationToken cancellationToken) =>
         Task.FromResult(Items.Any(d => d.StackId == stackId && d.Commit == commit && d.Status == DeploymentStatus.Succeeded));
 
+    public Task<Deployment?> FindByNumberAsync(StackId stackId, int number, CancellationToken cancellationToken) =>
+        Task.FromResult(Items.FirstOrDefault(d => d.StackId == stackId && d.Number == number));
+
     public Task<IReadOnlyList<DeploymentSummary>> ListByStackAsync(StackId stackId, int limit, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<DeploymentSummary>>(Items
             .Where(d => d.StackId == stackId)
             .OrderByDescending(d => d.QueuedAt)
             .Take(limit)
             .Select(d => new DeploymentSummary(
-                d.Id, d.Status, d.Trigger, d.PullPolicy, d.Commit, d.QueuedAt, d.StartedAt, d.FinishedAt, d.Error))
+                d.Id, d.Status, d.Trigger, d.PullPolicy, d.Commit, d.QueuedAt, d.StartedAt, d.FinishedAt, d.Error, CommitSubject: d.CommitSubject))
             .ToList());
+
+    public Task<IReadOnlyList<StackDeploymentSummary>> ListRecentAsync(
+        IReadOnlyCollection<StackId> stackIds, int limit, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<StackDeploymentSummary>>(Items
+            .Where(d => stackIds.Contains(d.StackId))
+            .OrderByDescending(d => d.QueuedAt)
+            .Take(limit)
+            .Select(Summary)
+            .ToList());
+
+    public Task<IReadOnlyList<StackDeploymentSummary>> ListLatestAsync(
+        IReadOnlyCollection<StackId> stackIds, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<StackDeploymentSummary>>(Items
+            .Where(d => stackIds.Contains(d.StackId))
+            .GroupBy(d => d.StackId)
+            .Select(g => Summary(g.MaxBy(d => d.Number)!))
+            .ToList());
+
+    private static StackDeploymentSummary Summary(Deployment d) => new(d.StackId, new DeploymentSummary(
+        d.Id, d.Status, d.Trigger, d.PullPolicy, d.Commit, d.QueuedAt, d.StartedAt, d.FinishedAt, d.Error, Number: d.Number, CommitSubject: d.CommitSubject));
 }
 
 internal sealed class FakeDeploymentQueue : IDeploymentQueue
@@ -412,6 +438,23 @@ internal sealed class FakeAgentChannel : IAgentChannel
     public List<ContainerLogLine> LogLines { get; } = [];
 
     public ContainerLogQuery? LastLogQuery { get; private set; }
+
+    public ContainerInspection? Inspection { get; set; }
+
+    /// <summary>What <see cref="HashStackFilesAsync"/> returns, by stack name; a stack not listed was never deployed.</summary>
+    public Dictionary<string, IReadOnlyList<HostStackFile>> HostFiles { get; } = [];
+
+    public Task<IReadOnlyList<HostStackFile>?> HashStackFilesAsync(EnvironmentId environmentId, StackName stackName, CancellationToken cancellationToken)
+    {
+        Calls.Add($"hash {stackName}");
+        return Task.FromResult(HostFiles.GetValueOrDefault(stackName.Value));
+    }
+
+    public Task<ContainerInspection> InspectContainerAsync(EnvironmentId environmentId, string containerId, CancellationToken cancellationToken)
+    {
+        Calls.Add($"inspect {containerId}");
+        return Task.FromResult(Inspection ?? throw new NotFoundException("Container", containerId));
+    }
 
     public Task<IReadOnlyList<ContainerLogLine>> ReadContainerLogsAsync(
         EnvironmentId environmentId, string containerId, ContainerLogQuery query, CancellationToken cancellationToken)
@@ -618,6 +661,13 @@ internal sealed class InMemorySecretEditRecords
     : InMemoryRepository<SecretEditRecord, SecretEditRecordId>, ISecretEditRecordRepository
 {
     public Task<SecretEditRecord?> FindByCommitAsync(StackId stackId, CommitSha commit, CancellationToken cancellationToken) =>
+        Task.FromResult(Items.SingleOrDefault(r => r.StackId == stackId && r.Commit == commit));
+}
+
+internal sealed class InMemoryFileEditRecords
+    : InMemoryRepository<FileEditRecord, FileEditRecordId>, IFileEditRecordRepository
+{
+    public Task<FileEditRecord?> FindByCommitAsync(StackId stackId, CommitSha commit, CancellationToken cancellationToken) =>
         Task.FromResult(Items.SingleOrDefault(r => r.StackId == stackId && r.Commit == commit));
 }
 

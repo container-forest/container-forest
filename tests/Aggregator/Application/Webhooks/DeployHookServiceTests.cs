@@ -82,7 +82,7 @@ public class DeployHookServiceTests
     [Fact]
     public async Task Queued_deployment_that_pulls_everything_takes_the_call()
     {
-        var queued = Deployment.QueueManual(web.Id, UserId.New(), ImagePullPolicy.Always, Now);
+        var queued = Deployment.QueueManual(web.Id, UserId.New(), "alice", ImagePullPolicy.Always, Now);
         deployments.Add(queued);
 
         var result = await service.ReceiveAsync(web.Id, Token, Ct);
@@ -94,7 +94,7 @@ public class DeployHookServiceTests
     [Fact]
     public async Task Call_during_a_deployment_deploys_with_fresh_images_after_it()
     {
-        var running = Deployment.QueueManual(web.Id, UserId.New(), ImagePullPolicy.Always, Now);
+        var running = Deployment.QueueManual(web.Id, UserId.New(), "alice", ImagePullPolicy.Always, Now);
         running.Start(Now);
         deployments.Add(running);
 
@@ -126,14 +126,14 @@ public class DeployHookServiceTests
     [Fact]
     public async Task Hook_waits_behind_a_deployment_queued_in_between_that_does_not_pull()
     {
-        var running = Deployment.QueueManual(web.Id, UserId.New(), ImagePullPolicy.Missing, Now);
+        var running = Deployment.QueueManual(web.Id, UserId.New(), "alice", ImagePullPolicy.Missing, Now);
         running.Start(Now);
         deployments.Add(running);
         await service.ReceiveAsync(web.Id, Token, Ct);
 
         // Someone deploys without pulling before the first one finishes.
         running.Fail("boom", Now);
-        var manual = Deployment.QueueManual(web.Id, UserId.New(), ImagePullPolicy.Missing, Now);
+        var manual = Deployment.QueueManual(web.Id, UserId.New(), "alice", ImagePullPolicy.Missing, Now);
         deployments.Add(manual);
         await FollowUp().DeploymentFinishedAsync(Outcome(running), Ct);
         Assert.Equal(2, deployments.All.Count);
@@ -148,7 +148,7 @@ public class DeployHookServiceTests
     [Fact]
     public async Task Push_after_the_hook_does_not_drop_its_pull()
     {
-        var running = Deployment.QueueManual(web.Id, UserId.New(), ImagePullPolicy.Missing, Now);
+        var running = Deployment.QueueManual(web.Id, UserId.New(), "alice", ImagePullPolicy.Missing, Now);
         running.Start(Now);
         deployments.Add(running);
 

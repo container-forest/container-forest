@@ -126,12 +126,18 @@ internal sealed class AggregatorApp : WebApplicationFactory<Program>
     }
 
     public async Task<FakeAgent> EnrollAndConnectAsync(
-        string bootId = "boot-1", TerminalSupport terminals = TerminalSupport.Full, string linkId = "", bool linkAcks = false)
+        string bootId = "boot-1",
+        TerminalSupport terminals = TerminalSupport.Full,
+        string linkId = "",
+        bool linkAcks = false,
+        bool linkReportsLost = false,
+        uint downstreamBudgetBytes = 0)
     {
         var environment = await CreateEnvironmentAsync();
         var credentials = await Gateway.EnrollAsync(
             new EnrollRequest { EnrollmentToken = environment.EnrollmentToken, Hostname = "test-host", AgentVersion = "0.0.1" });
-        var agent = await FakeAgent.ConnectAsync(Gateway, credentials, bootId, terminals, linkId, linkAcks);
+        var agent = await FakeAgent.ConnectAsync(
+            Gateway, credentials, bootId, terminals, linkId, linkAcks, linkReportsLost, downstreamBudgetBytes);
         await WaitUntilOnlineAsync(environment.Id);
         return agent;
     }
@@ -217,6 +223,9 @@ internal sealed class StubGitSource : IGitSource
             ? Task.FromResult(snapshot.Commit)
             : throw new DeploymentFailedException($"Branch '{branch}' does not exist.");
 
+    /// <summary>Files of particular commits; any other commit has <see cref="Snapshot"/>'s.</summary>
+    public System.Collections.Concurrent.ConcurrentDictionary<string, GitSnapshot> Snapshots { get; } = new();
+
     /// <summary>The commits files were read at, in order.</summary>
     public List<string> ReadCommits { get; } = [];
 
@@ -230,6 +239,11 @@ internal sealed class StubGitSource : IGitSource
         CancellationToken cancellationToken)
     {
         ReadCommits.Add(commit.Value);
+
+        if (Snapshots.TryGetValue(commit.Value, out var own))
+        {
+            return Task.FromResult(own with { Commit = commit });
+        }
 
         // The files of every commit are the snapshot's, but they are read at the commit asked for, as git reads them.
         return Task.FromResult(Snapshot! with { Commit = commit });
@@ -303,6 +317,13 @@ internal sealed class StubCommits : ICommitInspector, ICommitSignatureVerifier
     public Task<IReadOnlyList<string>?> MessagesSinceAsync(
         Domain.Repositories.GitRepository repository, Domain.Stacks.CommitSha head, Domain.Stacks.CommitSha since, int limit, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<string>?>(Messages.GetValueOrDefault($"{since.Value}..{head.Value}") ?? []);
+
+    /// <summary>Commits by "since..head", newest first; a range not listed has none.</summary>
+    public System.Collections.Concurrent.ConcurrentDictionary<string, List<FileCommit>> Commits { get; } = new();
+
+    public Task<IReadOnlyList<FileCommit>?> CommitsSinceAsync(
+        Domain.Repositories.GitRepository repository, Domain.Stacks.CommitSha head, Domain.Stacks.CommitSha since, int limit, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<FileCommit>?>((Commits.GetValueOrDefault($"{since.Value}..{head.Value}") ?? []).Take(limit).ToList());
 }
 
 /// <summary>
@@ -420,12 +441,24 @@ internal sealed class FakeAgent : IAsyncDisposable
         string bootId,
         TerminalSupport terminals = TerminalSupport.Full,
         string linkId = "",
-        bool linkAcks = false)
+        bool linkAcks = false,
+        bool linkReportsLost = false,
+        uint downstreamBudgetBytes = 0)
     {
         var call = gateway.Connect(Credentials(credentials.AgentId, credentials.AgentSecret));
         await call.RequestStream.WriteAsync(new AgentMessage
         {
-            Hello = new Hello { AgentVersion = "0.0.1", DockerVersion = "29.8.0", BootId = bootId, TerminalSupport = terminals, LinkId = linkId, LinkAcks = linkAcks },
+            Hello = new Hello
+            {
+                AgentVersion = "0.0.1",
+                DockerVersion = "29.8.0",
+                BootId = bootId,
+                TerminalSupport = terminals,
+                LinkId = linkId,
+                LinkAcks = linkAcks,
+                LinkReportsLost = linkReportsLost,
+                DownstreamBudgetBytes = downstreamBudgetBytes,
+            },
         });
         return new FakeAgent(credentials, call);
     }

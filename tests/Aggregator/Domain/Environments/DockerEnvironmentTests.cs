@@ -8,6 +8,53 @@ public class DockerEnvironmentTests
 {
     private static readonly TimeSpan Lifetime = TimeSpan.FromHours(1);
 
+    [Theory]
+    [InlineData("L1", "l1")]
+    [InlineData("Prod EU / main", "prod-eu-main")]
+    [InlineData("  Café ", "cafe")]
+    [InlineData("Сервер", "env")]
+    [InlineData("--a--", "a")]
+    public void Slug_is_made_from_the_name(string name, string slug)
+    {
+        Assert.Equal(slug, DockerEnvironment.SlugFrom(name));
+        Assert.True(DockerEnvironment.IsValidSlug(DockerEnvironment.SlugFrom(name)));
+    }
+
+    [Fact]
+    public void Unique_slug_gets_a_number_and_stays_within_the_length()
+    {
+        Assert.Equal("l1-3", DockerEnvironment.UniqueSlug("l1", s => s is "l1" or "l1-2"));
+        var longSlug = new string('a', DockerEnvironment.MaxSlugLength);
+        var unique = DockerEnvironment.UniqueSlug(longSlug, s => s == longSlug);
+        Assert.Equal(DockerEnvironment.MaxSlugLength, unique.Length);
+        Assert.EndsWith("-2", unique, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Changed_slug_keeps_the_old_one_for_redirects()
+    {
+        var environment = DockerEnvironment.Create("Prod", isPrivate: false, Now);
+        Assert.Equal("prod", environment.Slug);
+
+        environment.ChangeSlug("main");
+        environment.ChangeSlug("prod");
+
+        Assert.Equal("prod", environment.Slug);
+        Assert.Equal(["main"], environment.FormerSlugs);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("Prod")]
+    [InlineData("-prod")]
+    [InlineData("pro d")]
+    [InlineData("prod_eu")]
+    public void Invalid_slug_is_rejected(string slug)
+    {
+        var environment = DockerEnvironment.Create("Prod", isPrivate: false, Now);
+        Assert.Throws<DomainValidationException>(() => environment.ChangeSlug(slug));
+    }
+
     [Fact]
     public void Enrolls_with_a_valid_token_and_stores_only_hashes()
     {

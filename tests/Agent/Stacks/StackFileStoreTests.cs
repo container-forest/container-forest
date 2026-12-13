@@ -293,6 +293,41 @@ public sealed class StackFileStoreTests : IDisposable
         Assert.Equal("services: v2", Read("compose.yaml"));
     }
 
+    [Fact]
+    public async Task Hashes_are_git_blob_ids_of_the_deployed_files_and_secrets_are_left_out()
+    {
+        Assert.Null(await store.HashAsync("web", 1024, Ct));
+        await Write(Compose("v1"), File("conf/site.conf", "site"), File("gone.env", "x"), File("big.txt", new string('x', 2048)),
+            File("token", "secret", secret: true));
+        System.IO.File.Delete(Path.Combine(StackDirectory, "gone.env"));
+
+        var hashes = (await store.HashAsync("web", 1024, Ct))!.ToDictionary(h => h.Path);
+
+        Assert.Equal(["big.txt", "compose.yaml", "conf/site.conf", "gone.env"], hashes.Keys.Order(StringComparer.Ordinal));
+        Assert.Equal((HashedFileState.Present, "8623eb816ef9f66b499e0ae5eb16f33399807f2c"), (hashes["compose.yaml"].State, hashes["compose.yaml"].BlobSha));
+        Assert.Equal("d97e100637153a3189765837d182ea100199634a", hashes["conf/site.conf"].BlobSha);
+        Assert.Equal((HashedFileState.Missing, null), (hashes["gone.env"].State, hashes["gone.env"].BlobSha));
+        Assert.Equal(HashedFileState.TooLarge, hashes["big.txt"].State);
+    }
+
+    [Fact]
+    [UnsupportedOSPlatform("windows")]
+    public async Task Hashing_does_not_read_through_a_link_a_container_planted()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Creating symbolic links needs privileges on Windows.");
+
+        var outside = Path.Combine(root, "outside");
+        Directory.CreateDirectory(outside);
+        await System.IO.File.WriteAllTextAsync(Path.Combine(outside, "site.conf"), "host file", Ct);
+        await Write(Compose("v1"), File("conf/site.conf", "site"));
+        Directory.Delete(Path.Combine(StackDirectory, "conf"), recursive: true);
+        Directory.CreateSymbolicLink(Path.Combine(StackDirectory, "conf"), outside);
+
+        var hash = (await store.HashAsync("web", 1024, Ct))!.Single(h => h.Path == "conf/site.conf");
+
+        Assert.Equal((HashedFileState.NotAFile, null), (hash.State, hash.BlobSha));
+    }
+
     private async Task<string> Write(params StackFile[] files) => (await WriteResult(files)).Directory;
 
     private Task<StackWriteResult> WriteResult(params StackFile[] files) => store.WriteAsync(StackLayout.Create("web", files), Ct);

@@ -45,6 +45,36 @@
         }
       }
     },
+    "/api/info": {
+      "get": {
+        "tags": [
+          "Account"
+        ],
+        "operationId": "GetAggregatorInfo",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AggregatorInfoResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/users/{id}/two-factor": {
       "delete": {
         "tags": [
@@ -3980,6 +4010,671 @@
         }
       }
     },
+    "/api/system/update": {
+      "get": {
+        "tags": [
+          "SystemUpdate"
+        ],
+        "operationId": "GetSystemUpdate",
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SystemUpdateOverviewResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/system/update/releases": {
+      "get": {
+        "tags": [
+          "SystemUpdate"
+        ],
+        "operationId": "GetSystemReleases",
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SystemReleasesResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/system/update/run": {
+      "get": {
+        "tags": [
+          "SystemUpdate"
+        ],
+        "operationId": "GetUpdateRun",
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateRunResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      }
+    },
+    "/api/system/update/runs": {
+      "post": {
+        "tags": [
+          "SystemUpdate"
+        ],
+        "operationId": "StartUpdateRun",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartUpdateRunRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateRunResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/system/update/runs/{id}/step": {
+      "post": {
+        "tags": [
+          "SystemUpdate"
+        ],
+        "operationId": "StartUpdateStep",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/StartUpdateStepRequest"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateRunResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/system/update/runs/{id}/advance": {
+      "post": {
+        "tags": [
+          "SystemUpdate"
+        ],
+        "operationId": "AdvanceUpdateRun",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateRunResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/system/update/runs/{id}/items/{sequence}/skip": {
+      "post": {
+        "tags": [
+          "SystemUpdate"
+        ],
+        "operationId": "SkipUpdateRunItem",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "sequence",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateRunResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/system/update/runs/{id}/cancel": {
+      "post": {
+        "tags": [
+          "SystemUpdate"
+        ],
+        "operationId": "CancelUpdateRun",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateRunResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/system/update/runs/{id}/complete": {
+      "post": {
+        "tags": [
+          "SystemUpdate"
+        ],
+        "operationId": "CompleteUpdateRun",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompleteUpdateRunRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateRunResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/system/update/runs/{id}/delete-backup": {
+      "post": {
+        "tags": [
+          "SystemUpdate"
+        ],
+        "operationId": "DeleteUpdateRunBackup",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateRunResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/environments": {
       "get": {
         "tags": [
@@ -4932,6 +5627,115 @@
           },
           "404": {
             "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Bad Gateway",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Gateway Timeout",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/environments/{id}/containers/{containerId}/details": {
+      "get": {
+        "tags": [
+          "Environments"
+        ],
+        "operationId": "GetContainerDetails",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "containerId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContainerDetailsResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -7192,6 +7996,411 @@
         }
       }
     },
+    "/api/stacks/{id}/files": {
+      "get": {
+        "tags": [
+          "Stacks"
+        ],
+        "operationId": "ListStackFiles",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "commit",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StackFileTreeResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Stacks"
+        ],
+        "operationId": "EditStackFiles",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EditStackFilesRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StackFilesEditResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/stacks/{id}/files/content": {
+      "get": {
+        "tags": [
+          "Stacks"
+        ],
+        "operationId": "GetStackFileContent",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "path",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "commit",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StackFileContentResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/stacks/{id}/files/changes": {
+      "get": {
+        "tags": [
+          "Stacks"
+        ],
+        "operationId": "GetStackFileChanges",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StackChangesResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/stacks/{id}/files/drift": {
+      "get": {
+        "tags": [
+          "Stacks"
+        ],
+        "operationId": "GetStackFileDrift",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StackDriftResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/recovery-keys": {
       "get": {
         "tags": [
@@ -8741,6 +9950,77 @@
         }
       }
     },
+    "/api/stacks/{id}/branch": {
+      "get": {
+        "tags": [
+          "Stacks"
+        ],
+        "operationId": "GetStackBranch",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StackBranchResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/stacks/{id}/source": {
       "put": {
         "tags": [
@@ -10049,6 +11329,141 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/deployments/overview": {
+      "get": {
+        "tags": [
+          "Stacks"
+        ],
+        "operationId": "GetDeploymentOverview",
+        "parameters": [
+          {
+            "name": "recent",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeploymentOverviewResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/stacks/{id}/deployments/{number}": {
+      "get": {
+        "tags": [
+          "Stacks"
+        ],
+        "operationId": "GetDeploymentByNumber",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "number",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeploymentDetailsResponse"
                 }
               }
             }
@@ -12572,6 +13987,23 @@
           }
         }
       },
+      "AggregatorInfoResponse": {
+        "required": [
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "string"
+          },
+          "revision": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "AggregatorSigningKeyResponse": {
         "required": [
           "id",
@@ -12782,6 +14214,7 @@
           "StackEndorsementChanged",
           "StackPolicyAllowancesChanged",
           "StackPolicyUnrestrictedChanged",
+          "StackFilesEdited",
           "StackHoldReleased",
           "ImagePolicyAdded",
           "ImagePolicyChanged",
@@ -12818,7 +14251,12 @@
           "BackupRequested",
           "GitPushCredentialChanged",
           "AggregatorSigningKeyRotated",
-          "AggregatorSigningKeyTokenSigned"
+          "AggregatorSigningKeyTokenSigned",
+          "SystemUpdateStarted",
+          "SystemUpdateStepStarted",
+          "SystemUpdateItemSkipped",
+          "SystemUpdateCancelled",
+          "SystemUpdateCompleted"
         ]
       },
       "AuditCategory": {
@@ -13372,8 +14810,35 @@
           "SecretEdit",
           "Reencryption",
           "AlreadyDeployed",
-          "Rejected"
+          "Rejected",
+          "FileEdit"
         ]
+      },
+      "CommitSummaryResponse": {
+        "required": [
+          "commit",
+          "subject"
+        ],
+        "type": "object",
+        "properties": {
+          "commit": {
+            "type": "string"
+          },
+          "subject": {
+            "type": "string"
+          }
+        }
+      },
+      "CompleteUpdateRunRequest": {
+        "required": [
+          "deleteBackup"
+        ],
+        "type": "object",
+        "properties": {
+          "deleteBackup": {
+            "type": "boolean"
+          }
+        }
       },
       "ComposePolicyMode": {
         "enum": [
@@ -13443,6 +14908,205 @@
             "type": "string"
           },
           "code": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "ContainerDetailsResponse": {
+        "required": [
+          "id",
+          "image",
+          "imageId",
+          "entrypoint",
+          "command",
+          "workingDir",
+          "user",
+          "hostname",
+          "restartPolicy",
+          "restartMaxRetries",
+          "restartCount",
+          "startedAt",
+          "finishedAt",
+          "exitCode",
+          "ports",
+          "mounts",
+          "labels",
+          "envNames",
+          "networks",
+          "health"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "image": {
+            "type": "string"
+          },
+          "imageId": {
+            "type": "string"
+          },
+          "entrypoint": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "command": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "workingDir": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "user": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "hostname": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "restartPolicy": {
+            "type": "string"
+          },
+          "restartMaxRetries": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "restartCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "startedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "finishedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "exitCode": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "ports": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ContainerPortResponse"
+            }
+          },
+          "mounts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ContainerMountResponse"
+            }
+          },
+          "labels": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "envNames": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "networks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ContainerNetworkResponse"
+            }
+          },
+          "health": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ContainerHealthResponse"
+              }
+            ]
+          }
+        }
+      },
+      "ContainerHealthResponse": {
+        "required": [
+          "status",
+          "failingStreak",
+          "test",
+          "lastCheckAt",
+          "lastExitCode",
+          "lastOutput"
+        ],
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string"
+          },
+          "failingStreak": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "test": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "lastCheckAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "lastExitCode": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "lastOutput": {
             "type": [
               "null",
               "string"
@@ -13539,6 +15203,98 @@
           }
         }
       },
+      "ContainerMountResponse": {
+        "required": [
+          "type",
+          "source",
+          "name",
+          "destination",
+          "readOnly"
+        ],
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "source": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "destination": {
+            "type": "string"
+          },
+          "readOnly": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ContainerNetworkResponse": {
+        "required": [
+          "name",
+          "ipAddress",
+          "aliases"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "ipAddress": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "aliases": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "ContainerPortResponse": {
+        "required": [
+          "port",
+          "protocol",
+          "hostIp",
+          "hostPort"
+        ],
+        "type": "object",
+        "properties": {
+          "port": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "protocol": {
+            "type": "string"
+          },
+          "hostIp": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "hostPort": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "ContainerResponse": {
         "required": [
           "id",
@@ -13553,7 +15309,8 @@
           "isSystem",
           "canRemove",
           "canExec",
-          "canAttach"
+          "canAttach",
+          "completed"
         ],
         "type": "object",
         "properties": {
@@ -13604,6 +15361,9 @@
             "type": "boolean"
           },
           "canAttach": {
+            "type": "boolean"
+          },
+          "completed": {
             "type": "boolean"
           }
         }
@@ -13876,6 +15636,12 @@
           },
           "isPrivate": {
             "type": "boolean"
+          },
+          "slug": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -14584,6 +16350,27 @@
           "unchanged": {
             "type": "boolean",
             "default": false
+          },
+          "number": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32",
+            "default": 0
+          },
+          "commitSubject": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "requestedBy": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -14639,6 +16426,27 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "DeploymentOverviewResponse": {
+        "required": [
+          "recent",
+          "latest"
+        ],
+        "type": "object",
+        "properties": {
+          "recent": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlacedDeploymentResponse"
+            }
+          },
+          "latest": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlacedDeploymentResponse"
+            }
           }
         }
       },
@@ -14713,6 +16521,27 @@
           "unchanged": {
             "type": "boolean",
             "default": false
+          },
+          "number": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32",
+            "default": 0
+          },
+          "commitSubject": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "requestedBy": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -14733,7 +16562,8 @@
           "DeployHook",
           "ImageUpdate",
           "Rollback",
-          "SecretEdit"
+          "SecretEdit",
+          "FileEdit"
         ]
       },
       "DeployOnPushRequest": {
@@ -14907,6 +16737,40 @@
           }
         }
       },
+      "EditStackFilesRequest": {
+        "required": [
+          "baseCommit",
+          "files"
+        ],
+        "type": "object",
+        "properties": {
+          "baseCommit": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FileEditItem"
+            }
+          },
+          "message": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "dryRun": {
+            "type": "boolean",
+            "default": false
+          },
+          "confirmation": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "EnableTwoFactorRequest": {
         "required": [
           "code"
@@ -14931,6 +16795,7 @@
           "ImageUpdateMismatch",
           "SecretEditMismatch",
           "ReencryptionMismatch",
+          "FileEditMismatch",
           null
         ]
       },
@@ -14995,6 +16860,13 @@
               "string"
             ],
             "format": "uuid"
+          },
+          "fileEditId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
           }
         }
       },
@@ -15036,6 +16908,10 @@
           "expiresAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "slug": {
+            "type": "string",
+            "default": ""
           }
         }
       },
@@ -15103,6 +16979,8 @@
         "required": [
           "id",
           "name",
+          "slug",
+          "formerSlugs",
           "isPrivate",
           "isEnrolled",
           "isOnline",
@@ -15121,6 +16999,15 @@
           },
           "name": {
             "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "formerSlugs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           },
           "isPrivate": {
             "type": "boolean"
@@ -15238,6 +17125,24 @@
           },
           "subject": {
             "type": "string"
+          }
+        }
+      },
+      "FileEditItem": {
+        "required": [
+          "path",
+          "content"
+        ],
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "content": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -15893,6 +17798,14 @@
           "TagTimestamp"
         ]
       },
+      "ImageTrack": {
+        "enum": [
+          "Pinned",
+          "Main",
+          "Latest",
+          "Minor"
+        ]
+      },
       "ImageUpdateOutcome": {
         "enum": [
           "UpToDate",
@@ -16078,6 +17991,29 @@
           "Stdout",
           "Stderr"
         ]
+      },
+      "MainBuildResponse": {
+        "required": [
+          "commit",
+          "committedAt",
+          "subject"
+        ],
+        "type": "object",
+        "properties": {
+          "commit": {
+            "type": "string"
+          },
+          "committedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "subject": {
+            "type": "string"
+          }
+        }
       },
       "MeResponse": {
         "required": [
@@ -16502,6 +18438,92 @@
         "properties": {
           "tag": {
             "type": "string"
+          }
+        }
+      },
+      "PlacedDeploymentResponse": {
+        "required": [
+          "id",
+          "number",
+          "stackId",
+          "stackName",
+          "environmentId",
+          "status",
+          "trigger",
+          "commit",
+          "queuedAt",
+          "finishedAt",
+          "error",
+          "unchanged"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "number": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "stackId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "stackName": {
+            "type": "string"
+          },
+          "environmentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "$ref": "#/components/schemas/DeploymentStatus"
+          },
+          "trigger": {
+            "$ref": "#/components/schemas/DeploymentTrigger"
+          },
+          "commit": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "queuedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "finishedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "error": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "unchanged": {
+            "type": "boolean"
+          },
+          "commitSubject": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "requestedBy": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -16975,6 +18997,44 @@
           }
         }
       },
+      "ReleaseResponse": {
+        "required": [
+          "version",
+          "name",
+          "publishedAt",
+          "prerelease",
+          "notes",
+          "url"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "publishedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "prerelease": {
+            "type": "boolean"
+          },
+          "notes": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "url": {
+            "type": "string"
+          }
+        }
+      },
       "RemoveRecoveryKeyRequest": {
         "type": "object",
         "properties": {
@@ -17308,6 +19368,15 @@
             "items": {
               "$ref": "#/components/schemas/SecretValueRangeResponse"
             }
+          },
+          "deploymentNumber": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
           }
         }
       },
@@ -17536,6 +19605,14 @@
           }
         }
       },
+      "SignInMethod": {
+        "enum": [
+          "Password",
+          "Passkey",
+          "Discord",
+          null
+        ]
+      },
       "SignInMethodsResponse": {
         "required": [
           "password",
@@ -17671,6 +19748,119 @@
           }
         }
       },
+      "StackBranchResponse": {
+        "required": [
+          "head",
+          "commitsAhead",
+          "moreAhead"
+        ],
+        "type": "object",
+        "properties": {
+          "head": {
+            "type": "string"
+          },
+          "commitsAhead": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "moreAhead": {
+            "type": "boolean"
+          }
+        }
+      },
+      "StackChangeEffectKind": {
+        "enum": [
+          "Create",
+          "Remove",
+          "Recreate",
+          "Restart"
+        ]
+      },
+      "StackChangeEffectResponse": {
+        "required": [
+          "service",
+          "kind",
+          "reason",
+          "file"
+        ],
+        "type": "object",
+        "properties": {
+          "service": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/StackChangeEffectKind"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "file": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "StackChangesResponse": {
+        "required": [
+          "from",
+          "to",
+          "commits",
+          "moreCommits",
+          "files",
+          "effects",
+          "newVolumes",
+          "effectsPartial"
+        ],
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "to": {
+            "type": "string"
+          },
+          "commits": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FileCommitResponse"
+            }
+          },
+          "moreCommits": {
+            "type": "boolean"
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StackFileChangeResponse"
+            }
+          },
+          "effects": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StackChangeEffectResponse"
+            }
+          },
+          "newVolumes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "effectsPartial": {
+            "type": "boolean"
+          }
+        }
+      },
       "StackCommandResponse": {
         "required": [
           "succeeded",
@@ -17693,6 +19883,436 @@
             "items": {
               "type": "string"
             }
+          }
+        }
+      },
+      "StackComposeResponse": {
+        "required": [
+          "services",
+          "mounts",
+          "volumes",
+          "networks",
+          "merged"
+        ],
+        "type": "object",
+        "properties": {
+          "services": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StackServiceResponse"
+            }
+          },
+          "mounts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StackMountResponse"
+            }
+          },
+          "volumes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "networks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StackNetworkResponse"
+            }
+          },
+          "merged": {
+            "type": "boolean"
+          }
+        }
+      },
+      "StackDriftFileResponse": {
+        "required": [
+          "path",
+          "state"
+        ],
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/StackDriftState"
+          }
+        }
+      },
+      "StackDriftResponse": {
+        "required": [
+          "commit",
+          "checked",
+          "unavailable",
+          "detail",
+          "filesChecked",
+          "files"
+        ],
+        "type": "object",
+        "properties": {
+          "commit": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "checked": {
+            "type": "boolean"
+          },
+          "unavailable": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/StackDriftUnavailable"
+              }
+            ]
+          },
+          "detail": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "filesChecked": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StackDriftFileResponse"
+            }
+          }
+        }
+      },
+      "StackDriftState": {
+        "enum": [
+          "Changed",
+          "Missing",
+          "NotAFile",
+          "NotInCommit"
+        ]
+      },
+      "StackDriftUnavailable": {
+        "enum": [
+          "NotDeployed",
+          "Offline",
+          "AgentTooOld",
+          "AgentFailed",
+          "NotOnHost",
+          "CommitUnreadable",
+          null
+        ]
+      },
+      "StackFileChangeKind": {
+        "enum": [
+          "Added",
+          "Removed",
+          "Modified"
+        ]
+      },
+      "StackFileChangeResponse": {
+        "required": [
+          "path",
+          "repositoryPath",
+          "change",
+          "kind",
+          "before",
+          "after"
+        ],
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "repositoryPath": {
+            "type": "string"
+          },
+          "change": {
+            "$ref": "#/components/schemas/StackFileChangeKind"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/StackFileKind"
+          },
+          "before": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "after": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "StackFileContentResponse": {
+        "required": [
+          "file",
+          "commit",
+          "text",
+          "lastCommit"
+        ],
+        "type": "object",
+        "properties": {
+          "file": {
+            "$ref": "#/components/schemas/StackFileResponse"
+          },
+          "commit": {
+            "type": "string"
+          },
+          "text": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "lastCommit": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/FileCommitResponse"
+              }
+            ]
+          }
+        }
+      },
+      "StackFileEditingResponse": {
+        "required": [
+          "canEdit",
+          "unavailable",
+          "needsConfirmation"
+        ],
+        "type": "object",
+        "properties": {
+          "canEdit": {
+            "type": "boolean"
+          },
+          "unavailable": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "needsConfirmation": {
+            "type": "boolean"
+          }
+        }
+      },
+      "StackFileKind": {
+        "enum": [
+          "Text",
+          "Binary",
+          "Encrypted",
+          "Unencrypted",
+          "TooLarge"
+        ]
+      },
+      "StackFileResponse": {
+        "required": [
+          "path",
+          "repositoryPath",
+          "size",
+          "kind",
+          "isExecutable"
+        ],
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "repositoryPath": {
+            "type": "string"
+          },
+          "size": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/StackFileKind"
+          },
+          "isExecutable": {
+            "type": "boolean"
+          }
+        }
+      },
+      "StackFilesEditResponse": {
+        "required": [
+          "committed",
+          "head",
+          "commit",
+          "deploymentId",
+          "deploymentNumber",
+          "files",
+          "effects",
+          "newVolumes",
+          "effectsPartial"
+        ],
+        "type": "object",
+        "properties": {
+          "committed": {
+            "type": "boolean"
+          },
+          "head": {
+            "type": "string"
+          },
+          "commit": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "deploymentId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "deploymentNumber": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StackFileChangeResponse"
+            }
+          },
+          "effects": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StackChangeEffectResponse"
+            }
+          },
+          "newVolumes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "effectsPartial": {
+            "type": "boolean"
+          }
+        }
+      },
+      "StackFileTreeResponse": {
+        "required": [
+          "commit",
+          "subject",
+          "head",
+          "deployedCommit",
+          "commitsAhead",
+          "moreAhead",
+          "directory",
+          "composeFile",
+          "files",
+          "skipped",
+          "compose",
+          "editing"
+        ],
+        "type": "object",
+        "properties": {
+          "commit": {
+            "type": "string"
+          },
+          "subject": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "head": {
+            "type": "string"
+          },
+          "deployedCommit": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "commitsAhead": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "moreAhead": {
+            "type": "boolean"
+          },
+          "directory": {
+            "type": "string"
+          },
+          "composeFile": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StackFileResponse"
+            }
+          },
+          "skipped": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "compose": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/StackComposeResponse"
+              }
+            ]
+          },
+          "editing": {
+            "$ref": "#/components/schemas/StackFileEditingResponse"
+          }
+        }
+      },
+      "StackHostResponse": {
+        "required": [
+          "host",
+          "line"
+        ],
+        "type": "object",
+        "properties": {
+          "host": {
+            "type": "string"
+          },
+          "line": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
           }
         }
       },
@@ -17725,6 +20345,99 @@
             "items": {
               "$ref": "#/components/schemas/DeploymentMarkerResponse"
             }
+          }
+        }
+      },
+      "StackMountKind": {
+        "enum": [
+          "Repository",
+          "Secret",
+          "RuntimeData",
+          "HostPath",
+          "Volume",
+          "Tmpfs",
+          "External",
+          "Interpolated"
+        ]
+      },
+      "StackMountResponse": {
+        "required": [
+          "service",
+          "type",
+          "source",
+          "target",
+          "readOnly",
+          "kind",
+          "repositoryPath",
+          "isDirectory",
+          "files",
+          "line"
+        ],
+        "type": "object",
+        "properties": {
+          "service": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "source": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "target": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "readOnly": {
+            "type": "boolean"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/StackMountKind"
+          },
+          "repositoryPath": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "isDirectory": {
+            "type": "boolean"
+          },
+          "files": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "line": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "StackNetworkResponse": {
+        "required": [
+          "name",
+          "external"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "external": {
+            "type": "boolean"
           }
         }
       },
@@ -18003,6 +20716,74 @@
           }
         }
       },
+      "StackServiceResponse": {
+        "required": [
+          "name",
+          "line",
+          "image",
+          "imageLine",
+          "restart",
+          "hasHealthcheck",
+          "ports",
+          "networks",
+          "hosts"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "line": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "image": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "imageLine": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "restart": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "hasHealthcheck": {
+            "type": "boolean"
+          },
+          "ports": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "networks": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "hosts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StackHostResponse"
+            }
+          }
+        }
+      },
       "StartCliAuthorizationRequest": {
         "required": [
           "clientName",
@@ -18023,6 +20804,261 @@
           "exec": {
             "type": "boolean",
             "default": false
+          }
+        }
+      },
+      "StartUpdateRunRequest": {
+        "required": [
+          "channel",
+          "tag",
+          "label",
+          "components",
+          "containerIds"
+        ],
+        "type": "object",
+        "properties": {
+          "channel": {
+            "$ref": "#/components/schemas/UpdateChannel"
+          },
+          "tag": {
+            "type": "string"
+          },
+          "label": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "components": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SystemComponent"
+            }
+          },
+          "containerIds": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "StartUpdateStepRequest": {
+        "type": "object",
+        "properties": {
+          "uploadBackup": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
+      "SystemComponent": {
+        "enum": [
+          "Aggregator",
+          "Web",
+          "Agent",
+          "DiscordBot"
+        ]
+      },
+      "SystemComponentResponse": {
+        "required": [
+          "component",
+          "containerId",
+          "containerName",
+          "project",
+          "service",
+          "image",
+          "track",
+          "revision",
+          "version",
+          "fromLabel",
+          "running",
+          "dataHostPath"
+        ],
+        "type": "object",
+        "properties": {
+          "component": {
+            "$ref": "#/components/schemas/SystemComponent"
+          },
+          "containerId": {
+            "type": "string"
+          },
+          "containerName": {
+            "type": "string"
+          },
+          "project": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "service": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "image": {
+            "type": "string"
+          },
+          "track": {
+            "$ref": "#/components/schemas/ImageTrack"
+          },
+          "revision": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "version": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "fromLabel": {
+            "type": "string"
+          },
+          "running": {
+            "type": "boolean"
+          },
+          "dataHostPath": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "SystemHostResponse": {
+        "required": [
+          "environmentId",
+          "name",
+          "online",
+          "agentVersion",
+          "problem",
+          "components"
+        ],
+        "type": "object",
+        "properties": {
+          "environmentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "online": {
+            "type": "boolean"
+          },
+          "agentVersion": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "problem": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "components": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SystemComponentResponse"
+            }
+          }
+        }
+      },
+      "SystemReleasesResponse": {
+        "required": [
+          "main",
+          "releases",
+          "mainChanges",
+          "mainChangesTotal",
+          "problem"
+        ],
+        "type": "object",
+        "properties": {
+          "main": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/MainBuildResponse"
+              }
+            ]
+          },
+          "releases": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReleaseResponse"
+            }
+          },
+          "mainChanges": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CommitSummaryResponse"
+            }
+          },
+          "mainChangesTotal": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "problem": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "SystemUpdateOverviewResponse": {
+        "required": [
+          "version",
+          "revision",
+          "hosts",
+          "run",
+          "backupDirectory"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "string"
+          },
+          "revision": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "hosts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SystemHostResponse"
+            }
+          },
+          "run": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/UpdateRunResponse"
+              }
+            ]
+          },
+          "backupDirectory": {
+            "type": "string"
           }
         }
       },
@@ -18220,6 +21256,12 @@
           }
         }
       },
+      "UpdateChannel": {
+        "enum": [
+          "Main",
+          "Release"
+        ]
+      },
       "UpdateComposePolicyRequest": {
         "required": [
           "mode",
@@ -18261,6 +21303,12 @@
           },
           "isPrivate": {
             "type": "boolean"
+          },
+          "slug": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -18313,6 +21361,19 @@
             "format": "int32"
           }
         }
+      },
+      "UpdateItemState": {
+        "enum": [
+          "Pending",
+          "Pulling",
+          "Pulled",
+          "Queued",
+          "Updating",
+          "Updated",
+          "RolledBack",
+          "Failed",
+          "Skipped"
+        ]
       },
       "UpdateMetricsSettingsRequest": {
         "required": [
@@ -18448,6 +21509,192 @@
           }
         }
       },
+      "UpdateRunItemResponse": {
+        "required": [
+          "sequence",
+          "component",
+          "environmentId",
+          "environmentName",
+          "containerId",
+          "containerName",
+          "image",
+          "fromLabel",
+          "state",
+          "message",
+          "log",
+          "changedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "sequence": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "component": {
+            "$ref": "#/components/schemas/SystemComponent"
+          },
+          "environmentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "environmentName": {
+            "type": "string"
+          },
+          "containerId": {
+            "type": "string"
+          },
+          "containerName": {
+            "type": "string"
+          },
+          "image": {
+            "type": "string"
+          },
+          "fromLabel": {
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/UpdateItemState"
+          },
+          "message": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "log": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "changedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "UpdateRunResponse": {
+        "required": [
+          "id",
+          "startedBy",
+          "createdAt",
+          "finishedAt",
+          "channel",
+          "targetTag",
+          "targetLabel",
+          "status",
+          "step",
+          "stepState",
+          "stepStartedAt",
+          "stepMessage",
+          "backupPath",
+          "backupHostPath",
+          "backupSizeBytes",
+          "uploadBackup",
+          "backupObjectKey",
+          "backupDeleted",
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "startedBy": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "finishedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "channel": {
+            "$ref": "#/components/schemas/UpdateChannel"
+          },
+          "targetTag": {
+            "type": "string"
+          },
+          "targetLabel": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/UpdateRunStatus"
+          },
+          "step": {
+            "$ref": "#/components/schemas/UpdateStep"
+          },
+          "stepState": {
+            "$ref": "#/components/schemas/UpdateStepState"
+          },
+          "stepStartedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "stepMessage": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "backupPath": {
+            "type": "string"
+          },
+          "backupHostPath": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "backupSizeBytes": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "uploadBackup": {
+            "type": "boolean"
+          },
+          "backupObjectKey": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "backupDeleted": {
+            "type": "boolean"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UpdateRunItemResponse"
+            }
+          }
+        }
+      },
+      "UpdateRunStatus": {
+        "enum": [
+          "Active",
+          "Completed",
+          "Cancelled"
+        ]
+      },
       "UpdateSigningKeyRequest": {
         "required": [
           "name",
@@ -18469,6 +21716,24 @@
             }
           }
         }
+      },
+      "UpdateStep": {
+        "enum": [
+          "Pull",
+          "Backup",
+          "Aggregator",
+          "Agents",
+          "DiscordBot",
+          "Finish"
+        ]
+      },
+      "UpdateStepState": {
+        "enum": [
+          "Ready",
+          "Running",
+          "Done",
+          "Failed"
+        ]
       },
       "UserDetailsResponse": {
         "required": [
@@ -18526,6 +21791,32 @@
           "twoFactorEnabled": {
             "type": "boolean",
             "default": false
+          },
+          "lastSignInAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "lastSignInMethod": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SignInMethod"
+              }
+            ]
+          },
+          "roles": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/RoleAssignmentResponse"
+            }
           }
         }
       },
@@ -18661,6 +21952,9 @@
       "name": "CLI"
     },
     {
+      "name": "SystemUpdate"
+    },
+    {
       "name": "Environments"
     },
     {
@@ -18676,13 +21970,13 @@
       "name": "Secrets"
     },
     {
+      "name": "Stacks"
+    },
+    {
       "name": "Git connections"
     },
     {
       "name": "Repositories"
-    },
-    {
-      "name": "Stacks"
     },
     {
       "name": "Compose policy"

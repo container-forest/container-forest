@@ -20,6 +20,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/info": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetAggregatorInfo"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/users/{id}/two-factor": {
         parameters: {
             query?: never;
@@ -916,6 +932,166 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/system/update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetSystemUpdate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/system/update/releases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetSystemReleases"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/system/update/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetUpdateRun"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/system/update/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["StartUpdateRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/system/update/runs/{id}/step": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["StartUpdateStep"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/system/update/runs/{id}/advance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AdvanceUpdateRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/system/update/runs/{id}/items/{sequence}/skip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["SkipUpdateRunItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/system/update/runs/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CancelUpdateRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/system/update/runs/{id}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CompleteUpdateRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/system/update/runs/{id}/delete-backup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["DeleteUpdateRunBackup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/environments": {
         parameters: {
             query?: never;
@@ -1052,6 +1228,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["ListContainers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/environments/{id}/containers/{containerId}/details": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetContainerDetails"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1382,6 +1574,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/stacks/{id}/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListStackFiles"];
+        put: operations["EditStackFiles"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/stacks/{id}/files/content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetStackFileContent"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/stacks/{id}/files/changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetStackFileChanges"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/stacks/{id}/files/drift": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetStackFileDrift"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/recovery-keys": {
         parameters: {
             query?: never;
@@ -1574,6 +1830,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/stacks/{id}/branch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetStackBranch"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/stacks/{id}/source": {
         parameters: {
             query?: never;
@@ -1760,6 +2032,38 @@ export interface paths {
         get: operations["ListDeployments"];
         put?: never;
         post: operations["DeployStack"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/deployments/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetDeploymentOverview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/stacks/{id}/deployments/{number}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetDeploymentByNumber"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2221,6 +2525,10 @@ export interface components {
             /** Format: uuid */
             stackId: null | string;
         };
+        AggregatorInfoResponse: {
+            version: string;
+            revision?: null | string;
+        };
         AggregatorSigningKeyResponse: {
             /** Format: uuid */
             id: string;
@@ -2266,7 +2574,7 @@ export interface components {
             exec: boolean;
         };
         /** @enum {unknown} */
-        AuditAction: "SignedIn" | "SignInFailed" | "SignedOut" | "PasswordChanged" | "DiscordLinked" | "DiscordUnlinked" | "TwoFactorEnabled" | "TwoFactorDisabled" | "RecoveryCodesGenerated" | "UserCreated" | "UserRenamed" | "UserDeactivated" | "UserActivated" | "AdminGranted" | "AdminRevoked" | "PasswordReset" | "UserUnlocked" | "TwoFactorReset" | "RoleGranted" | "RoleChanged" | "RoleRevoked" | "ApiTokenCreated" | "ApiTokenRevoked" | "SigningKeyAdded" | "SigningKeyChanged" | "SigningKeyRemoved" | "EnvironmentCreated" | "EnvironmentUpdated" | "ComposePolicyChanged" | "EnvironmentRemoved" | "EnrollmentTokenIssued" | "AgentRevoked" | "StackCreated" | "StackRemoved" | "StackSourceChanged" | "DeployHookCreated" | "DeployHookRemoved" | "StackRestarted" | "StackTakenDown" | "StackEndorsementChanged" | "StackPolicyAllowancesChanged" | "StackPolicyUnrestrictedChanged" | "StackHoldReleased" | "ImagePolicyAdded" | "ImagePolicyChanged" | "ImagePolicyRemoved" | "ImagePinned" | "ImageUnpinned" | "ImageHookCreated" | "ImageHookRemoved" | "UnmanagedStackStarted" | "UnmanagedStackPulled" | "UnmanagedStackRestarted" | "UnmanagedStackTakenDown" | "DeploymentQueued" | "ContainerStarted" | "ContainerStopped" | "ContainerRestarted" | "ContainerRemoved" | "ContainerExecStarted" | "ContainerExecEnded" | "ContainerAttachStarted" | "ContainerAttachEnded" | "ContainerTerminalClosed" | "SecretsDecrypted" | "SecretRevealed" | "SecretRevealedUnverified" | "SecretEdited" | "RecoveryKeyRegistered" | "RecoveryKeyRemoved" | "ReencryptionRun" | "ReencryptionCommitted" | "ReencryptionFailed" | "IdentityConfirmed" | "SettingsChanged" | "BackupRequested" | "GitPushCredentialChanged" | "AggregatorSigningKeyRotated" | "AggregatorSigningKeyTokenSigned";
+        AuditAction: "SignedIn" | "SignInFailed" | "SignedOut" | "PasswordChanged" | "DiscordLinked" | "DiscordUnlinked" | "TwoFactorEnabled" | "TwoFactorDisabled" | "RecoveryCodesGenerated" | "UserCreated" | "UserRenamed" | "UserDeactivated" | "UserActivated" | "AdminGranted" | "AdminRevoked" | "PasswordReset" | "UserUnlocked" | "TwoFactorReset" | "RoleGranted" | "RoleChanged" | "RoleRevoked" | "ApiTokenCreated" | "ApiTokenRevoked" | "SigningKeyAdded" | "SigningKeyChanged" | "SigningKeyRemoved" | "EnvironmentCreated" | "EnvironmentUpdated" | "ComposePolicyChanged" | "EnvironmentRemoved" | "EnrollmentTokenIssued" | "AgentRevoked" | "StackCreated" | "StackRemoved" | "StackSourceChanged" | "DeployHookCreated" | "DeployHookRemoved" | "StackRestarted" | "StackTakenDown" | "StackEndorsementChanged" | "StackPolicyAllowancesChanged" | "StackPolicyUnrestrictedChanged" | "StackFilesEdited" | "StackHoldReleased" | "ImagePolicyAdded" | "ImagePolicyChanged" | "ImagePolicyRemoved" | "ImagePinned" | "ImageUnpinned" | "ImageHookCreated" | "ImageHookRemoved" | "UnmanagedStackStarted" | "UnmanagedStackPulled" | "UnmanagedStackRestarted" | "UnmanagedStackTakenDown" | "DeploymentQueued" | "ContainerStarted" | "ContainerStopped" | "ContainerRestarted" | "ContainerRemoved" | "ContainerExecStarted" | "ContainerExecEnded" | "ContainerAttachStarted" | "ContainerAttachEnded" | "ContainerTerminalClosed" | "SecretsDecrypted" | "SecretRevealed" | "SecretRevealedUnverified" | "SecretEdited" | "RecoveryKeyRegistered" | "RecoveryKeyRemoved" | "ReencryptionRun" | "ReencryptionCommitted" | "ReencryptionFailed" | "IdentityConfirmed" | "SettingsChanged" | "BackupRequested" | "GitPushCredentialChanged" | "AggregatorSigningKeyRotated" | "AggregatorSigningKeyTokenSigned" | "SystemUpdateStarted" | "SystemUpdateStepStarted" | "SystemUpdateItemSkipped" | "SystemUpdateCancelled" | "SystemUpdateCompleted";
         /** @enum {unknown} */
         AuditCategory: "Account" | "Users" | "Tokens" | "Environments" | "Stacks" | "Deployments" | "Containers" | "Secrets" | "System";
         /** @enum {unknown} */
@@ -2397,7 +2705,14 @@ export interface components {
             userName: null | string;
         };
         /** @enum {unknown} */
-        CommitEndorsement: "NotChecked" | "Signed" | "ApprovedUnsigned" | "ImageUpdate" | "SecretEdit" | "Reencryption" | "AlreadyDeployed" | "Rejected";
+        CommitEndorsement: "NotChecked" | "Signed" | "ApprovedUnsigned" | "ImageUpdate" | "SecretEdit" | "Reencryption" | "AlreadyDeployed" | "Rejected" | "FileEdit";
+        CommitSummaryResponse: {
+            commit: string;
+            subject: string;
+        };
+        CompleteUpdateRunRequest: {
+            deleteBackup: boolean;
+        };
         /** @enum {unknown} */
         ComposePolicyMode: "Off" | "Audit" | "Enforce";
         ComposePolicyResponse: {
@@ -2414,6 +2729,46 @@ export interface components {
         ConfirmWithPasswordRequest: {
             password: string;
             code?: null | string;
+        };
+        ContainerDetailsResponse: {
+            id: string;
+            image: string;
+            imageId: string;
+            entrypoint: string[];
+            command: string[];
+            workingDir: null | string;
+            user: null | string;
+            hostname: null | string;
+            restartPolicy: string;
+            /** Format: int32 */
+            restartMaxRetries: number | string;
+            /** Format: int32 */
+            restartCount: number | string;
+            /** Format: date-time */
+            startedAt: null | string;
+            /** Format: date-time */
+            finishedAt: null | string;
+            /** Format: int32 */
+            exitCode: number | string;
+            ports: components["schemas"]["ContainerPortResponse"][];
+            mounts: components["schemas"]["ContainerMountResponse"][];
+            labels: {
+                [key: string]: string;
+            };
+            envNames: string[];
+            networks: components["schemas"]["ContainerNetworkResponse"][];
+            health: null | components["schemas"]["ContainerHealthResponse"];
+        };
+        ContainerHealthResponse: {
+            status: string;
+            /** Format: int32 */
+            failingStreak: number | string;
+            test: string[];
+            /** Format: date-time */
+            lastCheckAt: null | string;
+            /** Format: int32 */
+            lastExitCode: null | number | string;
+            lastOutput: null | string;
         };
         ContainerLogEventResponse: {
             lines: components["schemas"]["ContainerLogLineResponse"][];
@@ -2434,6 +2789,25 @@ export interface components {
             series: null | components["schemas"]["ContainerSeriesResponse"];
             deployments: components["schemas"]["DeploymentMarkerResponse"][];
         };
+        ContainerMountResponse: {
+            type: string;
+            source: null | string;
+            name: null | string;
+            destination: string;
+            readOnly: boolean;
+        };
+        ContainerNetworkResponse: {
+            name: string;
+            ipAddress: null | string;
+            aliases: string[];
+        };
+        ContainerPortResponse: {
+            /** Format: int32 */
+            port: number | string;
+            protocol: string;
+            hostIp: null | string;
+            hostPort: null | string;
+        };
         ContainerResponse: {
             id: string;
             name: string;
@@ -2449,6 +2823,7 @@ export interface components {
             canRemove: boolean;
             canExec: boolean;
             canAttach: boolean;
+            completed: boolean;
         };
         ContainerSeriesResponse: {
             name: string;
@@ -2489,6 +2864,7 @@ export interface components {
         CreateEnvironmentRequest: {
             name: string;
             isPrivate: boolean;
+            slug?: null | string;
         };
         CreateGitConnectionRequest: {
             name: string;
@@ -2657,6 +3033,13 @@ export interface components {
             endorsement: components["schemas"]["EndorsementResponse"];
             /** @default false */
             unchanged: boolean;
+            /**
+             * Format: int32
+             * @default 0
+             */
+            number: number | string;
+            commitSubject?: null | string;
+            requestedBy?: null | string;
         };
         /** @enum {unknown} */
         DeploymentLogLevel: "Info" | "Warning" | "Error";
@@ -2673,6 +3056,10 @@ export interface components {
             at: string;
             status: components["schemas"]["DeploymentStatus"];
             commit: null | string;
+        };
+        DeploymentOverviewResponse: {
+            recent: components["schemas"]["PlacedDeploymentResponse"][];
+            latest: components["schemas"]["PlacedDeploymentResponse"][];
         };
         DeploymentResponse: {
             /** Format: uuid */
@@ -2692,11 +3079,18 @@ export interface components {
             signedBy: null | string;
             /** @default false */
             unchanged: boolean;
+            /**
+             * Format: int32
+             * @default 0
+             */
+            number: number | string;
+            commitSubject?: null | string;
+            requestedBy?: null | string;
         };
         /** @enum {unknown} */
         DeploymentStatus: "Queued" | "Running" | "Succeeded" | "Failed" | "Cancelled";
         /** @enum {unknown} */
-        DeploymentTrigger: "Manual" | "Webhook" | "Rehydrate" | "DeployHook" | "ImageUpdate" | "Rollback" | "SecretEdit";
+        DeploymentTrigger: "Manual" | "Webhook" | "Rehydrate" | "DeployHook" | "ImageUpdate" | "Rollback" | "SecretEdit" | "FileEdit";
         DeployOnPushRequest: {
             enabled: boolean;
         };
@@ -2743,11 +3137,19 @@ export interface components {
             dryRun: boolean;
             confirmation?: null | string;
         };
+        EditStackFilesRequest: {
+            baseCommit: string;
+            files: components["schemas"]["FileEditItem"][];
+            message?: null | string;
+            /** @default false */
+            dryRun: boolean;
+            confirmation?: null | string;
+        };
         EnableTwoFactorRequest: {
             code: string;
         };
         /** @enum {unknown} */
-        EndorsementProblem: "Unsigned" | "UnsupportedSignature" | "UnknownKey" | "InvalidSignature" | "KeyOutsideScope" | "SignerMayNotDeploy" | "NotDescendant" | "ApprovalOutdated" | "ImageUpdateMismatch" | "SecretEditMismatch" | "ReencryptionMismatch" | null;
+        EndorsementProblem: "Unsigned" | "UnsupportedSignature" | "UnknownKey" | "InvalidSignature" | "KeyOutsideScope" | "SignerMayNotDeploy" | "NotDescendant" | "ApprovalOutdated" | "ImageUpdateMismatch" | "SecretEditMismatch" | "ReencryptionMismatch" | "FileEditMismatch" | null;
         EndorsementResponse: {
             status: components["schemas"]["CommitEndorsement"];
             problem: null | components["schemas"]["EndorsementProblem"];
@@ -2760,6 +3162,8 @@ export interface components {
             secretEditId?: null | string;
             /** Format: uuid */
             reencryptionId?: null | string;
+            /** Format: uuid */
+            fileEditId?: null | string;
         };
         EnrollmentTokenResponse: {
             enrollmentToken: string;
@@ -2773,6 +3177,8 @@ export interface components {
             enrollmentToken: string;
             /** Format: date-time */
             expiresAt: string;
+            /** @default  */
+            slug: string;
         };
         EnvironmentMetricsResponse: {
             window: components["schemas"]["MetricsWindowResponse"];
@@ -2788,6 +3194,8 @@ export interface components {
             /** Format: uuid */
             id: string;
             name: string;
+            slug: string;
+            formerSlugs: string[];
             isPrivate: boolean;
             isEnrolled: boolean;
             isOnline: boolean;
@@ -2819,6 +3227,10 @@ export interface components {
             /** Format: date-time */
             when: string;
             subject: string;
+        };
+        FileEditItem: {
+            path: string;
+            content: null | string;
         };
         FilesystemSeriesResponse: {
             mountPoint: string;
@@ -2947,6 +3359,8 @@ export interface components {
         /** @enum {unknown} */
         ImageTagOrder: "ImageCreated" | "TagTimestamp";
         /** @enum {unknown} */
+        ImageTrack: "Pinned" | "Main" | "Latest" | "Minor";
+        /** @enum {unknown} */
         ImageUpdateOutcome: "UpToDate" | "WouldUpdate" | "Updated" | "Pinned" | "Held" | "Waiting" | "Failed";
         /** @enum {unknown} */
         ImageUpdateReason: "Policy" | "Hook" | "User";
@@ -2991,6 +3405,12 @@ export interface components {
         };
         /** @enum {unknown} */
         LogStream: "Stdout" | "Stderr";
+        MainBuildResponse: {
+            commit: string;
+            /** Format: date-time */
+            committedAt: null | string;
+            subject: string;
+        };
         MeResponse: {
             /** Format: uuid */
             id: string;
@@ -3111,6 +3531,28 @@ export interface components {
         PinImageRequest: {
             tag: string;
         };
+        PlacedDeploymentResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: int32 */
+            number: number | string;
+            /** Format: uuid */
+            stackId: string;
+            stackName: string;
+            /** Format: uuid */
+            environmentId: string;
+            status: components["schemas"]["DeploymentStatus"];
+            trigger: components["schemas"]["DeploymentTrigger"];
+            commit: null | string;
+            /** Format: date-time */
+            queuedAt: string;
+            /** Format: date-time */
+            finishedAt: null | string;
+            error: null | string;
+            unchanged: boolean;
+            commitSubject?: null | string;
+            requestedBy?: null | string;
+        };
         PolicyUnrestrictedRequest: {
             enabled: boolean;
         };
@@ -3221,6 +3663,15 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
         };
+        ReleaseResponse: {
+            version: string;
+            name: string;
+            /** Format: date-time */
+            publishedAt: null | string;
+            prerelease: boolean;
+            notes: null | string;
+            url: string;
+        };
         RemoveRecoveryKeyRequest: {
             confirmation?: null | string;
         };
@@ -3306,6 +3757,8 @@ export interface components {
             becomingPlain: string[];
             newPlain: string[];
             encryptedValues: components["schemas"]["SecretValueRangeResponse"][];
+            /** Format: int32 */
+            deploymentNumber?: null | number | string;
         };
         /** @enum {unknown} */
         SecretKeyKind: "Environment" | "Stack" | "Unknown" | "Recovery" | "RemovedRecovery";
@@ -3360,6 +3813,8 @@ export interface components {
             /** Format: date-time */
             lastUsedAt: null | string;
         };
+        /** @enum {unknown} */
+        SignInMethod: "Password" | "Passkey" | "Discord" | null;
         SignInMethodsResponse: {
             password: boolean;
             passkey: boolean;
@@ -3398,16 +3853,148 @@ export interface components {
             /** Format: byte */
             content: string;
         };
+        StackBranchResponse: {
+            head: string;
+            /** Format: int32 */
+            commitsAhead: null | number | string;
+            moreAhead: boolean;
+        };
+        /** @enum {unknown} */
+        StackChangeEffectKind: "Create" | "Remove" | "Recreate" | "Restart";
+        StackChangeEffectResponse: {
+            service: string;
+            kind: components["schemas"]["StackChangeEffectKind"];
+            reason: string;
+            file: null | string;
+        };
+        StackChangesResponse: {
+            from: null | string;
+            to: string;
+            commits: components["schemas"]["FileCommitResponse"][];
+            moreCommits: boolean;
+            files: components["schemas"]["StackFileChangeResponse"][];
+            effects: components["schemas"]["StackChangeEffectResponse"][];
+            newVolumes: string[];
+            effectsPartial: boolean;
+        };
         StackCommandResponse: {
             succeeded: boolean;
             error: null | string;
             output: string[];
+        };
+        StackComposeResponse: {
+            services: components["schemas"]["StackServiceResponse"][];
+            mounts: components["schemas"]["StackMountResponse"][];
+            volumes: string[];
+            networks: components["schemas"]["StackNetworkResponse"][];
+            merged: boolean;
+        };
+        StackDriftFileResponse: {
+            path: string;
+            state: components["schemas"]["StackDriftState"];
+        };
+        StackDriftResponse: {
+            commit: null | string;
+            checked: boolean;
+            unavailable: null | components["schemas"]["StackDriftUnavailable"];
+            detail: null | string;
+            /** Format: int32 */
+            filesChecked: number | string;
+            files: components["schemas"]["StackDriftFileResponse"][];
+        };
+        /** @enum {unknown} */
+        StackDriftState: "Changed" | "Missing" | "NotAFile" | "NotInCommit";
+        /** @enum {unknown} */
+        StackDriftUnavailable: "NotDeployed" | "Offline" | "AgentTooOld" | "AgentFailed" | "NotOnHost" | "CommitUnreadable" | null;
+        /** @enum {unknown} */
+        StackFileChangeKind: "Added" | "Removed" | "Modified";
+        StackFileChangeResponse: {
+            path: string;
+            repositoryPath: string;
+            change: components["schemas"]["StackFileChangeKind"];
+            kind: components["schemas"]["StackFileKind"];
+            before: null | string;
+            after: null | string;
+        };
+        StackFileContentResponse: {
+            file: components["schemas"]["StackFileResponse"];
+            commit: string;
+            text: null | string;
+            lastCommit: null | components["schemas"]["FileCommitResponse"];
+        };
+        StackFileEditingResponse: {
+            canEdit: boolean;
+            unavailable: null | string;
+            needsConfirmation: boolean;
+        };
+        /** @enum {unknown} */
+        StackFileKind: "Text" | "Binary" | "Encrypted" | "Unencrypted" | "TooLarge";
+        StackFileResponse: {
+            path: string;
+            repositoryPath: string;
+            /** Format: int64 */
+            size: number | string;
+            kind: components["schemas"]["StackFileKind"];
+            isExecutable: boolean;
+        };
+        StackFilesEditResponse: {
+            committed: boolean;
+            head: string;
+            commit: null | string;
+            /** Format: uuid */
+            deploymentId: null | string;
+            /** Format: int32 */
+            deploymentNumber: null | number | string;
+            files: components["schemas"]["StackFileChangeResponse"][];
+            effects: components["schemas"]["StackChangeEffectResponse"][];
+            newVolumes: string[];
+            effectsPartial: boolean;
+        };
+        StackFileTreeResponse: {
+            commit: string;
+            subject: null | string;
+            head: string;
+            deployedCommit: null | string;
+            /** Format: int32 */
+            commitsAhead: null | number | string;
+            moreAhead: boolean;
+            directory: string;
+            composeFile: string;
+            files: components["schemas"]["StackFileResponse"][];
+            skipped: string[];
+            compose: null | components["schemas"]["StackComposeResponse"];
+            editing: components["schemas"]["StackFileEditingResponse"];
+        };
+        StackHostResponse: {
+            host: string;
+            /** Format: int32 */
+            line: number | string;
         };
         StackMetricsResponse: {
             window: components["schemas"]["MetricsWindowResponse"];
             containers: components["schemas"]["ContainerSeriesResponse"][];
             volumes: components["schemas"]["VolumeUsageResponse"][];
             deployments: components["schemas"]["DeploymentMarkerResponse"][];
+        };
+        /** @enum {unknown} */
+        StackMountKind: "Repository" | "Secret" | "RuntimeData" | "HostPath" | "Volume" | "Tmpfs" | "External" | "Interpolated";
+        StackMountResponse: {
+            service: string;
+            type: string;
+            source: null | string;
+            target: null | string;
+            readOnly: boolean;
+            kind: components["schemas"]["StackMountKind"];
+            repositoryPath: null | string;
+            isDirectory: boolean;
+            /** Format: int32 */
+            files: number | string;
+            /** Format: int32 */
+            line: number | string;
+        };
+        StackNetworkResponse: {
+            name: string;
+            external: boolean;
         };
         StackPolicyReportResponse: {
             /** Format: uuid */
@@ -3473,6 +4060,19 @@ export interface components {
             canEdit: boolean;
             editUnavailable: null | string;
         };
+        StackServiceResponse: {
+            name: string;
+            /** Format: int32 */
+            line: number | string;
+            image: null | string;
+            /** Format: int32 */
+            imageLine: number | string;
+            restart: null | string;
+            hasHealthcheck: boolean;
+            ports: string[];
+            networks: string[];
+            hosts: components["schemas"]["StackHostResponse"][];
+        };
         StartCliAuthorizationRequest: {
             clientName: string;
             hostName: string;
@@ -3480,6 +4080,57 @@ export interface components {
             secrets: boolean;
             /** @default false */
             exec: boolean;
+        };
+        StartUpdateRunRequest: {
+            channel: components["schemas"]["UpdateChannel"];
+            tag: string;
+            label: null | string;
+            components: components["schemas"]["SystemComponent"][];
+            containerIds: null | string[];
+        };
+        StartUpdateStepRequest: {
+            /** @default false */
+            uploadBackup: boolean;
+        };
+        /** @enum {unknown} */
+        SystemComponent: "Aggregator" | "Web" | "Agent" | "DiscordBot";
+        SystemComponentResponse: {
+            component: components["schemas"]["SystemComponent"];
+            containerId: string;
+            containerName: string;
+            project: null | string;
+            service: null | string;
+            image: string;
+            track: components["schemas"]["ImageTrack"];
+            revision: null | string;
+            version: null | string;
+            fromLabel: string;
+            running: boolean;
+            dataHostPath: null | string;
+        };
+        SystemHostResponse: {
+            /** Format: uuid */
+            environmentId: string;
+            name: string;
+            online: boolean;
+            agentVersion: null | string;
+            problem: null | string;
+            components: components["schemas"]["SystemComponentResponse"][];
+        };
+        SystemReleasesResponse: {
+            main: null | components["schemas"]["MainBuildResponse"];
+            releases: components["schemas"]["ReleaseResponse"][];
+            mainChanges: components["schemas"]["CommitSummaryResponse"][];
+            /** Format: int32 */
+            mainChangesTotal: number | string;
+            problem: null | string;
+        };
+        SystemUpdateOverviewResponse: {
+            version: string;
+            revision: null | string;
+            hosts: components["schemas"]["SystemHostResponse"][];
+            run: null | components["schemas"]["UpdateRunResponse"];
+            backupDirectory: string;
         };
         TwoFactorChallengeResponse: {
             /** Format: double */
@@ -3523,6 +4174,8 @@ export interface components {
             secretAccessKey: null | string;
             confirmation: null | string;
         };
+        /** @enum {unknown} */
+        UpdateChannel: "Main" | "Release";
         UpdateComposePolicyRequest: {
             mode: components["schemas"]["ComposePolicyMode"];
             dataRoot: string;
@@ -3532,6 +4185,7 @@ export interface components {
         UpdateEnvironmentRequest: {
             name: string;
             isPrivate: boolean;
+            slug?: null | string;
         };
         UpdateGitConnectionRequest: {
             name: string;
@@ -3544,6 +4198,8 @@ export interface components {
             /** Format: int32 */
             pollingIntervalMinutes: number | string;
         };
+        /** @enum {unknown} */
+        UpdateItemState: "Pending" | "Pulling" | "Pulled" | "Queued" | "Updating" | "Updated" | "RolledBack" | "Failed" | "Skipped";
         UpdateMetricsSettingsRequest: {
             /** Format: int32 */
             minuteRetentionDays: number | string;
@@ -3576,10 +4232,59 @@ export interface components {
             /** Format: uuid */
             connectionId: null | string;
         };
+        UpdateRunItemResponse: {
+            /** Format: int32 */
+            sequence: number | string;
+            component: components["schemas"]["SystemComponent"];
+            /** Format: uuid */
+            environmentId: string;
+            environmentName: string;
+            containerId: string;
+            containerName: string;
+            image: string;
+            fromLabel: string;
+            state: components["schemas"]["UpdateItemState"];
+            message: null | string;
+            log: null | string;
+            /** Format: date-time */
+            changedAt: string;
+        };
+        UpdateRunResponse: {
+            /** Format: uuid */
+            id: string;
+            startedBy: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            finishedAt: null | string;
+            channel: components["schemas"]["UpdateChannel"];
+            targetTag: string;
+            targetLabel: string;
+            status: components["schemas"]["UpdateRunStatus"];
+            step: components["schemas"]["UpdateStep"];
+            stepState: components["schemas"]["UpdateStepState"];
+            /** Format: date-time */
+            stepStartedAt: null | string;
+            stepMessage: null | string;
+            backupPath: string;
+            backupHostPath: null | string;
+            /** Format: int64 */
+            backupSizeBytes: null | number | string;
+            uploadBackup: boolean;
+            backupObjectKey: null | string;
+            backupDeleted: boolean;
+            items: components["schemas"]["UpdateRunItemResponse"][];
+        };
+        /** @enum {unknown} */
+        UpdateRunStatus: "Active" | "Completed" | "Cancelled";
         UpdateSigningKeyRequest: {
             name: string;
             environmentIds: null | string[];
         };
+        /** @enum {unknown} */
+        UpdateStep: "Pull" | "Backup" | "Aggregator" | "Agents" | "DiscordBot" | "Finish";
+        /** @enum {unknown} */
+        UpdateStepState: "Ready" | "Running" | "Done" | "Failed";
         UserDetailsResponse: {
             user: components["schemas"]["UserResponse"];
             roleAssignments: components["schemas"]["RoleAssignmentResponse"][];
@@ -3596,6 +4301,10 @@ export interface components {
             lockedOutUntil: null | string;
             /** @default false */
             twoFactorEnabled: boolean;
+            /** Format: date-time */
+            lastSignInAt?: null | string;
+            lastSignInMethod?: null | components["schemas"]["SignInMethod"];
+            roles?: null | components["schemas"]["RoleAssignmentResponse"][];
         };
         VolumeUsageResponse: {
             name: string;
@@ -3662,6 +4371,35 @@ export interface operations {
             };
             /** @description Forbidden */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetAggregatorInfo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AggregatorInfoResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -6943,6 +7681,553 @@ export interface operations {
             };
         };
     };
+    GetSystemUpdate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SystemUpdateOverviewResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetSystemReleases: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SystemReleasesResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetUpdateRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdateRunResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    StartUpdateRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartUpdateRunRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdateRunResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    StartUpdateStep: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": null | components["schemas"]["StartUpdateStepRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdateRunResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    AdvanceUpdateRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdateRunResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SkipUpdateRunItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                sequence: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdateRunResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CancelUpdateRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdateRunResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CompleteUpdateRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CompleteUpdateRunRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdateRunResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    DeleteUpdateRunBackup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdateRunResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     ListEnvironments: {
         parameters: {
             query?: never;
@@ -7703,6 +8988,92 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Bad Gateway */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Gateway Timeout */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetContainerDetails: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                containerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContainerDetailsResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -9468,6 +10839,323 @@ export interface operations {
             };
         };
     };
+    ListStackFiles: {
+        parameters: {
+            query?: {
+                commit?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StackFileTreeResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    EditStackFiles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EditStackFilesRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StackFilesEditResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetStackFileContent: {
+        parameters: {
+            query: {
+                path: string;
+                commit?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StackFileContentResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetStackFileChanges: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StackChangesResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetStackFileDrift: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StackDriftResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     ListRecoveryKeys: {
         parameters: {
             query?: never;
@@ -10755,6 +12443,64 @@ export interface operations {
             };
         };
     };
+    GetStackBranch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StackBranchResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     ChangeStackSource: {
         parameters: {
             query?: never;
@@ -11772,6 +13518,105 @@ export interface operations {
             };
             /** @description Service Unavailable */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetDeploymentOverview: {
+        parameters: {
+            query?: {
+                recent?: number | string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeploymentOverviewResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetDeploymentByNumber: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                number: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeploymentDetailsResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

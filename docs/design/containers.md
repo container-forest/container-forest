@@ -6,7 +6,12 @@ Aggregator paths are relative to `src/Aggregator`.
 
 - **Environments** are created and deleted only by administrators. An administrator or the environment's administrator (ADR-0012) issues enrollment tokens, revokes the agent and changes the environment.
 - **Visibility:** environment and container lists are filtered by `AccessPolicy`. An inaccessible environment is a 404, not a 403, and no request reaches the agent.
+- **Slugs** (ADR-0026): every environment has a `Slug` for the panel's URLs, `^[a-z0-9][a-z0-9-]*\z`, up to 63 characters, unique. `DockerEnvironment.SlugFrom` makes it from the name on creation (with `-2`, `-3`… when taken, `UniqueSlug`); renaming the environment keeps it. Whoever changes the environment can change it (`UpdateEnvironmentRequest.slug`); the old one goes to `FormerSlugs` (at most 20), which the panel redirects. A slug another environment has now is a 409; one it had before is taken over (`ClaimSlug`). Environments from before slugs get one at the aggregator's start (`EnvironmentSlugs.FillMissingAsync` after the migrations).
 - **Finding a container** (`ContainerLookup`) works as in the docker CLI: the full id, then the exact name, then a unique id prefix (an ambiguous prefix is a 409).
+
+## Completed Compose jobs
+
+The container list reports `completed` for an exited container with code zero when a dependent in the same Compose project names its service with the `service_completed_successfully` condition. The agent reads the condition from the dependent's `com.docker.compose.depends_on` label and the exit code from Docker's container summary. Older agents leave the flag false. The labels describe the containers as created. If a change only edits a service’s dependency conditions, recreate the dependent container when Compose keeps it with the old labels.
 
 ## Container actions
 
@@ -67,6 +72,14 @@ Ending a session is a close handshake, never a cancelled socket call: on Kestrel
 - **Failures:** if Docker is unreachable or closes the stream, retry in 5 s. Events while disconnected are lost: panels reread everything after the agent reconnects anyway.
 
 **On the aggregator:** a `ContainerEvent` goes to `ContainerEventCoalescer`: at most one `ContainersChanged` per environment per 500 ms, since `compose up` produces a create and a start for every container and each reread is a `ListContainers` on the agent. `ContainerIncidentWatch` takes the event's content (action, container state) for notifications.
+
+## Details
+
+`GET /api/environments/{id}/containers/{container}/details` (`ContainerInspectionService`) is docker inspect for the panel's *Details* tab: image and image id, command and entrypoint, working directory, user, hostname, restart policy and count, start and stop times, exit code, ports, mounts, networks, labels, the health check with its last result, and the names of environment variables.
+
+- **The agent** (`InspectContainer` → `ContainerDetails`, `ContainerDetailsMapper`) drops the values of environment variables: they may be secrets, so they never leave the host. It cuts the health check's output to 2 KB. An older agent answers `ERROR_CODE_UNSUPPORTED` (501).
+- **Access** is as for logs: `ViewLogs` on the stack, or on the environment outside managed stacks. A command line, a label or a check's output can carry a secret the way a log can.
+- Nothing is stored; the panel keys the query by the container's id, state and health from the list, so it reloads when those change.
 
 ## Logs
 

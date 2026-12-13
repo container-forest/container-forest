@@ -4,6 +4,8 @@ name: CLI
 # builds for Linux x64 only; a release (workflow Release calls this one with its tag vX.Y.Z) builds every platform
 # and attaches the binaries and SHA256SUMS to the GitHub release that release-please created. The CLI has the
 # system's version, from Directory.Build.props. Releases before 0.8.0 were tagged cli-v<version>.
+# SHA256SUMS is signed with the secret CLI_RELEASE_SIGNING_KEY (SHA256SUMS.sig); 'forest cli update' installs only
+# releases signed by the key built into it, src/Cli/Updates/cli-release-key.pem (ADR-0029).
 
 on:
   pull_request:
@@ -26,6 +28,10 @@ on:
         description: The release tag, e.g. v0.8.0.
         type: string
         required: true
+    secrets:
+      CLI_RELEASE_SIGNING_KEY:
+        description: The ECDSA P-256 private key (PEM) that signs SHA256SUMS.
+        required: false
 
 permissions:
   contents: read
@@ -111,3 +117,34 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ inputs.tag }}
         run: gh release upload "$RELEASE_TAG" dist/* --repo "$GITHUB_REPOSITORY" --clobber
+
+      # Only the public key, to check the signature against what the CLI trusts.
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: src/Cli/Updates/cli-release-key.pem
+          sparse-checkout-cone-mode: false
+          path: source
+
+      # After the binaries are attached, so a missing key still publishes them; the run then fails, and
+      # 'forest cli update' refuses the release until it is signed (run this workflow by hand with the tag).
+      - name: Sign the checksums
+        working-directory: dist
+        env:
+          SIGNING_KEY: ${{ secrets.CLI_RELEASE_SIGNING_KEY }}
+        run: |
+          if [[ -z "$SIGNING_KEY" ]]; then
+            echo "::error::The secret CLI_RELEASE_SIGNING_KEY is not set: 'forest cli update' will refuse this release."
+            exit 1
+          fi
+          umask 077
+          key="$RUNNER_TEMP/cli-release-key.pem"
+          printf '%s\n' "$SIGNING_KEY" > "$key"
+          openssl dgst -sha256 -sign "$key" -out SHA256SUMS.sig SHA256SUMS
+          rm -f "$key"
+          openssl dgst -sha256 -verify "$GITHUB_WORKSPACE/source/src/Cli/Updates/cli-release-key.pem" -signature SHA256SUMS.sig SHA256SUMS
+
+      - name: Attach the signature
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: gh release upload "$RELEASE_TAG" dist/SHA256SUMS.sig --repo "$GITHUB_REPOSITORY" --clobber

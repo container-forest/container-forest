@@ -1,4 +1,5 @@
 using ContainerForest.Aggregator.Application.Secrets;
+using ContainerForest.Aggregator.Application.Stacks;
 using ContainerForest.Aggregator.Domain.Common;
 using ContainerForest.Aggregator.Domain.Secrets;
 using ContainerForest.Aggregator.Domain.Stacks;
@@ -31,4 +32,11 @@ internal sealed class ReencryptionRecordRepository(AggregatorDbContext db)
 {
     public Task<ReencryptionRecord?> FindByCommitAsync(RepositoryId repositoryId, CommitSha commit, CancellationToken cancellationToken) =>
         Set.SingleOrDefaultAsync(r => r.RepositoryId == repositoryId && r.Commit == commit, cancellationToken);
+}
+
+internal sealed class FileEditRecordRepository(AggregatorDbContext db)
+    : EfRepository<FileEditRecord, FileEditRecordId>(db), IFileEditRecordRepository
+{
+    public Task<FileEditRecord?> FindByCommitAsync(StackId stackId, CommitSha commit, CancellationToken cancellationToken) =>
+        Set.SingleOrDefaultAsync(r => r.StackId == stackId && r.Commit == commit, cancellationToken);
 }

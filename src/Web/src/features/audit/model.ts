@@ -94,6 +94,11 @@ export const auditActions = [
   "GitPushCredentialChanged",
   "AggregatorSigningKeyRotated",
   "AggregatorSigningKeyTokenSigned",
+  "SystemUpdateStarted",
+  "SystemUpdateStepStarted",
+  "SystemUpdateItemSkipped",
+  "SystemUpdateCancelled",
+  "SystemUpdateCompleted",
 ] as const satisfies readonly AuditAction[];
 
 export function isKnownAction(action: string): action is (typeof auditActions)[number] {
@@ -124,6 +129,8 @@ export const auditSearchSchema = z.object({
   /** Last day shown, inclusive. */
   to: z.string().regex(dayPattern).optional().catch(undefined),
   page: z.coerce.number().int().min(2).optional().catch(undefined),
+  /** The entry open in the side panel. */
+  entry: guid.optional().catch(undefined),
 });
 
 export type AuditSearch = z.infer<typeof auditSearchSchema>;
@@ -172,35 +179,44 @@ export function pageRange(page: number, pageSize: number, total: number) {
  */
 export type TargetLink = (
   | { to: "/users/$userId"; params: { userId: string } }
-  | { to: "/environments/$environmentId"; params: { environmentId: string } }
-  | { to: "/stacks/$stackId"; params: { stackId: string } }
-  | { to: "/stacks/unmanaged/$environmentId/$stackName"; params: { environmentId: string; stackName: string } }
-  | { to: "/containers/$environmentId/$containerId/logs"; params: { environmentId: string; containerId: string } }
+  | { to: "/env/$env"; params: { env: string } }
+  | { to: "/env/$env/stacks/$stack"; params: { env: string; stack: string } }
+  | { to: "/env/$env/unmanaged/$stackName"; params: { env: string; stackName: string } }
+  | { to: "/env/$env/containers/$container/logs"; params: { env: string; container: string } }
 ) & { search: { from: "audit" } };
 
 /** The target's page opened from the log: its back link returns to the log with the same filters. */
 const fromAudit = { search: { from: "audit" } } as const;
 
-export function targetLink(entry: AuditEntry): TargetLink | undefined {
+/**
+ * `slugOf` gives an environment's slug by id; an environment the user cannot see (or that is gone) has none, and its
+ * objects get no link.
+ */
+export function targetLink(entry: AuditEntry, slugOf: (environmentId: string) => string | undefined): TargetLink | undefined {
+  const env = entry.environmentId ? slugOf(entry.environmentId) : undefined;
   switch (entry.targetKind) {
     case "User":
       return entry.targetId && looksLikeGuid(entry.targetId)
         ? { to: "/users/$userId", params: { userId: entry.targetId }, ...fromAudit }
         : undefined;
     case "Environment":
-      return entry.environmentId ? { to: "/environments/$environmentId", params: { environmentId: entry.environmentId }, ...fromAudit } : undefined;
+      return env ? { to: "/env/$env", params: { env }, ...fromAudit } : undefined;
     case "Stack":
-      if (entry.stackId) {
-        return { to: "/stacks/$stackId", params: { stackId: entry.stackId }, ...fromAudit };
+      if (!env || !entry.targetName) {
+        return undefined;
       }
 
-      // An unmanaged stack (ADR-0016) has no id; the compose project name on its environment is its address.
-      return entry.environmentId && entry.targetName && entry.action.startsWith("UnmanagedStack")
-        ? { to: "/stacks/unmanaged/$environmentId/$stackName", params: { environmentId: entry.environmentId, stackName: entry.targetName }, ...fromAudit }
+      // A managed stack has an id, an unmanaged one (ADR-0016) only its compose project name; both go by name.
+      if (entry.stackId) {
+        return { to: "/env/$env/stacks/$stack", params: { env, stack: entry.targetName }, ...fromAudit };
+      }
+
+      return entry.action.startsWith("UnmanagedStack")
+        ? { to: "/env/$env/unmanaged/$stackName", params: { env, stackName: entry.targetName }, ...fromAudit }
         : undefined;
     case "Container":
-      return entry.environmentId && entry.targetName
-        ? { to: "/containers/$environmentId/$containerId/logs", params: { environmentId: entry.environmentId, containerId: entry.targetName }, ...fromAudit }
+      return env && entry.targetName
+        ? { to: "/env/$env/containers/$container/logs", params: { env, container: entry.targetName }, ...fromAudit }
         : undefined;
     default:
       return undefined;
@@ -220,4 +236,132 @@ export function outcomeVariant(outcome: AuditOutcome): "secondary" | "destructiv
     default:
       return "outline";
   }
+}
+
+/** Shortcuts over the log: an outcome or an area, one at a time; the area menu reaches the rest. */
+export const auditChips = [
+  { key: "all" },
+  { key: "failed", outcome: "Failed" },
+  { key: "denied", outcome: "Denied" },
+  { key: "signIn", category: "Account" },
+  { key: "deployments", category: "Deployments" },
+  { key: "secrets", category: "Secrets" },
+  { key: "users", category: "Users" },
+] as const satisfies readonly {
+  key: string;
+  outcome?: AuditOutcome;
+  category?: AuditCategory;
+}[];
+
+export type AuditChip = (typeof auditChips)[number]["key"];
+
+/** The chip that shows the current filters, if one does (an area with an outcome is none of them). */
+export function activeChip(search: AuditSearch): AuditChip | undefined {
+  return auditChips.find(
+    (chip) =>
+      ("outcome" in chip ? chip.outcome : undefined) === search.outcome &&
+      ("category" in chip ? chip.category : undefined) === search.category,
+  )?.key;
+}
+
+export function chipFilters(key: string): Pick<AuditSearch, "outcome" | "category"> {
+  const chip = auditChips.find((c) => c.key === key);
+  return {
+    outcome: chip && "outcome" in chip ? chip.outcome : undefined,
+    category: chip && "category" in chip ? chip.category : undefined,
+  };
+}
+
+/** Periods the period menu offers, in days back including today; "custom" is any other from/to. */
+export const auditPeriods = ["any", "1", "7", "30", "custom"] as const;
+export type AuditPeriod = (typeof auditPeriods)[number];
+
+/** A local day as yyyy-mm-dd, `daysBack` days before `now`. */
+export function localDay(now: Date, daysBack = 0): string {
+  const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() - daysBack);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${day.getFullYear()}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}`;
+}
+
+export function periodOf(search: AuditSearch, now: Date): AuditPeriod {
+  if (!search.from && !search.to) {
+    return "any";
+  }
+
+  if (!search.to) {
+    const preset = (["1", "7", "30"] as const).find((days) => search.from === localDay(now, Number(days) - 1));
+    if (preset) {
+      return preset;
+    }
+  }
+
+  return "custom";
+}
+
+/** The from/to a period sets; "custom" starts as the last week with both ends shown. */
+export function periodFilters(period: AuditPeriod, now: Date): Pick<AuditSearch, "from" | "to"> {
+  switch (period) {
+    case "any":
+      return { from: undefined, to: undefined };
+    case "custom":
+      return { from: localDay(now, 6), to: localDay(now) };
+    default:
+      return { from: localDay(now, Number(period) - 1), to: undefined };
+  }
+}
+
+/** The entry's local day, for "everything by them that day". */
+export function dayOf(occurredAt: string): string {
+  return localDay(new Date(occurredAt));
+}
+
+/** How the entry's icon looks: problems in red, the rest by area. */
+export function entryTone(entry: AuditEntry): "bad" | "ok" | "primary" | "idle" {
+  if (entry.outcome !== "Succeeded") {
+    return "bad";
+  }
+
+  switch (entry.category) {
+    case "Deployments":
+    case "Users":
+      return "ok";
+    case "Account":
+    case "Secrets":
+    case "System":
+      return "primary";
+    default:
+      return "idle";
+  }
+}
+
+/** The time at the right of an entry: the time today, "yesterday", or the day. */
+export function entryWhen(
+  occurredAt: string,
+  now: Date,
+  language: string | undefined,
+): { kind: "time" | "yesterday" | "day"; text: string } {
+  const day = dayOf(occurredAt);
+  const date = new Date(occurredAt);
+  if (day === localDay(now)) {
+    return {
+      kind: "time",
+      text: new Intl.DateTimeFormat(language, {
+        hour: "2-digit",
+        minute: "2-digit",
+      }).format(date),
+    };
+  }
+
+  if (day === localDay(now, 1)) {
+    return { kind: "yesterday", text: "" };
+  }
+
+  return {
+    kind: "day",
+    text: new Intl.DateTimeFormat(language, {
+      day: "numeric",
+      month: "short",
+      year: date.getFullYear() === now.getFullYear() ? undefined : "numeric",
+    }).format(date),
+  };
 }

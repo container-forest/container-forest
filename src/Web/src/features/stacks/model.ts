@@ -20,36 +20,43 @@ export type StackAction = "restart" | "down";
 export const DEPLOYMENT_POLL_MS = 2_000;
 
 /** Which stacks the list shows: those deployed from git (managed), those run by hand on the host (ADR-0016), or both. */
-export const stackKindFilters = ["all", "managed", "unmanaged"] as const;
-export type StackKindFilter = (typeof stackKindFilters)[number];
+/**
+ * The chips over the stacks list: everything, the ones that need attention (red or amber, as on the home page), held
+ * at an older commit, never deployed, or only the unmanaged ones.
+ */
+export const stackListFilters = ["all", "attention", "held", "notDeployed", "unmanaged"] as const;
+export type StackListFilter = (typeof stackListFilters)[number];
 
-/** Running means deployed for a managed stack and having containers for an unmanaged one. */
-export const stackStateFilters = ["all", "running", "notRunning"] as const;
-export type StackStateFilter = (typeof stackStateFilters)[number];
-
-/** The stacks screen's URL: which environment is open, and the list's filters, so a link shows the same view. */
+/** The stacks screen's filters in its URL, so a link shows the same view; the environment is in the path. */
 export const stacksSearchSchema = z.object({
-  environment: z.string().optional().catch(undefined),
-  kind: z.enum(stackKindFilters).optional().catch(undefined),
-  state: z.enum(stackStateFilters).optional().catch(undefined),
+  show: z.enum(stackListFilters).optional().catch(undefined),
   q: z.string().optional().catch(undefined),
 });
 
 export type StacksSearch = z.infer<typeof stacksSearchSchema>;
 
+/**
+ * The old `/stacks?environment=<id>` URL, which redirects to the environment's path. Its `kind=unmanaged` becomes the
+ * *Unmanaged* chip; its running state has no chip and is dropped.
+ */
+export const legacyStacksSearchSchema = stacksSearchSchema.extend({
+  environment: z.string().optional().catch(undefined),
+  kind: z.string().optional().catch(undefined),
+  state: z.string().optional().catch(undefined),
+});
+
+export function stacksSearchOfLegacy({ kind, q }: z.infer<typeof legacyStacksSearchSchema>): StacksSearch {
+  return { show: kind === "unmanaged" ? "unmanaged" : undefined, q };
+}
+
 /** Whether any of the list's filters narrows it; the environment does not count. */
 export function isStacksFiltered(search: StacksSearch): boolean {
-  return (search.kind ?? "all") !== "all" || (search.state ?? "all") !== "all" || !!search.q?.trim();
+  return (search.show ?? "all") !== "all" || !!search.q?.trim();
 }
 
-/** Whether the managed or the unmanaged part of the list is shown at all. */
-export function showsKind(search: StacksSearch, kind: Exclude<StackKindFilter, "all">): boolean {
-  return (search.kind ?? "all") === "all" || search.kind === kind;
-}
-
-function matchesState(search: StacksSearch, running: boolean): boolean {
-  const state = search.state ?? "all";
-  return state === "all" || (state === "running") === running;
+/** The unmanaged group shows with everything and on its own chip; the other chips are about managed stacks. */
+export function showsUnmanaged(search: StacksSearch): boolean {
+  return (search.show ?? "all") === "all" || search.show === "unmanaged";
 }
 
 function matchesText(search: StacksSearch, ...fields: (string | null | undefined)[]): boolean {
@@ -57,21 +64,37 @@ function matchesText(search: StacksSearch, ...fields: (string | null | undefined
   return text === "" || fields.some((field) => field?.toLowerCase().includes(text));
 }
 
-/** Managed stacks by state and by name, repository, branch or compose file. */
-export function filterStacks(stacks: readonly Stack[], search: StacksSearch): Stack[] {
-  return stacks.filter(
-    (s) =>
-      matchesState(search, s.deployedCommit !== null) &&
-      matchesText(search, s.name, s.repositoryName, s.branch, s.composePath),
-  );
+/** Whether a managed stack belongs under a chip, given its health (`stackHealth` of the home page's rules). */
+export function matchesStackFilter(
+  filter: StackListFilter,
+  stack: Pick<Stack, "deployedCommit" | "heldCommit">,
+  health: "ok" | "warn" | "bad" | "idle" | "unknown",
+): boolean {
+  switch (filter) {
+    case "all":
+      return true;
+    case "attention":
+      return health === "bad" || health === "warn";
+    case "held":
+      return stack.heldCommit !== null && stack.heldCommit !== undefined;
+    case "notDeployed":
+      return stack.deployedCommit === null;
+    case "unmanaged":
+      return false;
+  }
 }
 
-/** Unmanaged stacks by state and by name, directory or compose file. */
-export function filterUnmanagedStacks<T extends { name: string; directory: string; configFiles: readonly string[]; hasContainers: boolean }>(
+/** Managed stacks by name, repository, branch or compose file. */
+export function filterStacksByText(stacks: readonly Stack[], search: StacksSearch): Stack[] {
+  return stacks.filter((s) => matchesText(search, s.name, s.repositoryName, s.branch, s.composePath));
+}
+
+/** Unmanaged stacks by name, directory or compose file. */
+export function filterUnmanagedStacks<T extends { name: string; directory: string; configFiles: readonly string[] }>(
   stacks: readonly T[],
   search: StacksSearch,
 ): T[] {
-  return stacks.filter((s) => matchesState(search, s.hasContainers) && matchesText(search, s.name, s.directory, ...s.configFiles));
+  return stacks.filter((s) => matchesText(search, s.name, s.directory, ...s.configFiles));
 }
 
 // The aggregator's rules (StackName, StackFilePath) catch typos before sending; it checks everything again and
@@ -202,6 +225,28 @@ export function shortCommit(sha: string | null | undefined): string | null {
   return sha ? sha.slice(0, 7) : null;
 }
 
+/**
+ * Who is behind a deployment, for the "Who" column: the user who started it (by hand, a rollback, a secret edit), the
+ * aggregator for what it does on its own, or else whoever signed the pushed commit. Null when nobody is known.
+ */
+export type DeploymentStarter = { kind: "user" | "signer"; name: string } | { kind: "aggregator" };
+
+export function deploymentStarter(
+  trigger: Deployment["trigger"],
+  requestedBy: string | null | undefined,
+  signedBy: string | null | undefined,
+): DeploymentStarter | null {
+  if (requestedBy) {
+    return { kind: "user", name: requestedBy };
+  }
+
+  if (trigger === "ImageUpdate" || trigger === "Rehydrate") {
+    return { kind: "aggregator" };
+  }
+
+  return signedBy ? { kind: "signer", name: signedBy } : null;
+}
+
 /** Whole seconds from start to finish (or to now while running); null before it started. */
 export function durationSeconds(deployment: Pick<Deployment, "startedAt" | "finishedAt">, now: Date): number | null {
   if (!deployment.startedAt) {
@@ -284,4 +329,143 @@ export function canApproveCommit(
     !stack.isSystem &&
     stack.requireSignedCommits
   );
+}
+
+/** The containers counted in a stack’s running-service totals. */
+export function expectedStackContainers<T extends { completed?: boolean }>(containers: readonly T[]): T[] {
+  return containers.filter((container) => !container.completed);
+}
+
+/**
+ * The state the stack page's header shows. An unfinished deployment wins, then a rollback hold; a deployed stack is
+ * running when all its expected services run. Containers are unknown while their list loads or the agent is offline.
+ */
+export type StackStatus =
+  | { kind: "deploying" }
+  | { kind: "held" }
+  | { kind: "notDeployed" }
+  | { kind: "unknown" }
+  | { kind: "completed" }
+  | { kind: "running" | "partial" | "stopped"; running: number; total: number };
+
+export function stackStatusOf(
+  stack: Pick<Stack, "name" | "deployedCommit" | "heldCommit">,
+  deployments: readonly Deployment[] | undefined,
+  containers: readonly { stackName: string | null; state: string; completed?: boolean }[] | undefined,
+): StackStatus {
+  if (deployments !== undefined && hasUnfinished(deployments)) {
+    return { kind: "deploying" };
+  }
+  if (stack.heldCommit) {
+    return { kind: "held" };
+  }
+  if (stack.deployedCommit === null) {
+    return { kind: "notDeployed" };
+  }
+  if (containers === undefined) {
+    return { kind: "unknown" };
+  }
+
+  const own = containers.filter((c) => c.stackName === stack.name);
+  const expected = expectedStackContainers(own);
+  if (own.length > 0 && expected.length === 0) {
+    return { kind: "completed" };
+  }
+
+  const running = expected.filter((c) => c.state === "Running").length;
+  const kind = running === 0 ? "stopped" : running === expected.length ? "running" : "partial";
+  return { kind, running, total: expected.length };
+}
+
+/** The tabs of a managed stack's page; a system stack has only Overview, Deployments and Settings, as before. */
+export const stackTabs = ["overview", "deployments", "compose", "secrets", "automation", "policy", "settings"] as const;
+export type StackTab = (typeof stackTabs)[number];
+
+export function visibleStackTabs(
+  stack: Pick<Stack, "isSystem" | "canDeploy" | "canAdministerEnvironment" | "policyAllowances" | "policyUnrestricted">,
+): StackTab[] {
+  if (stack.isSystem) {
+    return ["overview", "deployments", "settings"];
+  }
+
+  const policy = stack.canDeploy || stack.canAdministerEnvironment || stack.policyAllowances.length > 0 || stack.policyUnrestricted;
+  return stackTabs.filter((tab) => tab !== "policy" || policy);
+}
+
+/** Where a repository lives, short: host and owner ("gitea.example.com/deployments"), without the scheme and ".git". */
+export function repositorySource(url: string): string {
+  const parsed = parseGitUrl(url);
+  if (!parsed) {
+    return url;
+  }
+
+  const owner = parsed.pathname.split("/").filter((segment) => segment !== "").slice(0, -1);
+  return [parsed.host, ...owner].join("/");
+}
+
+export interface RepositoryOption {
+  repository: Repository;
+  /** The repository's address, short (repositorySource). */
+  source: string;
+  /** Where the query occurs in the name, to underline it. */
+  match: [number, number] | undefined;
+}
+
+export interface RepositoryGroup {
+  /** "unused": no stack deploys it yet; "used": some do; "all": stack counts unknown. */
+  kind: "unused" | "used" | "all";
+  options: RepositoryOption[];
+}
+
+/**
+ * The repository picker's list: repositories with no stacks first (a new stack usually comes from a new repository),
+ * by name; the query (any case) filters by name or address.
+ */
+export function repositoryGroups(repositories: readonly Repository[], query: string): RepositoryGroup[] {
+  const needle = query.trim().toLowerCase();
+  const options = repositories
+    .map((repository): RepositoryOption | undefined => {
+      const at = needle === "" ? -1 : repository.name.toLowerCase().indexOf(needle);
+      if (needle !== "" && at < 0 && !repository.url.toLowerCase().includes(needle)) {
+        return undefined;
+      }
+      return { repository, source: repositorySource(repository.url), match: at < 0 ? undefined : [at, at + needle.length] };
+    })
+    .filter((option) => option !== undefined)
+    .sort((a, b) => a.repository.name.localeCompare(b.repository.name) || a.source.localeCompare(b.source));
+
+  if (repositories.every((repository) => repositoryStackCount(repository) === undefined)) {
+    return [{ kind: "all", options }];
+  }
+
+  return [
+    { kind: "unused" as const, options: options.filter((option) => !repositoryStackCount(option.repository)) },
+    { kind: "used" as const, options: options.filter((option) => (repositoryStackCount(option.repository) ?? 0) > 0) },
+  ].filter((group) => group.options.length > 0);
+}
+
+/** How many stacks deploy the repository; undefined when the aggregator doesn't say. */
+export function repositoryStackCount(repository: Repository): number | undefined {
+  const count = Number(repository.stackCount ?? Number.NaN);
+  return Number.isFinite(count) ? count : undefined;
+}
+
+/** A stack name from a repository's name, or undefined when it can't be one ("My App" → "my-app"). */
+export function stackNameFrom(repositoryName: string): string | undefined {
+  const name = repositoryName.trim().toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^[-_]+|-+$/g, "");
+  return stackNamePattern.test(name) ? name : undefined;
+}
+
+/**
+ * The compose file a new stack in this environment probably uses: the path more of its stacks have than any other
+ * (deployment repositories with a directory per environment: "l1/compose.yaml"); undefined on a tie or with no stacks.
+ */
+export function usualComposePath(stacks: readonly Pick<Stack, "composePath">[]): string | undefined {
+  const counts = new Map<string, number>();
+  for (const { composePath } of stacks) {
+    counts.set(composePath, (counts.get(composePath) ?? 0) + 1);
+  }
+
+  const [first, second] = [...counts].sort((a, b) => b[1] - a[1]);
+  return first && (!second || first[1] > second[1]) ? first[0] : undefined;
 }

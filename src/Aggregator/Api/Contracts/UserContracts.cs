@@ -25,6 +25,9 @@ namespace ContainerForest.Aggregator.Api.Contracts;
 //   fails the policy is 400 with the reasons in the problem details. Passwords are never logged or returned.
 
 /// <param name="LockedOutUntil">Set while the account is locked after too many failed logins; null otherwise.</param>
+/// <param name="LastSignInAt">The last sign-in to the panel; null if none was recorded.</param>
+/// <param name="LastSignInMethod">How it began: Password, Passkey or Discord, whether or not a code followed.</param>
+/// <param name="Roles">The user's roles; only in the users list, null elsewhere.</param>
 public sealed record UserResponse(
     Guid Id,
     string UserName,
@@ -32,7 +35,10 @@ public sealed record UserResponse(
     bool IsActive,
     DateTimeOffset CreatedAt,
     DateTimeOffset? LockedOutUntil,
-    bool TwoFactorEnabled = false);
+    bool TwoFactorEnabled = false,
+    DateTimeOffset? LastSignInAt = null,
+    SignInMethod? LastSignInMethod = null,
+    IReadOnlyList<RoleAssignmentResponse>? Roles = null);
 
 /// <param name="RoleAssignments">Ordered by environment name, then stack name.</param>
 public sealed record UserDetailsResponse(UserResponse User, IReadOnlyList<RoleAssignmentResponse> RoleAssignments);

@@ -27,6 +27,9 @@
     --color-input: var(--input);
     --color-border: var(--border);
     --color-destructive: var(--destructive);
+    --color-ok: var(--ok);
+    --color-warn: var(--warn);
+    --color-bad: var(--bad);
     --color-accent-foreground: var(--accent-foreground);
     --color-accent: var(--accent);
     --color-muted-foreground: var(--muted-foreground);
@@ -54,6 +57,9 @@
    inside another theme. */
 :root,
 [data-palette="forest"] {
+    --ok: #059669;
+    --warn: #b45309;
+    --bad: #dc2626;
     --background: oklch(0.985 0.005 155);
     --foreground: oklch(0.22 0.025 165);
     --card: oklch(0.997 0.003 155);
@@ -106,6 +112,9 @@
 }
 
 .dark {
+    --ok: #34d399;
+    --warn: #fbbf24;
+    --bad: #f87171;
     --background: oklch(0.175 0.016 168);
     --foreground: oklch(0.94 0.01 140);
     --card: oklch(0.205 0.019 167);
@@ -161,6 +170,9 @@
 
 /* lilac: Latte / Macchiato, accent mauve, deepened (#6411d0 light, #aa71f2 dark) for a darker purple. */
 [data-palette="lilac"] {
+    --ok: var(--ansi-2);
+    --warn: var(--ansi-3);
+    --bad: var(--ansi-1);
     --background: #e6e9ef;
     --foreground: #4c4f69;
     --card: #eff1f5;
@@ -210,6 +222,9 @@
     --ansi-15: #9ca0b0;
 }
 .dark[data-palette="lilac"] {
+    --ok: var(--ansi-2);
+    --warn: var(--ansi-3);
+    --bad: var(--ansi-1);
     --background: #1e2030;
     --foreground: #cad3f5;
     --card: #24273a;
@@ -261,6 +276,9 @@
 
 /* lake: Latte / Frappe, accent blue, deepened (#0947c3 light, #7196ea dark) for a darker blue. */
 [data-palette="lake"] {
+    --ok: var(--ansi-2);
+    --warn: var(--ansi-3);
+    --bad: var(--ansi-1);
     --background: #e6e9ef;
     --foreground: #4c4f69;
     --card: #eff1f5;
@@ -310,6 +328,9 @@
     --ansi-15: #9ca0b0;
 }
 .dark[data-palette="lake"] {
+    --ok: var(--ansi-2);
+    --warn: var(--ansi-3);
+    --bad: var(--ansi-1);
     --background: #292c3c;
     --foreground: #c6d0f5;
     --card: #303446;
@@ -361,6 +382,9 @@
 
 /* sunset: Latte / Mocha, accent peach. */
 [data-palette="sunset"] {
+    --ok: var(--ansi-2);
+    --warn: var(--ansi-3);
+    --bad: var(--ansi-1);
     --background: #e6e9ef;
     --foreground: #4c4f69;
     --card: #eff1f5;
@@ -410,6 +434,9 @@
     --ansi-15: #9ca0b0;
 }
 .dark[data-palette="sunset"] {
+    --ok: var(--ansi-2);
+    --warn: var(--ansi-3);
+    --bad: var(--ansi-1);
     --background: #181825;
     --foreground: #cdd6f4;
     --card: #1e1e2e;
@@ -462,6 +489,9 @@
 /* meadow: a light theme on pale green instead of white (own tones, Latte red, blue and pink), and Mocha with the
    green accent in the dark. */
 [data-palette="meadow"] {
+    --ok: var(--ansi-2);
+    --warn: var(--ansi-3);
+    --bad: var(--ansi-1);
     --background: #e2efdc;
     --foreground: #1d3324;
     --card: #f0f7ec;
@@ -511,6 +541,9 @@
     --ansi-15: #9ca0b0;
 }
 .dark[data-palette="meadow"] {
+    --ok: var(--ansi-2);
+    --warn: var(--ansi-3);
+    --bad: var(--ansi-1);
     --background: #181825;
     --foreground: #cdd6f4;
     --card: #1e1e2e;

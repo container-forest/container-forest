@@ -28,6 +28,7 @@ public sealed class AgentGatewayService(
     public const string AgentSecretHeader = "x-agent-secret";
 
     private const string AgentClosedTheStream = "agent closed the stream";
+    private const string ConnectionLost = "connection lost";
 
     public override async Task<EnrollResponse> Enroll(EnrollRequest request, ServerCallContext context)
     {
@@ -73,6 +74,7 @@ public sealed class AgentGatewayService(
             LinkId = hello.LinkId,
             DownstreamBudgetBytes = (int)Math.Min(hello.DownstreamBudgetBytes, int.MaxValue),
             LinkAcks = hello.LinkAcks && hello.LinkId.Length > 0,
+            LinkReportsLost = hello.LinkReportsLost && hello.LinkAcks && hello.LinkId.Length > 0,
         };
         registry.Open(session);
         if (session.LinkAcks)
@@ -107,6 +109,14 @@ public sealed class AgentGatewayService(
             if (reason == AgentClosedTheStream && !session.IsHandedOver)
             {
                 // A capped agent ends its old session once Hello is out on the new one (ADR-0023).
+                await session.WaitForHandOverAsync(options.Value.HelloTimeout);
+            }
+            else if (reason == ConnectionLost && session.LinkReportsLost && !session.IsHandedOver)
+            {
+                // A stalled session is cancelled, and the reset may come before the next session's Hello. The link's
+                // requests wait for that session: if the link was lost instead, the agent answers them there with the
+                // cancelled commands' results. Without a successor they fail once the wait is over, as before.
+                session.StopWriting();
                 await session.WaitForHandOverAsync(options.Value.HelloTimeout);
             }
         }
@@ -275,7 +285,7 @@ public sealed class AgentGatewayService(
         catch (Exception ex) when (ex is OperationCanceledException or IOException)
         {
             return session.IsClosed ? "replaced by a new connection"
-                : callAborted.IsCancellationRequested ? "connection lost"
+                : callAborted.IsCancellationRequested ? ConnectionLost
                 : $"no messages for {idleTimeout.TotalSeconds:0} s";
         }
     }

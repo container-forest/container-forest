@@ -3,6 +3,7 @@ using System.Text.Encodings.Web;
 using AspNet.Security.OAuth.Discord;
 using ContainerForest.Aggregator.Application.Access;
 using ContainerForest.Aggregator.Application.Audit;
+using ContainerForest.Aggregator.Domain.Access;
 using ContainerForest.Aggregator.Domain.Audit;
 using ContainerForest.Aggregator.Infrastructure.Accounts;
 using Microsoft.AspNetCore.Authentication;
@@ -39,6 +40,7 @@ internal sealed class DiscordSignIn(
     CurrentActor currentActor,
     SignInSettingsService signInSettings,
     TwoFactorSignIn twoFactor,
+    SignInRecorder signIns,
     IAuditTrail audit,
     ILogger<DiscordSignIn> logger)
 {
@@ -195,7 +197,7 @@ internal sealed class DiscordSignIn(
         }
 
         await signInManager.SignInAsync(account, isPersistent: false, authenticationMethod: SignInMethods.Discord);
-        await PasswordSignIn.RecordSignInAsync(audit, user, $"Discord: {discordName}", cancellationToken);
+        await signIns.RecordAsync(user, SignInMethod.Discord, $"Discord: {discordName}", cancellationToken);
         return SafePath(redirect);
     }
 

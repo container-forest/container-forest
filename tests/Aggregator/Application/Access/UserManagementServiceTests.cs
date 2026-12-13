@@ -75,6 +75,22 @@ public class UserManagementServiceTests
     }
 
     [Fact]
+    public async Task List_shows_each_users_roles_ordered_by_environment_then_stack()
+    {
+        roleAssignments.Add(RoleAssignment.ForStack(alice.Id, web, Role.Editor, Now));
+        roleAssignments.Add(RoleAssignment.ForEnvironment(alice.Id, staging.Id, Role.Viewer, Now));
+        roleAssignments.Add(RoleAssignment.ForEnvironment(alice.Id, prod.Id, Role.Operator, Now));
+
+        var list = await service.ListAsync(Ct);
+
+        var roles = list.Single(u => u.User.Id == alice.Id).Roles!;
+        Assert.Equal(
+            [("prod", null, Role.Operator), ("prod", "web", Role.Editor), ("staging", null, Role.Viewer)],
+            roles.Select(r => (r.EnvironmentName, r.StackName, r.Role)));
+        Assert.Empty(list.Single(u => u.User.Id == admin.Id).Roles!);
+    }
+
+    [Fact]
     public async Task Create_stores_the_user_with_an_account()
     {
         var created = await service.CreateAsync("bob", Password, isAdmin: true, Ct);

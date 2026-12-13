@@ -1,8 +1,8 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
 
-/** The header links to /notifications; channels are where the work starts. */
+/** The sidebar links to /notifications; the rules grid answers "who hears about what" first. */
 export const Route = createFileRoute("/_authed/notifications/")({
   beforeLoad: () => {
-    throw redirect({ to: "/notifications/channels", replace: true });
+    throw redirect({ to: "/notifications/rules", replace: true });
   },
 });

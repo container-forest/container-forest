@@ -99,6 +99,12 @@ internal sealed partial class SopsConfigFile
     public int AddPrefixRule(string prefix, IReadOnlyList<string> environmentNames, IReadOnlyList<string> recipients, SopsSelectors? selectors = null)
     {
         prefix = prefix.TrimStart('/');
+        if (prefix.Contains('\\', StringComparison.Ordinal) || prefix.Split('/').Any(s => s is "." or ".."))
+        {
+            // git names files without them, and sops matches path_regex against those names: such a rule would match nothing.
+            throw new CliException($"{prefix}: a path prefix has no '.' or '..' segments and no backslashes.", ExitCodes.Usage);
+        }
+
         if (FindPrefixRule(prefix) is not null)
         {
             throw new CliException($"There is a rule for {Describe(prefix)} already; remove it first.", ExitCodes.Usage);

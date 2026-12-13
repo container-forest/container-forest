@@ -226,4 +226,37 @@ public class SopsConfigFileTests
         Assert.Same(config.Rules[1], config.RuleFor("l1/app.env"));
         Assert.Same(config.Rules[1], config.FindPrefixRule("."[1..]));
     }
+
+    [Theory]
+    [InlineData(@".\app\", "app/")]
+    [InlineData("./app/", "app/")]
+    [InlineData("app", "app/")]
+    [InlineData("/app/./sub", "app/sub/")]
+    [InlineData(".", "")]
+    [InlineData(@".\", "")]
+    public void A_typed_directory_becomes_a_prefix_as_git_names_paths(string typed, string expected) =>
+        Assert.Equal(expected, ContainerForest.Cli.Commands.SopsConfigEditing.Prefix(typed));
+
+    [Theory]
+    [InlineData(@".\stacks\prod\", "stacks/prod/")]
+    [InlineData("./stacks/prod", "stacks/prod")]
+    public void A_typed_prefix_keeps_whether_it_ends_in_a_slash(string typed, string expected) =>
+        Assert.Equal(expected, ContainerForest.Cli.Commands.SopsConfigEditing.PathPrefix(typed));
+
+    [Theory]
+    [InlineData("../app/")]
+    [InlineData("app/../r2/")]
+    public void A_prefix_out_of_the_repository_is_refused(string typed) =>
+        Assert.Throws<CliException>(() => ContainerForest.Cli.Commands.SopsConfigEditing.Prefix(typed));
+
+    [Theory]
+    [InlineData("./app/")]
+    [InlineData(@"app\sub/")]
+    public void A_rule_no_file_can_match_is_not_added(string prefix)
+    {
+        var config = SopsConfigFile.Parse(Init);
+
+        Assert.Throws<CliException>(() => config.AddPrefixRule(prefix, ["dev"], ["age1dev"]));
+        Assert.Equal(Init, config.ToString());
+    }
 }

@@ -29,8 +29,27 @@ internal static class SopsConfigEditing
     /// </summary>
     public static string Prefix(string typed)
     {
-        var prefix = typed.Replace('\\', '/').Trim('/');
-        return prefix is "." or "" ? "" : prefix + "/";
+        var prefix = PathPrefix(typed).TrimEnd('/');
+        return prefix.Length == 0 ? "" : prefix + "/";
+    }
+
+    /// <summary>
+    /// A path prefix as git names paths: forward slashes, no leading slash and no "." segments, so that .\app\ and
+    /// ./app/ (shell completion on Windows and Unix) give app/. sops matches path_regex against such paths, so a rule
+    /// for ./app/ would match no file.
+    /// </summary>
+    /// <exception cref="CliException">The prefix has a ".." segment.</exception>
+    public static string PathPrefix(string typed)
+    {
+        var segments = typed.Replace('\\', '/').Split('/').Where(s => s is not ("" or ".")).ToList();
+        if (segments.Contains(".."))
+        {
+            throw new CliException($"{typed}: give the path from the repository root, without '..'.", ExitCodes.Usage);
+        }
+
+        var trailing = typed.EndsWith('/') || typed.EndsWith('\\') || typed.EndsWith("/.", StringComparison.Ordinal) || typed.EndsWith("\\.", StringComparison.Ordinal);
+        var prefix = string.Join('/', segments);
+        return prefix.Length > 0 && trailing ? prefix + "/" : prefix;
     }
 
     /// <summary>What the user types to name a rule: its prefix, or "." for the rule without path_regex.</summary>
@@ -242,8 +261,8 @@ internal sealed class SecretsRuleAddCommand() : ForestCommand("add", "Add a rule
     protected override Task<int> ExecuteAsync(CommandContext context)
     {
         SecretsRules.RefuseRecovery(context.Value(recovery));
-        var (prefix, target) = context.Value(rule).Split('=', 2) is [var p, var e] && p.Trim('/').Length > 0 && e.Length > 0
-            ? (p.TrimStart('/'), e)
+        var (prefix, target) = context.Value(rule).Split('=', 2) is [var p, var e] && SopsConfigEditing.PathPrefix(p).Length > 0 && e.Length > 0
+            ? (SopsConfigEditing.PathPrefix(p), e)
             : throw new CliException($"{context.Value(rule)}: expected <path prefix>=<environment> or <environment>/<stack>.", ExitCodes.Usage);
         return SecretsAccessSetCommand.SetAsync(context, prefix, [target], dropUnregistered: false, new SelectorChange(null, null, false, false));
     }

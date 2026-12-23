@@ -26,7 +26,7 @@
   </ItemGroup>
   <ItemGroup Label="Deploy pipeline">
     <PackageVersion Include="LibGit2Sharp" Version="0.32.0" />
-    <PackageVersion Include="YamlDotNet" Version="18.1.0" />
+    <PackageVersion Include="YamlDotNet" Version="18.1.2" />
   </ItemGroup>
   <ItemGroup Label="Backup">
     <PackageVersion Include="AWSSDK.S3" Version="4.0.104.10" />

@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.26.1](https://github.com/container-forest/container-forest/compare/v0.26.0...v0.26.1) (2026-12-23)
+
+
+### Bug Fixes
+
+* **aggregator:** accept image updates of other stacks in the same repository ([98b3355](https://github.com/container-forest/container-forest/commit/98b3355aebcf9df2c52fff9f7aa9442857e5e5a7))
+* **aggregator:** accept image updates of other stacks in the same repository ([ef4d173](https://github.com/container-forest/container-forest/commit/ef4d173b2bc10a054b5530572c789233ceeecfa3))
+* **deps:** update YamlDotNet to 18.1.2 (GHSA-r5w3-c3gf-w53h) ([b62749c](https://github.com/container-forest/container-forest/commit/b62749c040e87ef562d4b6964e6faeaacf4911a6))
+
 ## [0.26.0](https://github.com/container-forest/container-forest/compare/v0.25.1...v0.26.0) (2026-12-13)
 
 

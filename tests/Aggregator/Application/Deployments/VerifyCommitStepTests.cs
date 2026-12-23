@@ -296,6 +296,57 @@ public class VerifyCommitStepTests
     }
 
     [Fact]
+    public async Task Update_of_another_stack_in_the_repository_is_endorsed_by_the_content_under_it()
+    {
+        var context = Running();
+        context.Stack.ChangeSource(context.Stack.RepositoryId, context.Stack.Branch, StackFilePath.Parse("r1/web/compose.yaml"));
+        AddKey(context, Role.Editor);
+        Update(context, Middle, Root, Before, After);
+        var record = Update(context, Commit, Middle, Before, After, neighbour: "r1/other/compose.yaml");
+
+        await Step().ExecuteAsync(context, Ct);
+
+        Assert.Equal(CommitEndorsement.ImageUpdate, context.Deployment.Endorsement);
+        Assert.Equal(record.Id, context.Deployment.ImageUpdateId);
+        Assert.Equal("alice", context.Deployment.SignerName);
+    }
+
+    [Theory]
+    [InlineData("in this stack's directory", EndorsementProblem.Unsigned)]
+    [InlineData("this stack is in the repository root", EndorsementProblem.Unsigned)]
+    [InlineData("in another repository", EndorsementProblem.Unsigned)]
+    [InlineData("changes another file", EndorsementProblem.ImageUpdateMismatch)]
+    [InlineData("changes more than the image", EndorsementProblem.ImageUpdateMismatch)]
+    [InlineData("on unendorsed content", EndorsementProblem.ImageUpdateMismatch)]
+    public async Task Update_of_another_stack_endorses_nothing_else(string problem, EndorsementProblem expected)
+    {
+        var context = Running();
+        if (problem != "this stack is in the repository root")
+        {
+            context.Stack.ChangeSource(context.Stack.RepositoryId, context.Stack.Branch, StackFilePath.Parse("r1/web/compose.yaml"));
+        }
+
+        AddKey(context, Role.Editor);
+        var path = problem == "in this stack's directory" ? "r1/web/nested/compose.yaml" : "r1/other/compose.yaml";
+        var record = Update(
+            context, Commit, Root, Before, problem == "changes more than the image" ? After + "    privileged: true\n" : After,
+            extraPath: problem == "changes another file" ? context.Stack.ComposePath.Value : null, neighbour: path);
+        if (problem == "in another repository")
+        {
+            updates.Repositories[record.StackId] = RepositoryId.New();
+        }
+
+        if (problem == "on unendorsed content")
+        {
+            inspector.Signatures[Root] = null;
+        }
+
+        await Assert.ThrowsAsync<DeploymentFailedException>(() => Step().ExecuteAsync(context, Ct));
+
+        Assert.Equal(expected, context.Deployment.EndorsementProblem);
+    }
+
+    [Fact]
     public async Task Update_commit_on_unendorsed_content_is_rejected()
     {
         var context = Running();
@@ -495,14 +546,16 @@ public class VerifyCommitStepTests
 
     private Domain.Images.ImageUpdateRecord Update(
         DeployContext context, CommitSha commit, CommitSha parent, string before, string after,
-        string from = "app:a1", string to = "app:b2", string? extraPath = null)
+        string from = "app:a1", string to = "app:b2", string? extraPath = null, string? neighbour = null)
     {
         inspector.Signatures[commit] = null;
-        var path = context.Stack.ComposePath;
+        var path = neighbour is null ? context.Stack.ComposePath : StackFilePath.Parse(neighbour);
+        var stackId = neighbour is null ? context.Stack.Id : StackId.New();
+        updates.Repositories[stackId] = context.Stack.RepositoryId;
         inspector.Diffs[commit] = new CommitDiff(
             parent, extraPath is null ? [path.Value] : [path.Value, extraPath], Encoding.UTF8.GetBytes(before), Encoding.UTF8.GetBytes(after));
         var record = Domain.Images.ImageUpdateRecord.Create(
-            ImageUpdateRecordId.New(), context.Stack.Id, ImagePolicyId.New(), commit, parent, path, "b2", null,
+            ImageUpdateRecordId.New(), stackId, ImagePolicyId.New(), commit, parent, path, "b2", null,
             [new Domain.Images.ImageChange("bot", from, to)], Domain.Images.ImageUpdateReason.Policy, null, null, Now);
         updates.Add(record);
         return record;

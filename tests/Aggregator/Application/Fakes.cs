@@ -652,6 +652,12 @@ internal sealed class InMemoryImageUpdateRecords
     public Task<ImageUpdateRecord?> FindByCommitAsync(StackId stackId, CommitSha commit, CancellationToken cancellationToken) =>
         Task.FromResult(Items.SingleOrDefault(r => r.StackId == stackId && r.Commit == commit));
 
+    /// <summary>The repositories of the stacks the records are for.</summary>
+    public Dictionary<StackId, RepositoryId> Repositories { get; } = [];
+
+    public Task<ImageUpdateRecord?> FindInRepositoryAsync(RepositoryId repositoryId, CommitSha commit, CancellationToken cancellationToken) =>
+        Task.FromResult(Items.FirstOrDefault(r => r.Commit == commit && Repositories.TryGetValue(r.StackId, out var own) && own == repositoryId));
+
     public Task<IReadOnlyList<ImageUpdateRecord>> ListByStackAsync(StackId stackId, int limit, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<ImageUpdateRecord>>(
             Items.Where(r => r.StackId == stackId).OrderByDescending(r => r.CreatedAt).Take(limit).ToList());

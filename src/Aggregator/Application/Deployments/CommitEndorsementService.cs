@@ -67,14 +67,31 @@ public sealed class CommitEndorsementService(
     public const int MaxUpdateChain = 100;
 
     /// <summary>
-    /// The record of a commit the aggregator made on this stack, or on its repository's branch (a re-encryption); null
-    /// for any other commit.
+    /// The record of a commit the aggregator made on this stack, or on its repository's branch (a re-encryption, or an
+    /// image update of another stack that leaves this one alone); null for any other commit.
     /// </summary>
     public async Task<IAggregatorCommitRecord?> FindRecordAsync(Stack stack, CommitSha commit, CancellationToken cancellationToken) =>
         (IAggregatorCommitRecord?)await updates.FindByCommitAsync(stack.Id, commit, cancellationToken)
         ?? (IAggregatorCommitRecord?)await secretEdits.FindByCommitAsync(stack.Id, commit, cancellationToken)
         ?? (IAggregatorCommitRecord?)await fileEdits.FindByCommitAsync(stack.Id, commit, cancellationToken)
-        ?? await reencryptions.FindByCommitAsync(stack.RepositoryId, commit, cancellationToken);
+        ?? (IAggregatorCommitRecord?)await reencryptions.FindByCommitAsync(stack.RepositoryId, commit, cancellationToken)
+        ?? await FindNeighbourUpdateAsync(updates, stack, commit, cancellationToken);
+
+    /// <summary>
+    /// The record of an image update made for another stack of the repository. Only when the file it changes is outside
+    /// this stack's directory: a deployment reads nothing else, so the commit deploys here exactly what its parent does.
+    /// </summary>
+    public static async Task<ImageUpdateRecord?> FindNeighbourUpdateAsync(
+        IImageUpdateRecordRepository updates, Stack stack, CommitSha commit, CancellationToken cancellationToken)
+    {
+        var directory = stack.ComposePath.Directory;
+        return directory.Length > 0
+            && await updates.FindInRepositoryAsync(stack.RepositoryId, commit, cancellationToken) is { } update
+            && update.StackId != stack.Id
+            && !update.ComposePath.Value.StartsWith(directory + "/", StringComparison.Ordinal)
+                ? update
+                : null;
+    }
 
     /// <summary>
     /// Null when the aggregator may put a commit of its own on <paramref name="head"/>: for a stack that requires

@@ -20,6 +20,9 @@ public interface IImageUpdateRecordRepository : IRepository<ImageUpdateRecord, I
 {
     Task<ImageUpdateRecord?> FindByCommitAsync(StackId stackId, CommitSha commit, CancellationToken cancellationToken);
 
+    /// <summary>The record of the commit made for any stack that deploys from the repository.</summary>
+    Task<ImageUpdateRecord?> FindInRepositoryAsync(RepositoryId repositoryId, CommitSha commit, CancellationToken cancellationToken);
+
     /// <summary>Newest first.</summary>
     Task<IReadOnlyList<ImageUpdateRecord>> ListByStackAsync(StackId stackId, int limit, CancellationToken cancellationToken);
 }

@@ -216,6 +216,11 @@ public sealed class ComposePolicyStep(
                 // Only recipients changed (ADR-0024 point 8): it adds nobody, so it neither gives nor takes the exemption.
                 commit = reencryption.Parent;
             }
+            else if (await CommitEndorsementService.FindNeighbourUpdateAsync(updates, context.Stack, commit, cancellationToken) is { } neighbour)
+            {
+                // Another stack's image: nothing this stack runs changed, whoever set that stack's policy.
+                commit = neighbour.Parent;
+            }
             else
             {
                 return step > 0;

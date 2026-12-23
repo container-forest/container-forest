@@ -64,6 +64,55 @@ public class ImageUpdateTests
     }
 
     [Fact]
+    public async Task Stack_that_requires_signatures_accepts_an_image_update_of_its_neighbour_in_the_repository()
+    {
+        var (app, registry, writer) = Create();
+        await using var _ = app;
+        await using var agent = await app.EnrollAndConnectAsync();
+        var client = app.CreateClient();
+        var stack = await SetUpAsync(app, agent);
+        var repositoryId = Assert.Single((await client.GetFromJsonAsync<IdView[]>("/api/repositories", AggregatorApp.Json, Ct))!).Id;
+        var created = await client.PostAsJsonAsync(
+            $"/api/environments/{agent.EnvironmentId}/stacks", new { name = "web", repositoryId, branch = "main", composePath = "l1-web/compose.yaml" }, Ct);
+        await HttpAssert.StatusAsync(HttpStatusCode.Created, created);
+        var web = (await created.Content.ReadFromJsonAsync<StackView>(AggregatorApp.Json, Ct))!.Id;
+        await HttpAssert.StatusAsync(HttpStatusCode.OK, client.PutAsJsonAsync($"/api/stacks/{web}/require-signed-commits", new { enabled = true }, Ct));
+        Assert.Equal("Succeeded", await DeployAsync(new { pull = false, approveCommit = Head }));
+
+        registry.Tags["main-2222222"] = DateTimeOffset.UnixEpoch.AddDays(2);
+        var token = await CreateHookAsync(app, stack.Id, allowDowngrade: false);
+        await HttpAssert.StatusAsync(HttpStatusCode.Accepted, Hook(app, stack.Id, token, new { image = Image }));
+        await (await agent.ReceiveAsync()).RespondAsync(agent);
+        Assert.Single(writer.Pushed);
+
+        Assert.Equal("Succeeded", await DeployAsync(new { pull = false }));
+
+        async Task<string> DeployAsync(object body)
+        {
+            var response = await client.PostAsJsonAsync($"/api/stacks/{web}/deployments", body, Ct);
+            Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync(Ct));
+            var id = (await response.Content.ReadFromJsonAsync<IdView>(AggregatorApp.Json, Ct))!.Id;
+            var answering = agent.ReceiveAsync();
+            while (true)
+            {
+                if (answering is { IsCompletedSuccessfully: true })
+                {
+                    await (await answering).RespondAsync(agent);
+                    answering = new TaskCompletionSource<ControllerMessage>().Task;
+                }
+
+                var status = (await client.GetFromJsonAsync<DeploymentView>($"/api/deployments/{id}", AggregatorApp.Json, Ct))!.Status;
+                if (status is "Succeeded" or "Failed")
+                {
+                    return status;
+                }
+
+                await Task.Delay(20, Ct);
+            }
+        }
+    }
+
+    [Fact]
     public async Task Image_hook_needs_its_token_and_a_policy_that_accepts_requests()
     {
         var (app, registry, _) = Create();

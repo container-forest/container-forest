@@ -141,6 +141,7 @@ The aggregator signs every update commit with its own key, but **endorsement doe
   1. the record exists and its `Parent` is the commit's actual single parent;
   2. the commit's tree differs from the parent's **only** in the recorded `image` lines of the stack's compose file (the aggregator recomputes the difference rather than trusting the record);
   3. the parent is endorsed: by a signature under ADR-0011, an approval by SHA, or by being an update commit itself (the chain is limited, e.g. to 100 steps; a longer one means "the update chain is too long" and needs a person's signature).
+- **Changed 2026-12-23:** a record of another stack of the same repository counts as well, if the file it changes is outside this stack's directory: a deployment reads only that directory, so the commit deploys what its parent does. Without this, two stacks that require signed commits and get image updates block each other in a shared repository.
 - The new endorsement status is `ImageUpdate`; the deployment shows the update record and whoever endorsed the chain's root (the root's `SignedBy`). The root owner's permissions are checked at deployment time, as for signed commits.
 
 That way endorsement stays with a person, and the aggregator only adds an image change within a policy an Editor approved on top of endorsed content. Someone else's commit slipped under an update (point 5.1) or a commit swapped by the git server (point 6.2) don't pass.

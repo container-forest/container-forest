@@ -1,6 +1,7 @@
 using ContainerForest.Aggregator.Application.Images;
 using ContainerForest.Aggregator.Domain.Common;
 using ContainerForest.Aggregator.Domain.Images;
+using ContainerForest.Aggregator.Domain.Repositories;
 using ContainerForest.Aggregator.Domain.Stacks;
 using Microsoft.EntityFrameworkCore;
 
@@ -21,8 +22,14 @@ internal sealed class ImagePolicyRepository(AggregatorDbContext db)
 internal sealed class ImageUpdateRecordRepository(AggregatorDbContext db)
     : EfRepository<ImageUpdateRecord, ImageUpdateRecordId>(db), IImageUpdateRecordRepository
 {
+    private readonly DbSet<Stack> stacks = db.Set<Stack>();
+
     public Task<ImageUpdateRecord?> FindByCommitAsync(StackId stackId, CommitSha commit, CancellationToken cancellationToken) =>
         Set.SingleOrDefaultAsync(r => r.StackId == stackId && r.Commit == commit, cancellationToken);
+
+    public Task<ImageUpdateRecord?> FindInRepositoryAsync(RepositoryId repositoryId, CommitSha commit, CancellationToken cancellationToken) =>
+        Set.FirstOrDefaultAsync(
+            r => r.Commit == commit && stacks.Any(s => s.Id == r.StackId && s.RepositoryId == repositoryId), cancellationToken);
 
     public async Task<IReadOnlyList<ImageUpdateRecord>> ListByStackAsync(StackId stackId, int limit, CancellationToken cancellationToken) =>
         await Set.Where(r => r.StackId == stackId).OrderByDescending(r => r.CreatedAt).Take(limit).ToListAsync(cancellationToken);

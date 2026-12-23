@@ -236,6 +236,29 @@ public class ComposePolicyStepTests
         }
     }
 
+    [Fact]
+    public async Task Update_of_another_stack_keeps_the_exemption_whoever_set_its_policy()
+    {
+        agent.Rendered = Rendered(PrivilegedModel);
+        var owner = User.Create("owner", Now);
+        users.Add(owner);
+        var context = Bundled(ComposePolicyMode.Enforce);
+        context.Stack.ChangeSource(context.Stack.RepositoryId, context.Stack.Branch, StackFilePath.Parse("r1/web/compose.yaml"));
+        roleAssignments.Add(RoleAssignment.ForEnvironment(owner.Id, context.Environment.Id, Role.EnvironmentAdmin, Now));
+        var neighbour = StackId.New();
+        updates.Repositories[neighbour] = context.Stack.RepositoryId;
+        var record = Domain.Images.ImageUpdateRecord.Create(
+            ImageUpdateRecordId.New(), neighbour, ImagePolicyId.New(), Commit, CommitSha.Parse(new string('2', 40)),
+            StackFilePath.Parse("r1/other/compose.yaml"), "v2", null,
+            [new Domain.Images.ImageChange("app", "app:v1", "app:v2")], Domain.Images.ImageUpdateReason.Policy, null, null, Now);
+        updates.Add(record);
+        context.Deployment.RecordImageUpdate(record.Id, (owner.Id, owner.UserName, "SHA256:x"));
+
+        await Step().ExecuteAsync(context, Ct);
+
+        Assert.Contains(Lines(context, DeploymentLogLevel.Info), l => l.Contains("endorsed by owner", StringComparison.Ordinal));
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

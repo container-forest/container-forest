@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.26.2](https://github.com/container-forest/container-forest/compare/v0.26.1...v0.26.2) (2026-12-25)
+
+
+### Bug Fixes
+
+* **agent,aggregator:** keep terminals responsive when a capped connection freezes ([5ab5630](https://github.com/container-forest/container-forest/commit/5ab5630ce8e260824273609e8b77c12f93e54e11))
+* **agent,aggregator:** keep terminals responsive when a capped connection freezes ([2eee41d](https://github.com/container-forest/container-forest/commit/2eee41d3e22320b6ca2809258330db8307ca66bb))
+
 ## [0.26.1](https://github.com/container-forest/container-forest/compare/v0.26.0...v0.26.1) (2026-12-23)
 
 

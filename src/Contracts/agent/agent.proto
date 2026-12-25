@@ -46,7 +46,11 @@ message EnrollResponse {
 // Every command ends with exactly one CommandResult, except CancelRequest, which has none.
 message ControllerMessage {
   string request_id = 1;
-  // 2-9 are kept for envelope fields shared by all commands (deadline, trace id).
+  // Capped connections with acks both ways (Hello.link_down_acks): the message's number on the link, for every message
+  // except LinkAck and SessionFull. As AgentMessage.link_seq, the other way: the agent handles the numbered messages in
+  // this order whichever session they come on, skips one it has had, and acknowledges them. 0 = not numbered.
+  uint64 link_seq = 2;
+  // 3-9 are kept for envelope fields shared by all commands (deadline, trace id).
   oneof body {
     ListContainers      list_containers       = 10;
     RestartContainer    restart_container     = 11;
@@ -91,9 +95,11 @@ message AgentMessage {
     // Capped connections (ADR-0023): sent only by an agent whose Hello has downstream_budget_bytes.
     Fragment        fragment        = 8;
     LinkTerminalUp  terminal_up     = 9;
+    // Never numbered itself. Sent only for numbered ControllerMessages.
+    LinkAck         link_ack        = 10;
   }
   // Capped connections with acks (Hello.link_acks): the message's number on the link, from 1 up, for every message
-  // except Hello and Heartbeat (those belong to one session). The aggregator handles the numbered messages in this
+  // except Hello, LinkAck and a session's Heartbeat. (A numbered Heartbeat probes the connection for acks.) The aggregator handles the numbered messages in this
   // order whichever session they come on, skips one it has had, and acknowledges them with LinkAck; the agent sends
   // what a session ended without having acknowledged again on the next. 0 = not numbered.
   uint64 link_seq = 20;
@@ -130,6 +136,12 @@ message Hello {
   // link's next session. So a session of the link that ends abruptly (a reset, e.g. a stalled one the agent cancels)
   // keeps its requests waiting for the next session, as a graceful end does, instead of failing them at once.
   bool link_reports_lost = 12;
+  // With link_acks: the agent acknowledges numbered messages from the aggregator, which then numbers them
+  // (ControllerMessage.link_seq) and sends again what a session ended without the ack.
+  bool link_down_acks = 13;
+  // With link_down_acks: the agent has handled everything numbered up to this. A link the aggregator starts for this
+  // session numbers its messages from well above it and says so in LinkAck.settled.
+  uint64 link_received = 14;
 }
 
 // A piece of one AgentMessage or ControllerMessage, serialized, for capped connections (ADR-0023): some networks
@@ -144,11 +156,14 @@ message Fragment {
   bytes data = 4;
 }
 
-// The aggregator has handled every message of the link numbered up to received (AgentMessage.link_seq), on whatever
-// session it came. Cumulative; sent on the link's newest session soon after messages come, right after Hello, and at
-// once when the agent ends its side of a session.
+// The sender has handled every message of the link numbered up to received (link_seq of the other side), on whatever
+// session it came. Cumulative; sent on the link's newest session soon after messages come. The aggregator also sends it
+// right after Hello, and at once when the agent ends its side of a session.
 message LinkAck {
   uint64 received = 1;
+  // Aggregator -> agent with Hello.link_down_acks: the aggregator sends nothing numbered up to this again
+  // (acknowledged, given up on, or skipped when it started the link), so the agent must not wait for it.
+  uint64 settled = 2;
 }
 
 // The aggregator has used this session's downstream_budget_bytes: the agent should open its next session now.

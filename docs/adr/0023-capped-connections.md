@@ -57,3 +57,22 @@ A deployment on R1 failed with "disconnected before answering" although compose 
 3. **For such an agent the aggregator treats an abrupt end like a graceful one**: the session waits up to `HelloTimeout` for its successor, its writes going there, before it is closed. Requests then fail only when no session of the link comes: when the link was lost, they get the agent's failed results instead of waiting until their timeout.
 
 Older agents don't send `link_reports_lost`, so an abrupt end still fails their requests at once (their commands are cancelled without a result). An older aggregator ignores the field and has the race until it is upgraded; the agent's own part (1) already avoids it.
+
+## Amendment (2026-12-25): acknowledgements both ways, and terminals of a broken session
+
+Terminals on R1 stopped responding while the panel still showed them as connected. Three causes:
+
+- **The aggregator's messages had no acks.** Keys typed into a session that then froze were written to its socket and lost without an error, and so was any command. An idle agent had nothing waiting for an ack either, so it didn't notice the frozen connection.
+- **A broken session ended the agent's terminals silently.** When a session ends by itself, the agent cancels the link's commands and terminals. Since the previous amendment the aggregator keeps the link for the next session, but only commands reported their end there: the browser's terminal stayed open for good, with nothing behind it.
+- **A frozen session that was being retired held its messages for 10 s.** They went again only once its graceful end had timed out. The aggregator holds back everything after a gap, so no output appeared meanwhile, and as the later sessions got no acks either, their messages went again and again and used up connection after connection.
+
+So:
+
+1. **The aggregator numbers its messages too** (`ControllerMessage.link_seq`; not `LinkAck` and `SessionFull`) for an agent with `Hello.link_down_acks`. The agent handles them once and in order and answers with a `LinkAck` after about 0.5 s; `Hello.link_received` says the same for a new session. What a replaced session didn't get acknowledged within 2 s of its writing goes again on the current one. Past 1 MB without an ack, further messages wait (a bundle may be up to 64 MB) instead of being given up on.
+2. **A link object the aggregator starts** (after a restart or a lost link) numbers from 1,000,000 above `link_received`, so a leftover of the previous one can't pass for a new message. `LinkAck.settled` tells the agent where the numbers go on.
+3. **Closing a link drops what wasn't acknowledged**: its requests have failed, and a command reported as failed must not run later (invariant 7).
+4. **The agent sends a replaced session's messages again after 2 s**, whether or not the session has ended yet.
+5. **A message counts as stalled after 5 s**, not 10. While a terminal is open on a quiet link, the agent sends a numbered `Heartbeat` every 2 s, so a frozen connection is replaced within about 8 s, also when nobody gets any output.
+6. **A terminal the lost link ended says so on the next session**, and input for a terminal the agent doesn't have is answered with its end. The browser then shows that the agent ended the session.
+
+The cost is about 45 bytes per ack or probe: with an open, idle terminal a connection lasts about a minute. Older agents don't set `link_down_acks` and get no numbers; an older aggregator ignores the field, and the agent then sends no acks.

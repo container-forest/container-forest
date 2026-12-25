@@ -184,10 +184,72 @@ public class AgentLinkTests
         Assert.Equal(1, secondWriter.Count);
     }
 
+    [Fact]
+    public async Task What_the_agent_did_not_acknowledge_goes_again_on_the_next_session()
+    {
+        var (first, firstWriter) = Open("link-1", budget: 4000, received: 5);
+        await first.WriteAsync(Restart(), Ct);
+        await first.WriteAsync(new ControllerMessage { ListContainers = new ListContainers() }, Ct);
+        var lost = new[] { (await firstWriter.NextAsync()).LinkSeq, (await firstWriter.NextAsync()).LinkSeq };
+        Assert.Equal([5 + AgentLink.RestartGap + 1, 5 + AgentLink.RestartGap + 2], lost);
+
+        // The agent had the first one: its next Hello says so.
+        var (second, secondWriter) = Open("link-1", budget: 4000, received: lost[0]);
+        var again = await secondWriter.NextAsync();
+
+        Assert.Equal((lost[1], ControllerMessage.BodyOneofCase.ListContainers), (again.LinkSeq, again.BodyCase));
+        second.Link.Acknowledged(lost[1]);
+        Assert.Equal(0, second.Link.UnacknowledgedCount);
+        Assert.Equal(1, secondWriter.Count);
+    }
+
+    [Fact]
+    public async Task An_acknowledged_message_does_not_go_again()
+    {
+        var (first, firstWriter) = Open("link-1", budget: 4000, received: 0);
+        await first.WriteAsync(Restart(), Ct);
+        var (second, secondWriter) = Open("link-1", budget: 4000, received: 0);
+        second.Link.Acknowledged((await firstWriter.NextAsync()).LinkSeq);
+
+        await Task.Delay(AgentLink.AckGrace + TimeSpan.FromMilliseconds(500), Ct);
+
+        Assert.Equal(0, secondWriter.Count);
+    }
+
+    [Fact]
+    public async Task A_command_that_failed_with_its_link_never_reaches_the_agent_later()
+    {
+        var (first, _) = Open("link-1", budget: 4000, received: 0);
+        var request = first.RequestAsync(Restart(), Timeout, Ct);
+        first.Close("connection lost");
+        await Assert.ThrowsAsync<AgentDisconnectedException>(() => request);
+
+        var (second, secondWriter) = Open("link-1", budget: 4000, received: 0);
+        await second.Link.AcknowledgeNowAsync(NullLogger.Instance);
+        await Task.Delay(AgentLink.AckGrace + TimeSpan.FromMilliseconds(500), Ct);
+
+        // The agent learns not to wait for it.
+        Assert.Equal(AgentLink.RestartGap + 1, (await secondWriter.NextAsync()).LinkAck.Settled);
+        Assert.Equal(1, secondWriter.Count);
+    }
+
+    [Fact]
+    public async Task An_agent_without_acks_for_the_other_direction_gets_no_numbers()
+    {
+        var (session, writer) = Open("link-1", budget: 4000, acks: true);
+
+        await session.WriteAsync(Restart(), Ct);
+        await session.Link.AcknowledgeNowAsync(NullLogger.Instance);
+
+        Assert.Equal(0ul, (await writer.NextAsync()).LinkSeq);
+        Assert.Equal(0ul, (await writer.NextAsync()).LinkAck.Settled);
+        Assert.Equal(0, session.Link.UnacknowledgedCount);
+    }
+
     private static AgentMessage Numbered(ulong seq) =>
         new() { LinkSeq = seq, Progress = new CommandProgress { RequestId = "r1", Line = $"line {seq}" } };
 
-    private (AgentSession Session, RecordingWriter Writer) Open(string linkId, int budget = 0, bool acks = false)
+    private (AgentSession Session, RecordingWriter Writer) Open(string linkId, int budget = 0, bool acks = false, ulong? received = null)
     {
         var writer = new RecordingWriter();
         var session = new AgentSession(environmentId, writer, Now, NullLogger.Instance)
@@ -195,6 +257,7 @@ public class AgentLinkTests
             LinkId = linkId,
             DownstreamBudgetBytes = budget,
             LinkAcks = acks,
+            LinkReceived = received,
         };
         registry.Open(session);
         return (session, writer);

@@ -58,6 +58,8 @@ public sealed class AgentSessionRunner(
             hello.LinkAcks = true;
             hello.LinkAcked = link.Settled;
             hello.LinkReportsLost = true;
+            hello.LinkDownAcks = true;
+            hello.LinkReceived = link.Received;
         }
         else
         {
@@ -104,10 +106,13 @@ public sealed class AgentSessionRunner(
                 {
                     commands.Add(RunCommandAsync(call.ResponseStream.Current, writer, session.Token, session.Token));
                 }
-                else if (link.Receive(call.ResponseStream.Current, budget!) is { } command)
+                else
                 {
                     // The result of a command the lost link cancelled still goes, on the next session (Hello.link_reports_lost).
-                    link.Track(RunCommandAsync(command, link, link.Commands, stoppingToken));
+                    link.Receive(
+                        call.ResponseStream.Current,
+                        budget!,
+                        command => link.Track(RunCommandAsync(command, link, link.Commands, stoppingToken)));
                 }
             }
         }

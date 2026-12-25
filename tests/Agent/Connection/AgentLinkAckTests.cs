@@ -140,6 +140,73 @@ public sealed class AgentLinkAckTests : IDisposable
     }
 
     [Fact]
+    public async Task A_replaced_sessions_messages_go_again_before_it_has_ended()
+    {
+        // A frozen session takes seconds to end, and the aggregator holds back everything after its messages.
+        link.Acknowledge(0);
+        using var firstAttachment = link.Attach(new RecordingWriter(), link.CreateBudget(new ConnectionMeter()));
+        await link.WriteAsync(Progress("a"), Ct);
+
+        var second = new RecordingWriter();
+        using var secondAttachment = link.Attach(second, link.CreateBudget(new ConnectionMeter()));
+
+        Assert.Equal(1ul, (await second.NextAsync()).LinkSeq);
+        firstAttachment.Dispose();
+        await Task.Delay(AgentLink.AckGrace + TimeSpan.FromMilliseconds(500), Ct);
+        Assert.Empty(second.Drain());
+    }
+
+    [Fact]
+    public async Task Numbered_commands_run_once_and_in_order_and_are_acknowledged()
+    {
+        var writer = new RecordingWriter();
+        var budget = link.CreateBudget(new ConnectionMeter());
+        using var attachment = link.Attach(writer, budget);
+        var ran = new List<string>();
+        void Receive(ControllerMessage message) => link.Receive(message, budget, m => ran.Add(m.RequestId));
+
+        Receive(Command(1_000_002, "b"));
+        Receive(new ControllerMessage { LinkAck = new LinkAck { Settled = 1_000_000 } });
+        Assert.Empty(ran);
+        Receive(Command(1_000_001, "a"));
+        Receive(Command(1_000_002, "b"));
+        // A leftover of the aggregator's earlier link.
+        Receive(Command(7, "old"));
+
+        Assert.Equal(["a", "b"], ran);
+        Assert.Equal(1_000_002ul, link.Received);
+        var ack = await writer.NextAsync();
+        Assert.Equal(1_000_002ul, ack.LinkAck.Received);
+        Assert.Equal(0ul, ack.LinkSeq);
+        Assert.Equal(0, link.UnacknowledgedCount);
+    }
+
+    [Fact]
+    public async Task An_open_terminal_probes_a_quiet_connection_so_a_frozen_one_stalls()
+    {
+        link.Acknowledge(0);
+        var writer = new RecordingWriter();
+        var budget = link.CreateBudget(new ConnectionMeter());
+        using var attachment = link.Attach(writer, budget);
+        time.Advance(AgentLink.ProbeInterval);
+        link.Probe();
+        Assert.Empty(writer.Drain());
+
+        var (call, _) = link.OpenTerminal("t1");
+        link.Probe();
+        link.Probe();
+        Assert.Equal(AgentMessage.BodyOneofCase.Heartbeat, (await writer.NextAsync()).BodyCase);
+        Assert.Empty(writer.Drain());
+
+        time.Advance(AgentLink.StallTimeout + TimeSpan.FromSeconds(1));
+        Assert.True(link.CheckStalled(budget));
+        call.Dispose();
+    }
+
+    private static ControllerMessage Command(ulong seq, string requestId) =>
+        new() { LinkSeq = seq, RequestId = requestId, ListContainers = new ListContainers() };
+
+    [Fact]
     public async Task Fragments_are_numbered_one_by_one()
     {
         var writer = new RecordingWriter();

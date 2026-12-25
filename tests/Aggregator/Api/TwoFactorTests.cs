@@ -401,13 +401,16 @@ public class TwoFactorTests
     private static Task<HttpResponseMessage> LoginAsync(HttpClient browser, string userName, string password = Password) =>
         browser.PostAsJsonAsync("/api/auth/login", new { userName, password, rememberMe = false }, Ct);
 
-    /// <summary>The real clock, moved forward by the test: a code can be used once per 30-second step.</summary>
+    /// <summary>
+    /// Stands still until the test moves it: a code can be used once per 30-second step, and a running clock could enter
+    /// the next step between two calls, where the same key gives a new, unused code.
+    /// </summary>
     private sealed class MovableTime : TimeProvider
     {
-        private TimeSpan offset;
+        private DateTimeOffset now = DateTimeOffset.UtcNow;
 
-        public override DateTimeOffset GetUtcNow() => base.GetUtcNow() + offset;
+        public override DateTimeOffset GetUtcNow() => now;
 
-        public void Advance(TimeSpan? by = null) => offset += by ?? TotpAuthenticator.Step;
+        public void Advance(TimeSpan? by = null) => now += by ?? TotpAuthenticator.Step;
     }
 }

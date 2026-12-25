@@ -17,6 +17,10 @@ namespace ContainerForest.Agent.Connection;
 /// left unacknowledged for <see cref="StallTimeout"/> marks its session as stalled, which ends it at once. An
 /// aggregator that never acknowledges anything doesn't know acks: nothing is sent again then.
 /// </para>
+/// <para>
+/// The aggregator numbers its messages too (<see cref="ControllerMessage.LinkSeq"/>): the link handles them in order and
+/// acknowledges them, so a command or a terminal's input that a frozen connection swallowed comes again.
+/// </para>
 /// </summary>
 /// <param name="sessionBytes">The budget of each session's connection, <see cref="Configuration.ConnectionOptions.SessionBytes"/>.</param>
 /// <param name="stopping">The agent's shutdown, which cancels the link's commands too.</param>
@@ -24,9 +28,21 @@ public sealed partial class AgentLink(int sessionBytes, CancellationToken stoppi
     : IAgentMessageWriter
 {
     /// <summary>How long a message may wait for its ack on the current session before the session counts as stalled.</summary>
-    public static readonly TimeSpan StallTimeout = TimeSpan.FromSeconds(10);
+    public static readonly TimeSpan StallTimeout = TimeSpan.FromSeconds(5);
 
-    /// <summary>How long an ended session's messages may still wait for their ack before they go again.</summary>
+    /// <summary>
+    /// How often a quiet link with an open terminal is probed: without a message of the agent's to acknowledge, a frozen
+    /// connection would swallow what the user types unnoticed.
+    /// </summary>
+    public static readonly TimeSpan ProbeInterval = TimeSpan.FromSeconds(2);
+
+    /// <summary>How long the link collects messages from the aggregator before it acknowledges them.</summary>
+    public static readonly TimeSpan AckDelay = TimeSpan.FromMilliseconds(500);
+
+    /// <summary>How long writing an ack may wait for a session with room; the next Hello says the same.</summary>
+    public static readonly TimeSpan AckWriteTimeout = TimeSpan.FromSeconds(30);
+
+    /// <summary>How long a replaced or ended session's messages may still wait for their ack before they go again.</summary>
     public static readonly TimeSpan AckGrace = TimeSpan.FromSeconds(2);
 
     /// <summary>The most bytes kept for sending again; past it the oldest are given up on.</summary>
@@ -45,6 +61,8 @@ public sealed partial class AgentLink(int sessionBytes, CancellationToken stoppi
     public const int FirstConnectionFixedBytes = 7000;
 
     private readonly FragmentSplitter splitter = new();
+    private readonly LinkInbox<ControllerMessage> inbox = new(m => m.LinkSeq);
+    private int ackScheduled;
     private readonly FragmentAssembler<ControllerMessage> incoming = new(ControllerMessage.Parser, MaxFragmentedMessageBytes);
     private readonly SemaphoreSlim writeLock = new(1, 1);
     private readonly Lock gate = new();
@@ -60,7 +78,7 @@ public sealed partial class AgentLink(int sessionBytes, CancellationToken stoppi
     private readonly LinkedList<Unacknowledged> unacknowledged = new();
     private long unacknowledgedBytes;
     private ulong lastSeq;
-    private ulong acknowledged;
+    private long lastNumberedAt;
     private bool acksSeen;
     private TaskCompletionSource ackChanged = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly ConcurrentDictionary<Task, byte> resending = new();
@@ -88,6 +106,9 @@ public sealed partial class AgentLink(int sessionBytes, CancellationToken stoppi
             }
         }
     }
+
+    /// <summary>For Hello (<see cref="Hello.LinkReceived"/>): the aggregator's messages handled so far.</summary>
+    public ulong Received => inbox.Received;
 
     /// <summary>Numbered messages not acknowledged yet.</summary>
     public int UnacknowledgedCount
@@ -130,49 +151,144 @@ public sealed partial class AgentLink(int sessionBytes, CancellationToken stoppi
         Interlocked.Exchange(ref fixedBytes, budget.Meter.Total);
         budget.Start();
         var attached = new Attached(writer, budget);
-        Switch(attached);
+        if (Switch(attached) is { } replaced)
+        {
+            // Not only once it has ended: a frozen session takes GracefulRetireTimeout to end, and until its messages
+            // arrive the aggregator holds back every later one.
+            Ended(replaced);
+        }
+
         return new Detachment(this, attached);
     }
 
     /// <summary>
-    /// Handles the link's own messages from the aggregator and returns the commands: a whole one, or one whose last
-    /// fragment has come. <see cref="SessionFull"/> asks <paramref name="budget"/>'s session to make way for the next.
+    /// Handles a message from the aggregator: the link's own here, a command with <paramref name="run"/>, whole or once
+    /// its last fragment has come. Numbered messages are handled once each and in order; an early one waits for those
+    /// before it. <see cref="SessionFull"/> asks <paramref name="budget"/>'s session to make way for the next.
     /// </summary>
-    public ControllerMessage? Receive(ControllerMessage message, SessionBudget budget)
+    public void Receive(ControllerMessage message, SessionBudget budget, Action<ControllerMessage> run)
     {
         switch (message.BodyCase)
         {
             case ControllerMessage.BodyOneofCase.SessionFull:
                 budget.RequestRotation();
-                return null;
+                return;
             case ControllerMessage.BodyOneofCase.LinkAck:
                 budget.MarkAcknowledged();
                 Acknowledge(message.LinkAck.Received);
-                return null;
-            case ControllerMessage.BodyOneofCase.Fragment:
-                ControllerMessage? whole;
-                try
-                {
-                    whole = incoming.Add(message.Fragment);
-                }
-                catch (InvalidDataException ex)
-                {
-                    LogFragmentDropped(ex.Message);
-                    return null;
-                }
+                inbox.Settle(message.LinkAck.Settled, m => Handle(m, run));
+                return;
+        }
 
-                if (whole?.BodyCase is ControllerMessage.BodyOneofCase.Fragment or ControllerMessage.BodyOneofCase.SessionFull
-                    or ControllerMessage.BodyOneofCase.LinkAck)
-                {
-                    LogFragmentDropped($"a {whole.BodyCase} came in fragments");
-                    return null;
-                }
+        if (message.LinkSeq == 0)
+        {
+            Handle(message, run);
+            return;
+        }
 
-                return whole?.BodyCase == ControllerMessage.BodyOneofCase.TerminalDown ? DeliverToTerminal(whole.TerminalDown) : whole;
-            case ControllerMessage.BodyOneofCase.TerminalDown:
-                return DeliverToTerminal(message.TerminalDown);
-            default:
-                return message;
+        inbox.Accept(message, m => Handle(m, run));
+        ScheduleAck();
+    }
+
+    private void Handle(ControllerMessage message, Action<ControllerMessage> run)
+    {
+        if (message.BodyCase == ControllerMessage.BodyOneofCase.Fragment)
+        {
+            ControllerMessage? whole;
+            try
+            {
+                whole = incoming.Add(message.Fragment);
+            }
+            catch (InvalidDataException ex)
+            {
+                LogFragmentDropped(ex.Message);
+                return;
+            }
+
+            if (whole is null)
+            {
+                return;
+            }
+
+            if (whole.BodyCase is ControllerMessage.BodyOneofCase.Fragment or ControllerMessage.BodyOneofCase.SessionFull
+                or ControllerMessage.BodyOneofCase.LinkAck)
+            {
+                LogFragmentDropped($"a {whole.BodyCase} came in fragments");
+                return;
+            }
+
+            message = whole;
+        }
+
+        if (message.BodyCase == ControllerMessage.BodyOneofCase.TerminalDown)
+        {
+            DeliverToTerminal(message.TerminalDown);
+        }
+        else
+        {
+            run(message);
+        }
+    }
+
+    // One ack for what comes within AckDelay; a message that comes while it is on its way gets the next one.
+    private void ScheduleAck()
+    {
+        if (Interlocked.Exchange(ref ackScheduled, 1) == 0)
+        {
+            Track(AckAsync());
+        }
+    }
+
+    private async Task AckAsync()
+    {
+        try
+        {
+            await Task.Delay(AckDelay, time, stopping);
+            Volatile.Write(ref ackScheduled, 0);
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(stopping);
+            timeout.CancelAfter(AckWriteTimeout);
+            await WritePieceAsync(
+                new Unacknowledged(new AgentMessage { LinkAck = new LinkAck { Received = Received } }), timeout.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            // Stopping, or no session for a while: the next Hello says what was received.
+        }
+    }
+
+    /// <summary>
+    /// With a terminal open, sends a numbered heartbeat when nothing else has waited for an ack within
+    /// <see cref="ProbeInterval"/>, so <see cref="CheckStalled"/> notices a frozen connection within seconds.
+    /// </summary>
+    public void Probe()
+    {
+        if (terminals.IsEmpty)
+        {
+            return;
+        }
+
+        lock (gate)
+        {
+            if (!acksSeen || unacknowledged.Count > 0 || current is null || time.GetElapsedTime(lastNumberedAt) < ProbeInterval)
+            {
+                return;
+            }
+
+            // One at a time, also while this one waits for a session with room.
+            lastNumberedAt = time.GetTimestamp();
+        }
+
+        Track(ProbeAsync());
+    }
+
+    private async Task ProbeAsync()
+    {
+        try
+        {
+            await WriteAsync(new AgentMessage { Heartbeat = new Heartbeat() }, stopping);
+        }
+        catch (OperationCanceledException) when (stopping.IsCancellationRequested)
+        {
         }
     }
 
@@ -197,19 +313,23 @@ public sealed partial class AgentLink(int sessionBytes, CancellationToken stoppi
     internal void ForgetTerminal(LinkTerminalCall call) =>
         terminals.TryRemove(new KeyValuePair<string, LinkTerminalCall>(call.SessionId, call));
 
-    private ControllerMessage? DeliverToTerminal(LinkTerminalDown frame)
+    private void DeliverToTerminal(LinkTerminalDown frame)
     {
         if (terminals.TryGetValue(frame.SessionId, out var call))
         {
             call.Deliver(frame.Message, frame.End);
         }
-
-        return null;
+        else if (!frame.End)
+        {
+            // Someone still types into a session that is gone here: say so, or their terminal just stops responding.
+            Track(LinkTerminalCall.SendEndAsync(this, frame.SessionId));
+        }
     }
 
     /// <summary>
-    /// The current session broke instead of being replaced: the aggregator has failed the requests it waited for, so
-    /// the commands still running are cancelled.
+    /// The current session broke instead of being replaced: the commands still running are cancelled and the terminals
+    /// end. The aggregator may keep the link for its next session (<see cref="Hello.LinkReportsLost"/>), so both tell it
+    /// there: a command with its result, a terminal with its end.
     /// </summary>
     public void Lost()
     {
@@ -245,11 +365,6 @@ public sealed partial class AgentLink(int sessionBytes, CancellationToken stoppi
         lock (gate)
         {
             acksSeen = true;
-            if (received > acknowledged)
-            {
-                acknowledged = received;
-            }
-
             while (unacknowledged.First is { } oldest && oldest.Value.Seq <= received)
             {
                 unacknowledgedBytes -= oldest.Value.Size;
@@ -309,9 +424,10 @@ public sealed partial class AgentLink(int sessionBytes, CancellationToken stoppi
 
     /// <summary>
     /// Writes a piece to the current session, waiting for one with room. The first write numbers it and keeps it until
-    /// its ack; <paramref name="again"/> writes one an ended session didn't get acknowledged.
+    /// its ack, except a <see cref="LinkAck"/>. <paramref name="lostOn"/> is the session a message sent again was lost
+    /// on: when something else has sent it again meanwhile, nothing is written.
     /// </summary>
-    private async Task WritePieceAsync(Unacknowledged piece, CancellationToken cancellationToken, bool again = false)
+    private async Task WritePieceAsync(Unacknowledged piece, CancellationToken cancellationToken, Attached? lostOn = null)
     {
         // The number adds a few bytes the first time.
         var size = piece.Message.CalculateSize() + MessageOverheadBytes + (piece.Seq == 0 ? 10 : 0);
@@ -345,13 +461,17 @@ public sealed partial class AgentLink(int sessionBytes, CancellationToken stoppi
                     continue;
                 }
 
-                if (again && !Keeps(piece))
+                if (lostOn is not null && !IsLostOn(piece, lostOn))
                 {
-                    // Acknowledged meanwhile.
+                    // Acknowledged or sent again meanwhile.
                     return;
                 }
 
-                Number(piece, target);
+                if (piece.Message.BodyCase != AgentMessage.BodyOneofCase.LinkAck)
+                {
+                    Number(piece, target);
+                }
+
                 try
                 {
                     await target.Writer.WriteAsync(piece.Message, cancellationToken);
@@ -362,6 +482,7 @@ public sealed partial class AgentLink(int sessionBytes, CancellationToken stoppi
                     // The session broke: the next one gets the message. A fragment the aggregator did get after all
                     // comes again and is skipped as a duplicate.
                     LogWriteFailed(ex.Message);
+                    lostOn = lostOn is null ? null : target;
                     target.Budget.RequestRotation();
                 }
             }
@@ -379,6 +500,7 @@ public sealed partial class AgentLink(int sessionBytes, CancellationToken stoppi
         {
             piece.SentOn = target;
             piece.SentAt = time.GetTimestamp();
+            lastNumberedAt = piece.SentAt;
             if (piece.Seq != 0)
             {
                 return;
@@ -402,16 +524,16 @@ public sealed partial class AgentLink(int sessionBytes, CancellationToken stoppi
         }
     }
 
-    private bool Keeps(Unacknowledged piece)
+    private bool IsLostOn(Unacknowledged piece, Attached session)
     {
         lock (gate)
         {
-            return piece.Seq > acknowledged && unacknowledged.Contains(piece);
+            return ReferenceEquals(piece.SentOn, session) && unacknowledged.Contains(piece);
         }
     }
 
     /// <summary>
-    /// <paramref name="ended"/>'s session is over: once its messages have had <see cref="AckGrace"/> for their ack (none,
+    /// <paramref name="ended"/>'s session is replaced or over: once its messages have had <see cref="AckGrace"/> for their ack (none,
     /// when it stalled), those still without one go again on the current session.
     /// </summary>
     private void Ended(Attached ended)
@@ -463,7 +585,7 @@ public sealed partial class AgentLink(int sessionBytes, CancellationToken stoppi
             LogResending(lost.Count, lost[0].Seq);
             foreach (var piece in lost)
             {
-                await WritePieceAsync(piece, stopping, again: true);
+                await WritePieceAsync(piece, stopping, ended);
             }
         }
         catch (OperationCanceledException) when (stopping.IsCancellationRequested)
@@ -471,22 +593,26 @@ public sealed partial class AgentLink(int sessionBytes, CancellationToken stoppi
         }
     }
 
-    private void Switch(Attached? next, Attached? expected = null, bool onlyIfExpected = false)
+    /// <summary>Returns the session <paramref name="next"/> replaced, if any.</summary>
+    private Attached? Switch(Attached? next, Attached? expected = null, bool onlyIfExpected = false)
     {
+        Attached? replaced;
         TaskCompletionSource signal;
         lock (gate)
         {
             if (onlyIfExpected && !ReferenceEquals(current, expected))
             {
-                return;
+                return null;
             }
 
+            replaced = current;
             current = next;
             signal = changed;
             changed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         }
 
         signal.TrySetResult();
+        return replaced;
     }
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Dropping a fragmented message from the aggregator: {Reason}")]

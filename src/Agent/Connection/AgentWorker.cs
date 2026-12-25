@@ -286,6 +286,7 @@ public sealed class AgentWorker(
                     budget.Check();
                     // A connection may freeze under its budget anyway: the aggregator's acks stop coming then.
                     link?.CheckStalled(budget);
+                    link?.Probe();
                     if (budget.IsSpent || due.IsCompleted)
                     {
                         return true;

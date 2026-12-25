@@ -27,6 +27,9 @@ public sealed class AgentSession
     /// <summary>What gRPC, HTTP/2 and TLS add to each message on the wire, counted against the budget.</summary>
     public const int MessageOverheadBytes = 40;
 
+    /// <summary>How often a write checks whether the agent has acknowledged enough for it to go.</summary>
+    private static readonly TimeSpan OutboxRecheck = TimeSpan.FromMilliseconds(100);
+
     private readonly IAsyncStreamWriter<ControllerMessage> writer;
     private readonly ILogger logger;
 
@@ -74,6 +77,26 @@ public sealed class AgentSession
     /// so the link's requests may wait for that session after this one ended abruptly.
     /// </summary>
     public bool LinkReportsLost { get; init; }
+
+    /// <summary>
+    /// The agent acknowledges numbered messages (<see cref="Hello.LinkDownAcks"/>) and has handled those up to this;
+    /// null from an agent that doesn't.
+    /// </summary>
+    public ulong? LinkReceived
+    {
+        get => linkReceived;
+        init
+        {
+            linkReceived = value;
+            if (value is { } received)
+            {
+                // For a new link; TakeOver replaces it when the session continues one.
+                Link.StartNumbering(received);
+            }
+        }
+    }
+
+    private readonly ulong? linkReceived;
 
     /// <summary>Shared with the sessions this one replaces or is replaced by, see <see cref="TakeOver"/>.</summary>
     public AgentLink Link { get; private set; } = new("");
@@ -166,24 +189,49 @@ public sealed class AgentSession
         var pieces = Link.Outgoing.Split(message, FragmentBytes);
         if (pieces is null)
         {
-            await WriteBudgetedAsync(message, cancellationToken);
+            await WritePieceAsync(message, cancellationToken);
             return;
         }
 
         foreach (var piece in pieces)
         {
-            await WriteBudgetedAsync(new ControllerMessage { Fragment = piece }, cancellationToken);
+            await WritePieceAsync(new ControllerMessage { Fragment = piece }, cancellationToken);
         }
+    }
+
+    private async Task WritePieceAsync(ControllerMessage message, CancellationToken cancellationToken)
+    {
+        if (message.BodyCase != ControllerMessage.BodyOneofCase.LinkAck)
+        {
+            while (Link.IsOutboxFull)
+            {
+                if (Link.Current is not { IsClosed: false })
+                {
+                    throw new AgentDisconnectedException(EnvironmentId);
+                }
+
+                await Task.Delay(OutboxRecheck, cancellationToken);
+            }
+        }
+
+        await WriteBudgetedAsync(new AgentLink.OutgoingMessage(message), null, cancellationToken);
+    }
+
+    /// <summary>Writes a numbered message again that <paramref name="lostOn"/> ended without having acknowledged.</summary>
+    internal async Task ResendAsync(AgentLink.OutgoingMessage message, AgentSession lostOn)
+    {
+        using var timeout = new CancellationTokenSource(SuccessorTimeout);
+        await WriteBudgetedAsync(message, lostOn, timeout.Token);
     }
 
     private int FragmentBytes => Math.Clamp(DownstreamBudgetBytes / 4, 256, MaxFragmentBytes);
 
-    private async Task WriteBudgetedAsync(ControllerMessage message, CancellationToken cancellationToken)
+    private async Task WriteBudgetedAsync(AgentLink.OutgoingMessage message, AgentSession? lostOn, CancellationToken cancellationToken)
     {
         var target = this;
         while (true)
         {
-            if (await target.TryWriteWithinBudgetAsync(message, cancellationToken))
+            if (await target.TryWriteWithinBudgetAsync(message, lostOn, cancellationToken))
             {
                 return;
             }
@@ -194,10 +242,14 @@ public sealed class AgentSession
 
     /// <summary>
     /// False when the message must go to the successor: this session is handed over, has used its budget, or its call
-    /// ended (<see cref="StopWriting"/>).
+    /// ended (<see cref="StopWriting"/>). A numbered message counts as sent once it is on its way, even if the write
+    /// fails: the link sends it again on the next session, or closes and fails what waits for it.
     /// </summary>
-    private async Task<bool> TryWriteWithinBudgetAsync(ControllerMessage message, CancellationToken cancellationToken)
+    /// <param name="lostOn">The session a message sent again was lost on; not written when it has gone again meanwhile.</param>
+    private async Task<bool> TryWriteWithinBudgetAsync(
+        AgentLink.OutgoingMessage outgoing, AgentSession? lostOn, CancellationToken cancellationToken)
     {
+        var message = outgoing.Message;
         if (IsHandedOver || WritesStopped)
         {
             return false;
@@ -210,7 +262,9 @@ public sealed class AgentSession
             return true;
         }
 
-        var size = message.CalculateSize() + MessageOverheadBytes;
+        var numbered = Link.NumbersMessages && message.BodyCase != ControllerMessage.BodyOneofCase.LinkAck;
+        // The number adds a few bytes the first time.
+        var size = message.CalculateSize() + MessageOverheadBytes + (numbered && message.LinkSeq == 0 ? 8 : 0);
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, closed.Token);
         try
         {
@@ -237,8 +291,36 @@ public sealed class AgentSession
                 return false;
             }
 
-            await writer.WriteAsync(message, linked.Token);
+            if (!numbered)
+            {
+                await writer.WriteAsync(message, linked.Token);
+                bytesWritten += size;
+                return true;
+            }
+
+            if (lostOn is not null && !Link.IsLostOn(outgoing, lostOn))
+            {
+                return true;
+            }
+
+            if (!Link.TrySend(outgoing, this))
+            {
+                return false;
+            }
+
             bytesWritten += size;
+            try
+            {
+                // Not the caller's token: once numbered, the message reaches the agent whether the caller waits or not.
+                await writer.WriteAsync(message, closed.Token);
+            }
+            catch (Exception ex)
+            {
+                logger.LogDebug(
+                    "Writing message {Seq} to session {SessionId} failed; it goes again on the next: {Reason}",
+                    message.LinkSeq, SessionId, ex.Message);
+            }
+
             return true;
         }
         catch (Exception ex) when (IsClosed && !cancellationToken.IsCancellationRequested && ex is not AgentException)
@@ -279,8 +361,14 @@ public sealed class AgentSession
     {
         Link = previous.Link;
         Link.Current = this;
+        if (LinkReceived is { } received)
+        {
+            Link.Acknowledged(received);
+        }
+
         Interlocked.Exchange(ref previous.handedOver, 1);
         previous.successor.TrySetResult(this);
+        _ = Link.ResendLost(previous, logger);
     }
 
     /// <summary>
@@ -397,6 +485,7 @@ public sealed class AgentSession
             "Agent session {SessionId} of environment {EnvironmentId} closed: {Reason}", SessionId, EnvironmentId, reason);
         closed.Cancel();
         successor.TrySetCanceled();
+        Link.GiveUp();
         Link.AbortTerminals();
 
         foreach (var (requestId, request) in pending)

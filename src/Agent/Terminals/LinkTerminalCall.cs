@@ -80,12 +80,11 @@ public sealed class LinkTerminalCall : ITerminalCall
         }
     }
 
-    /// <summary>The link was lost: the aggregator has already ended the session.</summary>
-    internal void Abort()
-    {
-        Interlocked.Exchange(ref ended, 1);
-        incoming.Writer.TryComplete();
-    }
+    /// <summary>
+    /// The link was lost, which ends the session. Not marked as ended: the aggregator may have kept the link, and with it
+    /// the user's terminal, so <see cref="Dispose"/> tells it on the next session.
+    /// </summary>
+    internal void Abort() => incoming.Writer.TryComplete();
 
     public void Dispose()
     {
@@ -100,20 +99,22 @@ public sealed class LinkTerminalCall : ITerminalCall
         // A terminal that failed before it said goodbye: tell the aggregator, as ending the call would.
         if (Interlocked.Exchange(ref ended, 1) == 0)
         {
-            _ = EndQuietlyAsync();
+            _ = SendEndAsync(link, SessionId);
         }
     }
 
-    private async Task EndQuietlyAsync()
+    /// <summary>Tells the aggregator that the session is over on this side; never throws.</summary>
+    internal static async Task SendEndAsync(AgentLink link, string sessionId)
     {
         try
         {
             using var timeout = new CancellationTokenSource(EndTimeout);
-            await WriteAsync(null, end: true, timeout.Token);
+            await link.WriteAsync(
+                new AgentMessage { TerminalUp = new LinkTerminalUp { SessionId = sessionId, End = true } }, timeout.Token);
         }
         catch
         {
-            // The link is gone or full for too long; the aggregator ends the session with the link.
+            // No session for too long: the aggregator has closed the link, and the terminal with it.
         }
     }
 

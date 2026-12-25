@@ -53,14 +53,14 @@ public sealed class LinkTerminalCallTests : IDisposable
         var (call, _) = link.OpenTerminal("t1");
         var (other, _) = link.OpenTerminal("t2");
 
-        Assert.Null(link.Receive(Down("t1", new TerminalDown { Input = new TerminalInput { Data = ByteString.CopyFromUtf8("ls\n") } }), budget));
-        Assert.Null(link.Receive(Down("t1", null, end: true), budget));
+        link.Receive(Down("t1", new TerminalDown { Input = new TerminalInput { Data = ByteString.CopyFromUtf8("ls\n") } }), budget, NoCommand);
+        link.Receive(Down("t1", null, end: true), budget, NoCommand);
 
         var received = await ReadAllAsync(call);
         Assert.Equal("ls\n", Assert.Single(received).Input.Data.ToStringUtf8());
 
         // The other session is still open.
-        link.Receive(Down("t2", new TerminalDown { Close = new TerminalClose() }), budget);
+        link.Receive(Down("t2", new TerminalDown { Close = new TerminalClose() }), budget, NoCommand);
         await using var reading = other.ReadAllAsync(Ct).GetAsyncEnumerator(Ct);
         Assert.True(await reading.MoveNextAsync().AsTask().WaitAsync(Patience, Ct));
         Assert.Equal(TerminalDown.BodyOneofCase.Close, reading.Current.BodyCase);
@@ -75,10 +75,10 @@ public sealed class LinkTerminalCallTests : IDisposable
 
         foreach (var piece in new FragmentSplitter().Split(whole, 2048)!)
         {
-            Assert.Null(link.Receive(new ControllerMessage { Fragment = piece }, budget));
+            link.Receive(new ControllerMessage { Fragment = piece }, budget, NoCommand);
         }
 
-        link.Receive(Down("t1", null, end: true), budget);
+        link.Receive(Down("t1", null, end: true), budget, NoCommand);
         Assert.Equal(5000, Assert.Single(await ReadAllAsync(call)).Input.Data.Length);
     }
 
@@ -91,6 +91,36 @@ public sealed class LinkTerminalCallTests : IDisposable
 
         Assert.Empty(await ReadAllAsync(call));
         Assert.True(session.IsCancellationRequested);
+    }
+
+    [Fact]
+    public async Task A_session_the_lost_link_ended_tells_the_aggregator_on_the_next_session()
+    {
+        // The aggregator may keep the link for its next session: unless told, it keeps the user's terminal open, and
+        // what they type goes nowhere.
+        var (call, _) = link.OpenTerminal("t1");
+        attachment.Dispose();
+        link.Lost();
+        call.Dispose();
+
+        var next = new RecordingWriter();
+        using var nextAttachment = link.Attach(next, link.CreateBudget(new ConnectionMeter()));
+
+        var end = await next.NextAsync();
+        Assert.Equal("t1", end.TerminalUp.SessionId);
+        Assert.True(end.TerminalUp.End);
+    }
+
+    [Fact]
+    public async Task Input_for_a_session_that_is_gone_is_answered_with_its_end()
+    {
+        link.Receive(Down("gone", new TerminalDown { Input = new TerminalInput { Data = ByteString.CopyFromUtf8("ls\n") } }), budget, NoCommand);
+        link.Receive(Down("gone", null, end: true), budget, NoCommand);
+
+        var end = await writer.NextAsync();
+        Assert.Equal("gone", end.TerminalUp.SessionId);
+        Assert.True(end.TerminalUp.End);
+        Assert.Empty(writer.Drain());
     }
 
     [Fact]
@@ -132,6 +162,8 @@ public sealed class LinkTerminalCallTests : IDisposable
 
         Assert.Throws<InvalidOperationException>(() => connector.Open("t2"));
     }
+
+    private static void NoCommand(ControllerMessage command) => Assert.Fail($"{command.BodyCase} is not for a terminal.");
 
     private static ControllerMessage Down(string sessionId, TerminalDown? message, bool end = false)
     {

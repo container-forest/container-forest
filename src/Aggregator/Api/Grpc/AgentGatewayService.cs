@@ -74,6 +74,9 @@ public sealed class AgentGatewayService(
             LinkId = hello.LinkId,
             DownstreamBudgetBytes = (int)Math.Min(hello.DownstreamBudgetBytes, int.MaxValue),
             LinkAcks = hello.LinkAcks && hello.LinkId.Length > 0,
+            LinkReceived = hello.LinkDownAcks && hello.LinkAcks && hello.LinkId.Length > 0 && hello.DownstreamBudgetBytes > 0
+                ? hello.LinkReceived
+                : null,
             LinkReportsLost = hello.LinkReportsLost && hello.LinkAcks && hello.LinkId.Length > 0,
         };
         registry.Open(session);
@@ -304,6 +307,9 @@ public sealed class AgentGatewayService(
                 session.ReportLogs(message.LogBatch);
                 break;
             case AgentMessage.BodyOneofCase.Heartbeat:
+                break;
+            case AgentMessage.BodyOneofCase.LinkAck:
+                session.Link.Acknowledged(message.LinkAck.Received);
                 break;
             case AgentMessage.BodyOneofCase.Fragment:
                 AgentMessage? whole;

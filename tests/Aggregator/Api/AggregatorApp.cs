@@ -131,13 +131,14 @@ internal sealed class AggregatorApp : WebApplicationFactory<Program>
         string linkId = "",
         bool linkAcks = false,
         bool linkReportsLost = false,
-        uint downstreamBudgetBytes = 0)
+        uint downstreamBudgetBytes = 0,
+        bool linkDownAcks = false)
     {
         var environment = await CreateEnvironmentAsync();
         var credentials = await Gateway.EnrollAsync(
             new EnrollRequest { EnrollmentToken = environment.EnrollmentToken, Hostname = "test-host", AgentVersion = "0.0.1" });
         var agent = await FakeAgent.ConnectAsync(
-            Gateway, credentials, bootId, terminals, linkId, linkAcks, linkReportsLost, downstreamBudgetBytes);
+            Gateway, credentials, bootId, terminals, linkId, linkAcks, linkReportsLost, downstreamBudgetBytes, linkDownAcks);
         await WaitUntilOnlineAsync(environment.Id);
         return agent;
     }
@@ -443,7 +444,9 @@ internal sealed class FakeAgent : IAsyncDisposable
         string linkId = "",
         bool linkAcks = false,
         bool linkReportsLost = false,
-        uint downstreamBudgetBytes = 0)
+        uint downstreamBudgetBytes = 0,
+        bool linkDownAcks = false,
+        ulong linkReceived = 0)
     {
         var call = gateway.Connect(Credentials(credentials.AgentId, credentials.AgentSecret));
         await call.RequestStream.WriteAsync(new AgentMessage
@@ -458,6 +461,8 @@ internal sealed class FakeAgent : IAsyncDisposable
                 LinkAcks = linkAcks,
                 LinkReportsLost = linkReportsLost,
                 DownstreamBudgetBytes = downstreamBudgetBytes,
+                LinkDownAcks = linkDownAcks,
+                LinkReceived = linkReceived,
             },
         });
         return new FakeAgent(credentials, call);
